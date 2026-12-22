@@ -8414,7 +8414,10 @@
   // Eigener, abgeschotteter Zustand (G.state "lobby") mit eigener Mini-Physik - die Level-Logik kommt hier nicht vor.
   var elRoom = document.getElementById("roomUI");
   var ROOM_W = 1100, ROOM_WARD = 170;
-  var ROOM_PL = [{ x: 700, y: GROUND_Y - 86, w: 170 }, { x: 930, y: GROUND_Y - 172, w: 140 }];
+  var ROOM_TOP = -300;   // Decke (Weltkoordinate): der Raum geht weit nach oben
+  var ROOM_PL = [{ x: 700, y: GROUND_Y - 86, w: 170 }, { x: 930, y: GROUND_Y - 172, w: 140 }, { x: 410, y: GROUND_Y - 250, w: 190 }, { x: 250, y: GROUND_Y - 500, w: 230 }];
+  // Sprungpilze: federn hoch (nichts Gefaehrliches)
+  var ROOM_MU = [{ x: 290, base: GROUND_Y, sq: 0 }, { x: 460, base: GROUND_Y - 250, sq: 0 }, { x: 850, base: GROUND_Y, sq: 0 }];
 
   // laeuft die Runde schon (irgendein Mitspieler ist ueber das Wartezimmer hinaus)? Dann steigt man direkt ein.
   function roomRunning() {
@@ -8488,8 +8491,9 @@
     if (jumpBuf > 0) jumpBuf--;
     if (cust) jumpBuf = 0;
     if (jumpBuf > 0 && R.cy > 0) { R.vy = -JUMP; R.og = false; R.cy = 0; jumpBuf = 0; R.sq = 0.7; try { audio.jump(); } catch (e) { } }
-    if (!jumpHeld && R.vy < -4.5) R.vy = -4.5;
+    if (!jumpHeld && R.vy < -4.5 && !R.bnc) R.vy = -4.5;
     R.vy = Math.min(16, R.vy + GRAV);
+    if (R.vy >= 0) R.bnc = false;
     var wasG = R.og, pb = R.y + 48;
     R.x = Math.max(10, Math.min(ROOM_W - 52, R.x + R.vx));
     R.y += R.vy; R.og = false;
@@ -8501,6 +8505,14 @@
         if (R.x + 42 > pl.x && R.x < pl.x + pl.w && pb <= pl.y + 1 && bt >= pl.y) { R.y = pl.y - 48; R.vy = 0; R.og = true; break; }
       }
     }
+    if (R.vy >= 0 && !R.og) {
+      for (var mi = 0; mi < ROOM_MU.length; mi++) {
+        var mu = ROOM_MU[mi], mt = mu.base - 40;
+        if (R.x + 34 > mu.x && R.x + 8 < mu.x + 74 && pb <= mt + 6 && R.y + 48 >= mt) { R.y = mt - 48; R.vy = -19.5; R.bnc = true; R.sq = 0.65; mu.sq = 1; try { audio.jump(); } catch (e) { } break; }
+      }
+    }
+    if (R.y < ROOM_TOP + 40) { R.y = ROOM_TOP + 40; if (R.vy < 0) R.vy = 0; }
+    ROOM_MU.forEach(function (m) { m.sq *= 0.9; });
     if (!wasG && R.og) R.sq = 0.72;
     if (R.og && Math.abs(R.vx) > 0.6) R.run += Math.abs(R.vx) * 0.09;
     R.sq += (1 - R.sq) * 0.2;
@@ -8516,6 +8528,8 @@
     return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0 };
   }
 
+  // wie weit die Figur ueber ihre Hitbox (48 px) hinausragt: darueber muss das Namensschild sitzen
+  function tagLift(c) { return { rex: 22, spino: 16, langhals: 68, anky: 2, jesus: 8 }[c || "rex"] || 12; }
   function roomTag(x, y, nm, host, me) {
     ctx.save();
     ctx.font = "800 13px 'Baloo 2', sans-serif"; ctx.textAlign = "center";
@@ -8531,21 +8545,34 @@
     G.player = sp; G.state = sst;
   }
   function roomDrawBg(R, cam) {
-    var t = G.time;
-    // Rueckwand (Bildschirm), dann Welt
+    var t = G.time, cy = R.camY || 0, T = ROOM_TOP;
     var g = ctx.createLinearGradient(0, 0, 0, VIEW_H);
     g.addColorStop(0, "#1b1411"); g.addColorStop(0.55, "#3b281d"); g.addColorStop(1, "#22160f");
     ctx.fillStyle = g; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    ctx.save(); ctx.translate(-cam, 0);
+    ctx.save(); ctx.translate(-cam, -cy);
     var x0 = -600, x1 = ROOM_W + 600;
-    // Holzbretter
+    // Holzbretter bis unters Dach
     ctx.fillStyle = "rgba(0,0,0,.18)";
-    for (var bx = x0; bx < x1; bx += 110) ctx.fillRect(bx, 0, 3, GROUND_Y);
+    for (var bx = x0; bx < x1; bx += 110) ctx.fillRect(bx, T, 3, GROUND_Y - T);
     ctx.fillStyle = "rgba(255,210,150,.05)";
-    for (var bx2 = x0 + 4; bx2 < x1; bx2 += 110) ctx.fillRect(bx2, 0, 40, GROUND_Y);
-    // Querbalken oben
-    ctx.fillStyle = "#2a1b13"; ctx.fillRect(x0, 0, x1 - x0, 34);
-    ctx.fillStyle = "#4b3322"; ctx.fillRect(x0, 34, x1 - x0, 5);
+    for (var bx2 = x0 + 4; bx2 < x1; bx2 += 110) ctx.fillRect(bx2, T, 40, GROUND_Y - T);
+    // Querbalken in Etagen
+    ctx.fillStyle = "rgba(40,26,18,.7)";
+    ctx.fillRect(x0, GROUND_Y - 330, x1 - x0, 10); ctx.fillRect(x0, GROUND_Y - 560, x1 - x0, 10);
+    // Dach: Balken + Dachsparren
+    ctx.fillStyle = "#2a1b13"; ctx.fillRect(x0, T - 40, x1 - x0, 80);
+    ctx.fillStyle = "#4b3322"; ctx.fillRect(x0, T + 40, x1 - x0, 5);
+    ctx.fillStyle = "#35231a";
+    for (var rx = 0; rx <= ROOM_W; rx += 220) { ctx.beginPath(); ctx.moveTo(rx - 14, T + 45); ctx.lineTo(rx + 14, T + 45); ctx.lineTo(rx + 8, T + 110); ctx.lineTo(rx - 8, T + 110); ctx.closePath(); ctx.fill(); }
+    // Mondfenster
+    var wx0 = 800, wy0 = GROUND_Y - 400;
+    ctx.fillStyle = "#4b3322"; ctx.beginPath(); ctx.arc(wx0, wy0, 66, 0, 7); ctx.fill();
+    var sg = ctx.createLinearGradient(0, wy0 - 58, 0, wy0 + 58); sg.addColorStop(0, "#0d1a33"); sg.addColorStop(1, "#2b3f6b");
+    ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(wx0, wy0, 56, 0, 7); ctx.fill();
+    ctx.fillStyle = "#FFF6D6"; ctx.beginPath(); ctx.arc(wx0 + 14, wy0 - 12, 14, 0, 7); ctx.fill();
+    ctx.fillStyle = "#2b3f6b"; ctx.beginPath(); ctx.arc(wx0 + 21, wy0 - 15, 12, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.85)"; [[-30, -20], [-12, 18], [24, 22], [-34, 12], [6, -34]].forEach(function (q, i) { ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2 + i * 1.7); ctx.fillRect(wx0 + q[0], wy0 + q[1], 3, 3); }); ctx.globalAlpha = 1;
+    ctx.fillStyle = "#4b3322"; ctx.fillRect(wx0 - 3, wy0 - 58, 6, 116); ctx.fillRect(wx0 - 58, wy0 - 3, 116, 6);
     // Fackeln
     [300, 840].forEach(function (tx, k) {
       var ty = GROUND_Y - 210, fl = 1 + Math.sin(t * 9 + k * 2) * 0.08;
@@ -8556,15 +8583,21 @@
       ctx.fillStyle = "#FFB347"; ctx.beginPath(); ctx.ellipse(tx, ty - 6, 8 * fl, 15 * fl, 0, 0, 7); ctx.fill();
       ctx.fillStyle = "#FFE9A8"; ctx.beginPath(); ctx.ellipse(tx, ty - 3, 4, 8 * fl, 0, 0, 7); ctx.fill();
     });
-    // Banner mit dem Raum-Code
-    var bnx = 560, bny = 40;
-    ctx.fillStyle = "#6b2418"; ctx.beginPath(); ctx.moveTo(bnx - 74, bny); ctx.lineTo(bnx + 74, bny); ctx.lineTo(bnx + 74, bny + 96); ctx.lineTo(bnx, bny + 80); ctx.lineTo(bnx - 74, bny + 96); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#C8FF3D"; ctx.fillRect(bnx - 74, bny, 148, 5);
-    ctx.textAlign = "center"; ctx.fillStyle = "#FFF1D2"; ctx.font = "800 17px 'Baloo 2', sans-serif";
-    ctx.fillText("KOOP-RUNDE", bnx, bny + 32);
-    if (NET.room) { ctx.font = "800 22px 'Baloo 2', sans-serif"; ctx.fillStyle = "#C8FF3D"; ctx.fillText(NET.room, bnx, bny + 60); }
-    // Feuerstelle
+    // Haengelaternen (schwingen sanft)
+    [[600, 150], [1010, 120], [150, 190]].forEach(function (q, k) {
+      var lx = q[0] + Math.sin(t * 1.3 + k * 2) * 6, ly = T + 45 + q[1] * 1.6, lg = ctx.createRadialGradient(lx, ly, 3, lx, ly, 120);
+      lg.addColorStop(0, "rgba(255,205,120,.4)"); lg.addColorStop(1, "rgba(255,170,80,0)"); ctx.fillStyle = lg; ctx.fillRect(lx - 125, ly - 125, 250, 250);
+      ctx.strokeStyle = "#5a4636"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q[0], T + 45); ctx.lineTo(lx, ly - 14); ctx.stroke();
+      ctx.fillStyle = "#3a2618"; nmRR(ctx, lx - 9, ly - 14, 18, 26, 4); ctx.fill();
+      ctx.fillStyle = "#FFD36B"; nmRR(ctx, lx - 6, ly - 10, 12, 18, 3); ctx.fill();
+    });
+    // Keulen-Regal an der Wand
+    ctx.fillStyle = "#6b4528"; nmRR(ctx, 960, GROUND_Y - 258, 120, 10, 4); ctx.fill();
+    for (var di = 0; di < 3; di++) { var dx = 985 + di * 36; ctx.fillStyle = "#E1553C"; ctx.beginPath(); ctx.ellipse(dx, GROUND_Y - 280, 13, 17, -0.3, 0, 7); ctx.fill(); ctx.fillStyle = "#F4E7CC"; ctx.fillRect(dx - 3, GROUND_Y - 268, 6, 11); }
+    // Teppich + Feuerstelle
     var fx0 = 560, fy0 = GROUND_Y, fl2 = 1 + Math.sin(t * 8) * 0.07;
+    ctx.fillStyle = "#7a2a1e"; ctx.beginPath(); ctx.ellipse(fx0, fy0 - 2, 150, 9, 0, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#C8A25E"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(fx0, fy0 - 2, 138, 7, 0, 0, 7); ctx.stroke();
     var fg = ctx.createRadialGradient(fx0, fy0 - 20, 6, fx0, fy0 - 20, 190);
     fg.addColorStop(0, "rgba(255,170,70,.34)"); fg.addColorStop(1, "rgba(255,140,50,0)");
     ctx.fillStyle = fg; ctx.fillRect(fx0 - 200, fy0 - 220, 400, 260);
@@ -8586,20 +8619,32 @@
     ctx.fillStyle = "#E8C07A"; ctx.beginPath(); ctx.arc(wx + 10 + lw - 7, wy + 96, 3.5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(wx + ww - 10 - lw + 7, wy + 96, 3.5, 0, 7); ctx.fill();
     ctx.fillStyle = "#3b2216"; ctx.fillRect(wx + 8, wy - 14, ww - 16, 18);
     ctx.fillStyle = "#FFE9B8"; ctx.font = "800 12px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillText("UMZIEHEN", ROOM_WARD, wy);
-    // Regale
+    // Regale / Plattformen
     ROOM_PL.forEach(function (pl) {
       ctx.fillStyle = "#6b4528"; nmRR(ctx, pl.x, pl.y, pl.w, 14, 5); ctx.fill();
       ctx.fillStyle = "#8f6338"; ctx.fillRect(pl.x + 3, pl.y, pl.w - 6, 4);
       ctx.fillStyle = "#4a2f1c"; ctx.fillRect(pl.x + 14, pl.y + 14, 8, 16); ctx.fillRect(pl.x + pl.w - 22, pl.y + 14, 8, 16);
     });
+    // Schatztruhe auf dem Dachboden
+    var ch = ROOM_PL[3]; ctx.fillStyle = "#6b3f22"; nmRR(ctx, ch.x + ch.w - 70, ch.y - 30, 54, 30, 5); ctx.fill();
+    ctx.fillStyle = "#8a5430"; nmRR(ctx, ch.x + ch.w - 70, ch.y - 40, 54, 16, 8); ctx.fill();
+    ctx.fillStyle = "#E8C07A"; ctx.fillRect(ch.x + ch.w - 46, ch.y - 28, 6, 8);
+    // Sprungpilze
+    ROOM_MU.forEach(function (m) {
+      var sq = m.sq, cx0 = m.x + 37, by = m.base, capH = 26 * (1 - 0.35 * sq), capW = 44 * (1 + 0.18 * sq);
+      ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(cx0, by + 1, 36, 5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#F1E4C8"; nmRR(ctx, cx0 - 12, by - 22, 24, 22, 6); ctx.fill();
+      ctx.fillStyle = "#E1553C"; ctx.beginPath(); ctx.ellipse(cx0, by - 22, capW, capH, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#FFF6E6"; [[-20, -8], [4, -16], [22, -6]].forEach(function (q) { ctx.beginPath(); ctx.arc(cx0 + q[0], by - 22 + q[1] * (capH / 26), 5, 0, 7); ctx.fill(); });
+    });
     // Boden
-    var fgd = ctx.createLinearGradient(0, GROUND_Y, 0, VIEW_H);
+    var fgd = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 220);
     fgd.addColorStop(0, "#7a5233"); fgd.addColorStop(0.12, "#5a3a24"); fgd.addColorStop(1, "#2a1a10");
-    ctx.fillStyle = fgd; ctx.fillRect(x0, GROUND_Y, x1 - x0, VIEW_H - GROUND_Y + 40);
+    ctx.fillStyle = fgd; ctx.fillRect(x0, GROUND_Y, x1 - x0, 600);
     ctx.fillStyle = "#9a6c42"; ctx.fillRect(x0, GROUND_Y, x1 - x0, 5);
-    ctx.fillStyle = "rgba(0,0,0,.22)"; for (var px = x0 + 40; px < x1; px += 130) ctx.fillRect(px, GROUND_Y + 5, 3, VIEW_H - GROUND_Y);
+    ctx.fillStyle = "rgba(0,0,0,.22)"; for (var px = x0 + 40; px < x1; px += 130) ctx.fillRect(px, GROUND_Y + 5, 3, 400);
     // Zimmerwaende links/rechts
-    ctx.fillStyle = "#1a110b"; ctx.fillRect(-18, 0, 18, VIEW_H); ctx.fillRect(ROOM_W, 0, 18, VIEW_H);
+    ctx.fillStyle = "#1a110b"; ctx.fillRect(-18, T - 40, 18, GROUND_Y - T + 600); ctx.fillRect(ROOM_W, T - 40, 18, GROUND_Y - T + 600);
     ctx.restore();
   }
   function drawRoom() {
@@ -8609,8 +8654,10 @@
     var tgt = maxCam <= 0 ? maxCam / 2 : Math.max(0, Math.min(maxCam, R.x + 21 - VIEW_W / 2));
     R.cam = (R.cam == null || Math.abs(R.cam - tgt) > 600) ? tgt : R.cam + (tgt - R.cam) * 0.12;
     var cam = R.cam; cxCache = cam;
+    var tgY = Math.max(ROOM_TOP, Math.min(0, R.y + 24 - VIEW_H * 0.62));
+    R.camY = (R.camY == null) ? tgY : R.camY + (tgY - R.camY) * 0.1;
     roomDrawBg(R, cam);
-    ctx.save(); ctx.translate(-cam, 0);
+    ctx.save(); ctx.translate(-cam, -R.camY);
     var pl = roomPlayers(), host = roomHostOf(pl);
     // Mitspieler
     netLivePeers().forEach(function (pe) {
@@ -8627,7 +8674,7 @@
       ctx.save(); if (peerStale(pe)) ctx.globalAlpha = 0.35;
       roomDrawFake(fk);
       var isH = (!host.me && host.tag === pe.tag);
-      roomTag(ri.x + 21, ri.y - 8, pe.nm || "Freund", isH, false);
+      roomTag(ri.x + 21, ri.y - 8 - tagLift(pe.ch), pe.nm || "Freund", isH, false);
       ctx.restore();
     });
     // ich selbst, immer vorne
@@ -8637,10 +8684,11 @@
       rage: 0, invuln: 0, koT: 0, dead: 0, bossCd: 0, swing: 0, swingCd: 0, char: NET.charType || "rex", _xm: !!NET.xmas, hearts: 3, _remote: false
     });
     roomDrawFake(me);
-    roomTag(R.x + 21, R.y - 8, NET.name || "Rexi", !!host.me, true);
+    var myLift = tagLift(NET.charType);
+    roomTag(R.x + 21, R.y - 8 - myLift, NET.name || "Rexi", !!host.me, true);
     // "Umziehen"-Knopf ueber dem Schrank, sobald man davor steht
     if (R.near) {
-      var bw = 136, bh = 36, bcx = R.x + 21, bx = bcx - bw / 2, by = R.y - 64 + Math.sin(G.time * 4) * 2;   // schwebt ueber dem Kopf der Figur
+      var bw = 136, bh = 36, bcx = R.x + 21, bx = bcx - bw / 2, by = R.y - 64 - myLift + Math.sin(G.time * 4) * 2;   // schwebt ueber dem Kopf der Figur
       R.pr = { x: bx, y: by, w: bw, h: bh };
       ctx.fillStyle = "#C8FF3D"; nmRR(ctx, bx, by, bw, bh, 18); ctx.fill();
       ctx.fillStyle = "#0A1208"; ctx.font = "800 16px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillText("Umziehen", bcx, by + 24);
@@ -8653,7 +8701,7 @@
     var R = G._room;
     if (G.state !== "lobby" || !R || !elCustom.hidden) return;
     var rc = cv.getBoundingClientRect(); if (!rc.width) return;
-    var wx = (e.clientX - rc.left) / rc.width * VIEW_W + (R.cam || 0), wy = (e.clientY - rc.top) / rc.height * VIEW_H;
+    var wx = (e.clientX - rc.left) / rc.width * VIEW_W + (R.cam || 0), wy = (e.clientY - rc.top) / rc.height * VIEW_H + (R.camY || 0);
     var onWard = wx > ROOM_WARD - 66 && wx < ROOM_WARD + 66 && wy > GROUND_Y - 190 && wy < GROUND_Y;
     var onBtn = R.pr && wx > R.pr.x - 8 && wx < R.pr.x + R.pr.w + 8 && wy > R.pr.y - 8 && wy < R.pr.y + R.pr.h + 16;
     if (onBtn || onWard) { if (R.near) roomWear(); else toast("Lauf zum Schrank, dann tippen"); }
@@ -14337,7 +14385,7 @@
       // "WUT!" flag while the partner is raging
       if (pe.d.rg) {
         ctx.font = "800 14px 'Baloo 2', sans-serif";
-        var wy = ri.y - 40 + Math.sin(G.time * 12) * 2;
+        var wy = ri.y - 40 - tagLift(pe.ch) + Math.sin(G.time * 12) * 2;
         ctx.fillStyle = "#000"; ctx.fillText("WUT!", ri.x + 22, wy + 1);
         ctx.fillStyle = "#FFCF6B"; ctx.fillText("WUT!", ri.x + 21, wy);
       }
@@ -14345,9 +14393,10 @@
       var lbl = pe.d.dead ? (pe.nm + " — K.O.") : (pe.nm + (pe.d.sl ? " zZz" : ""));
       var tw = ctx.measureText(lbl).width;
       ctx.fillStyle = "rgba(20,12,8,.6)";
-      rr(ri.x + 21 - tw / 2 - 5, ri.y - 24, tw + 10, 16, 5); ctx.fill();
+      var tl = tagLift(pe.ch);
+      rr(ri.x + 21 - tw / 2 - 5, ri.y - 24 - tl, tw + 10, 16, 5); ctx.fill();
       ctx.fillStyle = pe.d.dead ? "#FFC9BC" : col.a;
-      ctx.fillText(lbl, ri.x + 21, ri.y - 12);
+      ctx.fillText(lbl, ri.x + 21, ri.y - 12 - tl);
       ctx.restore();
 
       ctx.restore();   // matches the per-peer save() (fade)
