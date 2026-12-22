@@ -456,6 +456,7 @@
   }
   .codebig[hidden] { display: none; }
 
+  #devHot { position: absolute; z-index: 3; top: 0; right: 0; width: 64px; height: 64px; background: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
   .devbox { align-self: center; font-size: .7rem; color: #9a8871; }
   .devbox[hidden] { display: none; }
   .devbox summary {
@@ -1034,7 +1035,8 @@
       </div>
 
       <!-- DEV — jump straight into a level / its boss fight (add `hidden` back to the <details> to hide again) -->
-      <details class="devbox">
+      <div id="devHot" aria-hidden="true"></div>
+      <details class="devbox" id="devBox" hidden>
         <summary>&#9881; Dev</summary>
         <div class="devrow" id="devRow">
           <span>Level</span>
@@ -6454,6 +6456,18 @@
   };
   function myColor() { return DINO_COLORS[NET.colorIdx] || DINO_COLORS[0]; }
   function peerColor(idx) { return DINO_COLORS[idx] || DINO_COLORS[1]; }
+  // Koop: Mitspieler bekommen eine Farbe, die sich von deiner (und von den anderen Mitspielern) unterscheidet — sonst sehen alle mit der Standardfarbe gleich aus
+  function peerColorIdx(pe) {
+    var used = {}; used[NET.colorIdx] = 1;
+    var ps = netLivePeers().filter(function (q) { return q.role !== "screen" && q.tag; }).sort(function (a, b) { return a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0; });
+    for (var i = 0; i < ps.length; i++) {
+      var c = (typeof ps[i].co === "number") ? ps[i].co : 1;
+      if (used[c]) { for (var j = 0; j < DINO_COLORS.length; j++) if (!used[j]) { c = j; break; } }
+      used[c] = 1;
+      if (ps[i] === pe) return c;
+    }
+    return pe.co;
+  }
 
   // ---- unlockable playable characters (per mode; co-op = "team pool" of both players' unlocks) ----
   var CHARS = [
@@ -8555,6 +8569,18 @@
       window._devFlag = parseInt(b.getAttribute("data-flag"), 10) || 0;
       bs.forEach(function (o) { o.style.background = o === b ? "#C8FF3D" : ""; o.style.color = o === b ? "#0A1216" : ""; });
     }); });
+  })();
+  // Geheimzugang: die Developer-Einstellungen erscheinen erst, wenn man 10 Sekunden lang auf die (unsichtbare) Ecke oben rechts im Menue drueckt
+  (function () {
+    var hot = document.getElementById("devHot"), box = document.getElementById("devBox"), tm = 0;
+    if (!hot || !box) return;
+    function stop() { if (tm) { clearTimeout(tm); tm = 0; } }
+    hot.addEventListener("pointerdown", function (e) {
+      stop();
+      tm = setTimeout(function () { tm = 0; box.hidden = false; box.open = true; try { if (navigator.vibrate) navigator.vibrate(40); } catch (er) { } }, 10000);
+    });
+    ["pointerup", "pointercancel", "pointerleave", "pointerout"].forEach(function (ev) { hot.addEventListener(ev, stop); });
+    hot.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   })();
   wireDevRow("devRow", false);
   wireDevRow("devRowBoss", true);
@@ -13947,7 +13973,7 @@
       var faded = peerStale(pe);
       ctx.save();
       if (faded) ctx.globalAlpha = 0.35;
-      var col = peerColor(pe.co);
+      var col = peerColor(peerColorIdx(pe));
       var fake = pe._fk || (pe._fk = {});
       var _slT = pe.d.sl ? 1 : 0; fake._sl = Math.max(0, Math.min(1, (fake._sl || 0) + (_slT ? 1 / 110 : -1 / 50)));
       Object.assign(fake, {
