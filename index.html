@@ -910,6 +910,7 @@
   #custom .swatches { display: flex; justify-content: center; gap: 12px; }
   #custom .swatches button { width: 40px; height: 40px; border-radius: 50%; padding: 0; }
   #custom #nameInput { height: 52px; border-radius: 26px; text-align: center; font-size: 18px; font-weight: 700; width: 100%; }
+  #custom.nonav:not([hidden]) { padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px)); }
   #custom #customDone { height: 54px; border-radius: 27px; font-size: 18px; font-weight: 800; width: 100%; background: #C8FF3D; color: #0A1208; border: 0; box-shadow: 0 14px 30px -12px rgba(200,255,61,.55); }
 
   #pause { background: rgba(0,0,0,.45) !important; backdrop-filter: blur(12px) !important; -webkit-backdrop-filter: blur(12px) !important; }
@@ -2253,6 +2254,19 @@
       foeDie: foeDie,
       jump: jumpSound,
       bounce: bounceSound,
+      note: function (f) { try { tone(f, 0.5, "triangle", 0.15); tone(f * 2, 0.22, "sine", 0.05); } catch (e) { } },   // Xylophon-Taste
+      gong: function () { try { tone(98, 2.4, "sine", 0.24); tone(147, 1.8, "sine", 0.12); tone(233, 1.2, "triangle", 0.06); tone(392, 0.6, "sine", 0.03); } catch (e) { } },
+      party: function () { [523, 659, 784, 1047, 784, 1047, 1319].forEach(function (f, i) { setTimeout(function () { try { tone(f, 0.2, "square", 0.07); } catch (e) { } }, i * 95); }); },
+      toot: function () {   // Furzkissen
+        if (!on) return; ensure(); if (!ac) return;
+        try {
+          var t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
+          o.type = "sawtooth"; f.type = "lowpass"; f.frequency.value = 460;
+          o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(64, t + 0.42);
+          g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.17, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
+          o.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.5);
+        } catch (e) { }
+      },
       crack: function (v) {   // Blitz: 0 = Knistern (Warnung), 1 = Donnerschlag, 0.5 = Stromstein
         if (!on) return; ensure(); if (!ac) return;
         try {
@@ -7980,7 +7994,7 @@
     [].forEach.call(bar.querySelectorAll("button"), function (b) { b.addEventListener("click", function () { nmGoTab(b.getAttribute("data-t")); }); });
     (function loop() {
       var map = nmEl("map"), cu = nmEl("custom");
-      var vis = (map && !map.hidden) || (cu && !cu.hidden);
+      var vis = (map && !map.hidden) || (cu && !cu.hidden && !_customNoNav);
       var cur = _nmT.page || ((cu && !cu.hidden) ? "figur" : "map");
       bar.classList.toggle("off", !vis);
       if (!vis && _nmT.page) nmClosePg();
@@ -8422,11 +8436,40 @@
   // am Schrank umziehen (Figur, Name, Farbe) und der Gastgeber startet die Runde, wenn alle da sind.
   // Eigener, abgeschotteter Zustand (G.state "lobby") mit eigener Mini-Physik - die Level-Logik kommt hier nicht vor.
   var elRoom = document.getElementById("roomUI");
-  var ROOM_W = 1100, ROOM_WARD = 170;
+  var ROOM_W = 1700, ROOM_WARD = 170;
   var ROOM_TOP = -300;   // Decke (Weltkoordinate): der Raum geht weit nach oben
-  var ROOM_PL = [{ x: 700, y: GROUND_Y - 86, w: 170 }, { x: 930, y: GROUND_Y - 172, w: 140 }, { x: 410, y: GROUND_Y - 250, w: 190 }, { x: 250, y: GROUND_Y - 500, w: 230 }];
+  var ROOM_PL = [{ x: 690, y: GROUND_Y - 86, w: 150 }, { x: 930, y: GROUND_Y - 172, w: 140 }, { x: 410, y: GROUND_Y - 250, w: 190 }, { x: 250, y: GROUND_Y - 500, w: 230 }];
   // Sprungpilze: federn hoch (nichts Gefaehrliches)
-  var ROOM_MU = [{ x: 290, base: GROUND_Y, sq: 0 }, { x: 460, base: GROUND_Y - 250, sq: 0 }, { x: 850, base: GROUND_Y, sq: 0 }];
+  var ROOM_MU = [{ x: 290, base: GROUND_Y, sq: 0 }, { x: 460, base: GROUND_Y - 250, sq: 0 }, { x: 850, base: GROUND_Y, sq: 0 }, { x: 1480, base: GROUND_Y, sq: 0 }];
+  // Spielecke rechts: Xylophon-Boden, Party-Knopf, Furzkissen, Gong
+  var XY_X0 = 1130, XY_N = 8, XY_W = 28, XY_NOTES = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+  var XY_COL = ["#E1553C", "#F0A63E", "#F3D64B", "#8BD450", "#3FB6A8", "#4F9BE8", "#8A6FE0", "#D85FB5"];
+  var ROOM_BTN = 1410, ROOM_CUSH = 1010, ROOM_GONG = { x: 1630, y: GROUND_Y - 235, r: 52 };
+  var ROOM_XP = [0, 0, 0, 0, 0, 0, 0, 0];
+  function roomKeyIdx(cx) { var i = Math.floor((cx - XY_X0) / XY_W); return (i >= 0 && i < XY_N) ? i : -1; }
+  function roomParty(R, mine) { R.party = 600; R.conf = R.conf || []; if (mine) { try { audio.party(); } catch (e) { } } }
+  function roomPuff(R) {
+    R.puffs = R.puffs || [];
+    for (var i = 0; i < 7; i++) R.puffs.push({ x: ROOM_CUSH + (Math.random() - 0.5) * 30, y: GROUND_Y - 12, r: 6 + Math.random() * 6, vx: (Math.random() - 0.5) * 2.2, vy: -0.6 - Math.random() * 1.2, a: 0.9 });
+    R.cush = 1;
+  }
+  // Dinge im Zimmer, die auf eine Figur reagieren: ich = mit Ton, Mitspieler = nur Bild
+  function roomInteract(R, S, p, mine) {
+    var ki = p.og ? roomKeyIdx(p.cx) : -1;
+    if (ki >= 0 && ki !== S.ki) { ROOM_XP[ki] = 1; if (mine) { try { audio.note(XY_NOTES[ki]); } catch (e) { } } }
+    S.ki = ki;
+    var onC = p.og && Math.abs(p.cx - ROOM_CUSH) < 28;
+    if (onC && !S.cu) { roomPuff(R); if (mine) { try { audio.toot(); } catch (e) { } } }
+    S.cu = onC;
+    var onB = p.og && Math.abs(p.cx - ROOM_BTN) < 26;
+    if (onB) R.bpr = 1;
+    if (onB && !S.bt && mine) { R.pn = (R.pn || 0) + 1; roomParty(R, true); }
+    S.bt = onB;
+    var g = ROOM_GONG, nx = Math.max(p.x, Math.min(p.x + 42, g.x)), ny = Math.max(p.y, Math.min(p.y + 48, g.y));
+    var hit = Math.sqrt((nx - g.x) * (nx - g.x) + (ny - g.y) * (ny - g.y)) < g.r && (Math.abs(p.vy) > 2.5 || Math.abs(p.vx) > 1.5);
+    if (hit && !S.gh) { R.gw = 1; R.gr = R.gr || []; R.gr.push({ r: 0, a: 0.7 }); if (mine) { try { audio.gong(); } catch (e) { } } }
+    S.gh = hit;
+  }
 
   // laeuft die Runde schon (irgendein Mitspieler ist ueber das Wartezimmer hinaus)? Dann steigt man direkt ein.
   function roomRunning() {
@@ -8464,7 +8507,7 @@
     document.body.classList.remove("bcine");
     NET._jt = NET._jt || Date.now();
     try { audio.resume(); } catch (e) { }
-    G._room = { x: 380 + Math.floor(Math.random() * 6) * 34, y: GROUND_Y - 48, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0, bAt: 90, cy: 8, cam: null, idle: 0, near: false, ward: 0, pr: null };
+    G._room = { x: 380 + Math.floor(Math.random() * 6) * 34, y: GROUND_Y - 48, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0, bAt: 90, cy: 8, cam: null, idle: 0, near: false, ward: 0, pr: null, go: 0, gt: 0, zt: 0, wLock: false, pn: 0, party: 0, conf: [], puffs: [], gr: [], gw: 0, cush: 0, bpr: 0 };
     NET._roomSig = "";
     if (elRoom) elRoom.hidden = false;
     roomUiTick(true);
@@ -8485,21 +8528,26 @@
   }
   function roomWear() {
     if (G.state !== "lobby" || !G._room || !elCustom.hidden) return;
-    openCustom(function () { hideAllScreens(); if (elRoom) elRoom.hidden = false; roomUiTick(true); });
+    openCustom(function () {
+      hideAllScreens(); if (elRoom) elRoom.hidden = false;
+      var R2 = G._room; if (R2) { R2.go = 0; R2.gt = 0; R2.zt = 0; R2.wLock = true; R2.x = ROOM_WARD + 70 - 21; R2.vx = 0; R2.f = 1; }
+      roomUiTick(true);
+    }, true);
   }
 
   function updateRoom() {
     var R = G._room; if (!R) return;
     G.time += 1 / 60;
     var cust = !elCustom.hidden;
-    var dir = cust ? 0 : (anyKey(RIGHT_C) ? 1 : 0) - (anyKey(LEFT_C) ? 1 : 0);
+    var busy = !!R.go;
+    var dir = (cust || busy) ? 0 : (anyKey(RIGHT_C) ? 1 : 0) - (anyKey(LEFT_C) ? 1 : 0);
     if (dir !== 0) { R.vx += dir * ACCEL; R.f = dir; }
     R.vx *= R.og ? 0.82 : 0.92;
     R.vx = Math.max(-MAXV, Math.min(MAXV, R.vx));
     if (Math.abs(R.vx) < 0.04) R.vx = 0;
     if (R.og) R.cy = 8; else if (R.cy > 0) R.cy--;
     if (jumpBuf > 0) jumpBuf--;
-    if (cust) jumpBuf = 0;
+    if (cust || busy) jumpBuf = 0;
     if (jumpBuf > 0 && R.cy > 0) { R.vy = -JUMP; R.og = false; R.cy = 0; jumpBuf = 0; R.sq = 0.7; try { audio.jump(); } catch (e) { } }
     if (!jumpHeld && R.vy < -4.5 && !R.bnc) R.vy = -4.5;
     R.vy = Math.min(16, R.vy + GRAV);
@@ -8518,13 +8566,41 @@
     if (R.vy >= 0 && !R.og) {
       for (var mi = 0; mi < ROOM_MU.length; mi++) {
         var mu = ROOM_MU[mi], mt = mu.base - 40;
-        if (R.x + 34 > mu.x && R.x + 8 < mu.x + 74 && pb <= mt + 6 && R.y + 48 >= mt) { R.y = mt - 48; R.vy = -19.5; R.bnc = true; R.sq = 0.65; mu.sq = 1; try { audio.jump(); } catch (e) { } break; }
+        if (R.x + 34 > mu.x && R.x + 8 < mu.x + 74 && pb <= mt + 6 && R.y + 48 >= mt) { R.y = mt - 48; R.vy = -19.5; R.bnc = true; R.sq = 0.65; mu.sq = 1; R._wh = 0; try { audio.bounce(); } catch (e) { } break; }
       }
     }
     if (R.y < ROOM_TOP + 40) { R.y = ROOM_TOP + 40; if (R.vy < 0) R.vy = 0; }
     ROOM_MU.forEach(function (m) { m.sq *= 0.9; });
     if (!wasG && R.og) R.sq = 0.72;
     R.onGround = R.og; landTick(R);   // Aufkomm-Geraeusch nach langem Fall (nur eigenes Geraet)
+    // in den Schrank hineinlaufen: kurz davor stehen -> die Figur geht hinein und das Umzieh-Menue oeffnet sich
+    var cxx = R.x + 21;
+    if (R.wLock && Math.abs(cxx - ROOM_WARD) > 95) R.wLock = false;
+    var inZ = R.og && !R.go && !R.wLock && !cust && Math.abs(cxx - ROOM_WARD) < 30;
+    if (inZ) { R.zt++; if (R.zt > 12) { R.go = 1; R.gt = 0; } } else if (!R.go) R.zt = 0;
+    if (R.go) {
+      R.gt++; R.vx *= 0.5; R.x += (ROOM_WARD - 21 - R.x) * 0.25;
+      if (R.gt === 30) roomWear();
+      if (R.gt > 40 && elCustom.hidden) { R.go = 0; R.gt = 0; R.wLock = true; }
+    }
+    // Spielecke (Xylophon, Furzkissen, Party-Knopf, Gong) + Mitspieler
+    if (!R.go) roomInteract(R, R, { x: R.x, y: R.y, cx: cxx, og: R.og, vx: R.vx, vy: R.vy }, true);
+    netLivePeers().forEach(function (pe) {
+      var m = pe.rm; if (!m || pe.role === "screen" || pe.ph !== "lobby" || peerGone(pe)) return;
+      var S = pe._rs || (pe._rs = {});
+      if (S.pn == null) S.pn = m.pn || 0; else if ((m.pn || 0) > S.pn) { S.pn = m.pn; roomParty(R, false); }
+      if (!m.hd) roomInteract(R, S, { x: m.x, y: m.y, cx: m.x + 21, og: m.og !== 0, vx: m.vx || 0, vy: m.vy || 0 }, false);
+    });
+    for (var xi = 0; xi < XY_N; xi++) ROOM_XP[xi] *= 0.9;
+    R.bpr *= 0.88; R.gw *= 0.965; R.cush *= 0.9;
+    (R.gr = R.gr || []).forEach(function (q) { q.r += 2.4; q.a *= 0.96; }); R.gr = R.gr.filter(function (q) { return q.a > 0.04; });
+    (R.puffs = R.puffs || []).forEach(function (q) { q.x += q.vx; q.y += q.vy; q.r += 0.45; q.a *= 0.95; }); R.puffs = R.puffs.filter(function (q) { return q.a > 0.05; });
+    if (R.party > 0) {
+      R.party--;
+      var cf = R.conf = R.conf || [];
+      if (R.party > 90 && cf.length < 260) for (var ci = 0; ci < 3; ci++) cf.push({ x: Math.random() * ROOM_W, y: ROOM_TOP + 50, vx: (Math.random() - 0.5) * 1.2, vy: 1 + Math.random() * 1.6, w: 6 + Math.random() * 5, h: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: Math.floor(Math.random() * 8) });
+    }
+    if (R.conf && R.conf.length) { R.conf.forEach(function (q) { q.x += q.vx + Math.sin(q.y * 0.03 + q.rot) * 0.5; q.y += q.vy; q.rot += q.vr; }); R.conf = R.conf.filter(function (q) { return q.y < GROUND_Y - 2; }); }
     if (R.og && Math.abs(R.vx) > 0.6) R.run += Math.abs(R.vx) * 0.09;
     R.sq += (1 - R.sq) * 0.2;
     R.bAt--; if (R.bAt <= 0) { R.bl = 7; R.bAt = 130 + Math.random() * 150; }
@@ -8533,10 +8609,137 @@
     R.near = !cust && Math.abs(R.x + 21 - ROOM_WARD) < 110;
     R.ward += ((R.near ? 1 : 0) - R.ward) * 0.15;
   }
+
+  // alles Neue im Zimmer: Bilder, Kuckucksuhr, Aquarium, Xylophon, Party-Knopf, Furzkissen, Gong, Farne, Schrank-Licht
+  function roomDrawExtra(R, t) {
+    var G0 = GROUND_Y, i, k;
+    function pic(x, y, w, h) { ctx.fillStyle = "#3a2618"; nmRR(ctx, x - 4, y - 4, w + 8, h + 8, 4); ctx.fill(); ctx.fillStyle = "#E9D9B0"; ctx.fillRect(x, y, w, h); }
+    // Schrank: warmes Licht von innen, Fussmatte davor
+    if (R.ward > 0.05) {
+      var wg = ctx.createRadialGradient(ROOM_WARD, G0 - 90, 6, ROOM_WARD, G0 - 90, 90);
+      wg.addColorStop(0, "rgba(255,225,150," + (0.5 * R.ward) + ")"); wg.addColorStop(1, "rgba(255,200,120,0)");
+      ctx.fillStyle = wg; ctx.fillRect(ROOM_WARD - 100, G0 - 190, 200, 190);
+    }
+    var pul = 0.5 + 0.5 * Math.sin(t * 4);
+    ctx.fillStyle = "rgba(200,255,61," + (0.13 + 0.12 * pul) + ")"; ctx.beginPath(); ctx.ellipse(ROOM_WARD, G0 - 3, 46, 8, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#E9D9B0"; nmRR(ctx, ROOM_WARD - 32, G0 - 8, 64, 7, 3); ctx.fill();
+    ctx.fillStyle = "#C8FF3D"; ctx.globalAlpha = 0.5 + 0.5 * pul;
+    for (i = -1; i <= 1; i++) { var ax = ROOM_WARD + i * 16; ctx.beginPath(); ctx.moveTo(ax - 5, G0 - 3); ctx.lineTo(ax, G0 - 8); ctx.lineTo(ax + 5, G0 - 3); ctx.closePath(); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    // Bilder an der Wand
+    pic(1140, G0 - 330, 52, 64);
+    ctx.fillStyle = "#C4672B"; ctx.beginPath(); ctx.ellipse(1166, G0 - 308, 14, 18, -0.5, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#F4E7CC"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(1176, G0 - 294); ctx.lineTo(1184, G0 - 276); ctx.stroke(); ctx.lineCap = "butt";
+    ctx.fillStyle = "#F4E7CC"; ctx.beginPath(); ctx.arc(1181, G0 - 273, 4, 0, 7); ctx.arc(1187, G0 - 277, 4, 0, 7); ctx.fill();
+    pic(1204, G0 - 322, 52, 52);
+    ctx.fillStyle = "#5FB05A"; ctx.beginPath(); ctx.arc(1230, G0 - 292, 17, 0, 7); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(1224, G0 - 298, 5, 0, 7); ctx.arc(1237, G0 - 298, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(1225, G0 - 297, 2.2, 0, 7); ctx.arc(1238, G0 - 297, 2.2, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#2a5a2a"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(1231, G0 - 288, 8, 0.15, Math.PI - 0.15); ctx.stroke();
+    ctx.fillStyle = "#FFD36B"; ctx.beginPath(); ctx.moveTo(1216, G0 - 306); ctx.lineTo(1220, G0 - 318); ctx.lineTo(1225, G0 - 308); ctx.lineTo(1230, G0 - 319); ctx.lineTo(1235, G0 - 308); ctx.lineTo(1240, G0 - 318); ctx.lineTo(1244, G0 - 306); ctx.closePath(); ctx.fill();
+    // Kuckucksuhr: alle ~24 s kommt der Vogel raus
+    var cc = 1300, cy0 = G0 - 345, ph = t % 24, out = ph < 3 ? Math.sin(ph / 3 * Math.PI) : 0;
+    ctx.fillStyle = "#6b4528"; ctx.beginPath(); ctx.moveTo(cc - 6, cy0 + 22); ctx.lineTo(cc + 28, cy0); ctx.lineTo(cc + 62, cy0 + 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#8a5a34"; nmRR(ctx, cc, cy0 + 20, 56, 50, 4); ctx.fill();
+    ctx.fillStyle = "#2a1710"; nmRR(ctx, cc + 19, cy0 + 26, 18, 16, 3); ctx.fill();
+    if (out > 0.05) {
+      ctx.fillStyle = "#F0A63E"; ctx.beginPath(); ctx.ellipse(cc + 28 + out * 4, cy0 + 36, 7, 6, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = "#E1553C"; ctx.beginPath(); ctx.moveTo(cc + 34 + out * 4, cy0 + 35); ctx.lineTo(cc + 42 + out * 4, cy0 + 37); ctx.lineTo(cc + 34 + out * 4, cy0 + 39); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = out; ctx.fillStyle = "#FFE07A"; ctx.font = "800 12px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillText("Kuckuck!", cc + 28, cy0 - 6 - out * 4); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = "#F4E7CC"; ctx.beginPath(); ctx.arc(cc + 28, cy0 + 54, 9, 0, 7); ctx.fill();
+    ctx.strokeStyle = "#2a1710"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(cc + 28, cy0 + 54); ctx.lineTo(cc + 28 + Math.sin(t * 0.5) * 5, cy0 + 54 - 5); ctx.moveTo(cc + 28, cy0 + 54); ctx.lineTo(cc + 28 + 4, cy0 + 56); ctx.stroke();
+    var pw = Math.sin(t * 3) * 7; ctx.strokeStyle = "#C8A25E"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cc + 28, cy0 + 70); ctx.lineTo(cc + 28 + pw, cy0 + 96); ctx.stroke();
+    ctx.fillStyle = "#E8C07A"; ctx.beginPath(); ctx.arc(cc + 28 + pw, cy0 + 98, 5, 0, 7); ctx.fill();
+    // Aquarium
+    var ax0 = 1390, ay0 = G0 - 330, aw = 140, ah = 86;
+    ctx.fillStyle = "#4b3322"; nmRR(ctx, ax0 - 6, ay0 - 6, aw + 12, ah + 12, 6); ctx.fill();
+    var wgd = ctx.createLinearGradient(0, ay0, 0, ay0 + ah); wgd.addColorStop(0, "#7ED3E6"); wgd.addColorStop(1, "#2C7FA6");
+    ctx.fillStyle = wgd; ctx.fillRect(ax0, ay0, aw, ah);
+    ctx.fillStyle = "#E3CB8E"; ctx.fillRect(ax0, ay0 + ah - 10, aw, 10);
+    ctx.strokeStyle = "#3C9B55"; ctx.lineWidth = 3;
+    [16, 40, 112].forEach(function (px, q) { ctx.beginPath(); ctx.moveTo(ax0 + px, ay0 + ah - 8); ctx.quadraticCurveTo(ax0 + px + Math.sin(t * 1.5 + q) * 7, ay0 + ah - 28, ax0 + px + Math.sin(t * 1.5 + q + 1) * 5, ay0 + ah - 44); ctx.stroke(); });
+    var fishCol = ["#F0873E", "#F3D64B", "#E87AB0"];
+    for (k = 0; k < 3; k++) {
+      var ph2 = t * 0.45 + k * 2.1, fx = ax0 + 18 + (Math.sin(ph2) * 0.5 + 0.5) * (aw - 50), fy = ay0 + 18 + k * 20 + Math.sin(t * 2 + k) * 3, dr = Math.cos(ph2) >= 0 ? 1 : -1;
+      ctx.fillStyle = fishCol[k]; ctx.beginPath(); ctx.ellipse(fx, fy, 11, 6.5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(fx - dr * 9, fy); ctx.lineTo(fx - dr * 18, fy - 6); ctx.lineTo(fx - dr * 18, fy + 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(fx + dr * 5, fy - 1.5, 2.2, 0, 7); ctx.fill(); ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(fx + dr * 5.6, fy - 1.5, 1, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    for (k = 0; k < 5; k++) { var by2 = ((t * 22 + k * 17) % (ah - 14)); ctx.beginPath(); ctx.arc(ax0 + 70 + Math.sin(t + k * 2) * 24, ay0 + ah - 12 - by2, 2 + (k % 2), 0, 7); ctx.fill(); }
+    ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(ax0 + 6, ay0 + 4, 22, ah - 12);
+    ctx.fillStyle = "#6b4528"; nmRR(ctx, ax0 - 10, ay0 + ah + 6, aw + 20, 8, 3); ctx.fill();
+    // Farne
+    [1112, 1678].forEach(function (fx2, q) {
+      ctx.fillStyle = "#7a4a2a"; ctx.beginPath(); ctx.moveTo(fx2 - 13, G0 - 22); ctx.lineTo(fx2 + 13, G0 - 22); ctx.lineTo(fx2 + 9, G0); ctx.lineTo(fx2 - 9, G0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = "#4FA25A"; ctx.lineWidth = 4; ctx.lineCap = "round";
+      for (var lf = -3; lf <= 3; lf++) { ctx.beginPath(); ctx.moveTo(fx2, G0 - 22); ctx.quadraticCurveTo(fx2 + lf * 9 + Math.sin(t * 1.4 + q + lf) * 2, G0 - 52, fx2 + lf * 16, G0 - 40 - Math.abs(lf) * 3); ctx.stroke(); }
+      ctx.lineCap = "butt";
+    });
+    // Xylophon-Boden
+    ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(XY_X0 - 4, G0 - 2, XY_N * XY_W + 8, 5);
+    for (i = 0; i < XY_N; i++) {
+      var kp = ROOM_XP[i], kx = XY_X0 + i * XY_W;
+      ctx.fillStyle = XY_COL[i]; nmRR(ctx, kx + 1, G0 - 12 + kp * 4, XY_W - 2, 12 - kp * 4, 3); ctx.fill();
+      if (kp > 0.05) { ctx.fillStyle = "rgba(255,255,255," + (kp * 0.5) + ")"; nmRR(ctx, kx + 1, G0 - 12 + kp * 4, XY_W - 2, 12 - kp * 4, 3); ctx.fill(); }
+      if (kp > 0.35) { ctx.save(); ctx.globalAlpha = kp; ctx.fillStyle = XY_COL[i]; ctx.font = "800 18px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillText("\u266A", kx + XY_W / 2 + Math.sin(i + t * 5) * 4, G0 - 20 - (1 - kp) * 46); ctx.restore(); }
+    }
+    // Party-Knopf
+    var bp = Math.min(1, R.bpr || 0);
+    ctx.fillStyle = "#2a1a10"; ctx.beginPath(); ctx.ellipse(ROOM_BTN, G0 - 2, 36, 7, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#E1553C"; ctx.beginPath(); ctx.ellipse(ROOM_BTN, G0 - 4, 26, 15 * (1 - 0.55 * bp), 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.4)"; ctx.beginPath(); ctx.ellipse(ROOM_BTN - 8, G0 - 11 + 6 * bp, 8, 3, -0.3, 0, 7); ctx.fill();
+    if (!(R.party > 0)) { ctx.fillStyle = "#FFE07A"; ctx.font = "800 14px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillText("PARTY?", ROOM_BTN, G0 - 34 + Math.sin(t * 3) * 3); }
+    // Furzkissen
+    var cu = R.cush || 0;
+    ctx.fillStyle = "#E87AB0"; ctx.beginPath(); ctx.ellipse(ROOM_CUSH, G0 - 8 + cu * 4, 30 * (1 + cu * 0.3), 9 * (1 - cu * 0.55) + 1, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#F6B6D2"; ctx.beginPath(); ctx.ellipse(ROOM_CUSH - 7, G0 - 11 + cu * 4, 11, 3, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = "#C8497F"; ctx.beginPath(); ctx.arc(ROOM_CUSH + 28 * (1 + cu * 0.3), G0 - 8 + cu * 4, 2.6, 0, 7); ctx.arc(ROOM_CUSH - 28 * (1 + cu * 0.3), G0 - 8 + cu * 4, 2.6, 0, 7); ctx.fill();
+    (R.puffs || []).forEach(function (q) { ctx.fillStyle = "rgba(170,210,110," + (q.a * 0.5) + ")"; ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 7); ctx.fill(); });
+    if (cu > 0.3) { ctx.save(); ctx.globalAlpha = Math.min(1, cu * 1.4); ctx.font = "800 16px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#000"; ctx.fillText("PFFFT!", ROOM_CUSH + 1, G0 - 40 - (1 - cu) * 30 + 1); ctx.fillStyle = "#C8E87A"; ctx.fillText("PFFFT!", ROOM_CUSH, G0 - 40 - (1 - cu) * 30); ctx.restore(); }
+    // Gong
+    var g = ROOM_GONG;
+    ctx.fillStyle = "#5a3a22"; ctx.fillRect(g.x - 62, G0 - 300, 9, 300); ctx.fillRect(g.x + 53, G0 - 300, 9, 300); ctx.fillRect(g.x - 70, G0 - 306, 140, 12);
+    ctx.fillStyle = "#7d4c31"; ctx.fillRect(g.x - 62, G0 - 300, 3, 300); ctx.fillRect(g.x + 53, G0 - 300, 3, 300);
+    var sw = Math.sin(t * 26) * (R.gw || 0) * 4;
+    ctx.strokeStyle = "#C8A25E"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(g.x - 18, G0 - 300); ctx.lineTo(g.x - 18 + sw, g.y - g.r + 4); ctx.moveTo(g.x + 18, G0 - 300); ctx.lineTo(g.x + 18 + sw, g.y - g.r + 4); ctx.stroke();
+    var gg = ctx.createRadialGradient(g.x + sw - 12, g.y - 12, 6, g.x + sw, g.y, g.r);
+    gg.addColorStop(0, "#FFE9A0"); gg.addColorStop(0.7, "#D9A441"); gg.addColorStop(1, "#8F6420");
+    ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(g.x + sw, g.y, g.r, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(90,55,10,.55)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(g.x + sw, g.y, g.r - 9, 0, 7); ctx.stroke();
+    ctx.fillStyle = "#B8862F"; ctx.beginPath(); ctx.arc(g.x + sw, g.y, 11, 0, 7); ctx.fill();
+    (R.gr || []).forEach(function (q) { ctx.strokeStyle = "rgba(255,226,140," + q.a + ")"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(g.x, g.y, g.r + q.r, 0, 7); ctx.stroke(); });
+  }
+  // Party: Disco-Kugel, Lichtstrahlen, Konfetti (Ueberlagerung, in Weltkoordinaten)
+  function roomDrawParty(R) {
+    var pr = R.party || 0; if (pr <= 0) return;
+    var t = G.time, T = ROOM_TOP, up = Math.min(1, (600 - pr) / 45) * Math.min(1, pr / 45);
+    var bx = 850, by = T + 45 - 40 + up * 170, i;
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (i = 0; i < 9; i++) {
+      var ang = Math.PI / 2 + Math.sin(t * 0.8 + i * 0.9) * 1.05 + (i - 4) * 0.12, hw = 0.07;
+      var hue = (i * 40 + t * 70) % 360, L = 900;
+      var lg = ctx.createLinearGradient(bx, by, bx + Math.cos(ang) * L, by + Math.sin(ang) * L);
+      lg.addColorStop(0, "hsla(" + hue + ",95%,62%," + (0.22 * up) + ")"); lg.addColorStop(1, "hsla(" + hue + ",95%,62%,0)");
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(ang - hw) * L, by + Math.sin(ang - hw) * L); ctx.lineTo(bx + Math.cos(ang + hw) * L, by + Math.sin(ang + hw) * L); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    ctx.strokeStyle = "#8a8a96"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, T + 45); ctx.lineTo(bx, by - 24); ctx.stroke();
+    var dg = ctx.createRadialGradient(bx - 8, by - 8, 3, bx, by, 26); dg.addColorStop(0, "#fff"); dg.addColorStop(0.6, "#B9BCC8"); dg.addColorStop(1, "#6a6d7a");
+    ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(bx, by, 25, 0, 7); ctx.fill();
+    ctx.strokeStyle = "rgba(40,40,60,.5)"; ctx.lineWidth = 1;
+    for (i = -2; i <= 2; i++) { ctx.beginPath(); ctx.ellipse(bx, by, 25, Math.abs(i) * 5 + 1, 0, 0, 7); ctx.stroke(); }
+    for (i = 0; i < 4; i++) { var ph = (t * 1.7 + i * 1.6) % 6.28, sx = Math.cos(ph) * 25; ctx.beginPath(); ctx.moveTo(bx + sx, by - 25); ctx.lineTo(bx + sx, by + 25); ctx.stroke(); }
+    ctx.fillStyle = "rgba(255,255,255," + (0.5 + 0.5 * Math.sin(t * 12)) + ")"; ctx.beginPath(); ctx.arc(bx - 9, by - 9, 3, 0, 7); ctx.fill();
+    var cols = XY_COL;
+    (R.conf || []).forEach(function (q) { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.fillStyle = cols[q.c % 8]; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h); ctx.restore(); });
+  }
   // die Daten, die die anderen von meiner Figur im Zimmer brauchen
   function roomPresence() {
     var R = G._room;
-    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0 };
+    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0 };
   }
 
   // wie weit die Figur ueber ihre Hitbox (48 px) hinausragt: darueber muss das Namensschild sitzen
@@ -8595,7 +8798,7 @@
       ctx.fillStyle = "#FFE9A8"; ctx.beginPath(); ctx.ellipse(tx, ty - 3, 4, 8 * fl, 0, 0, 7); ctx.fill();
     });
     // Haengelaternen (schwingen sanft)
-    [[600, 150], [1010, 120], [150, 190]].forEach(function (q, k) {
+    [[600, 150], [1010, 120], [150, 190], [1280, 150], [1580, 130]].forEach(function (q, k) {
       var lx = q[0] + Math.sin(t * 1.3 + k * 2) * 6, ly = T + 45 + q[1] * 1.6, lg = ctx.createRadialGradient(lx, ly, 3, lx, ly, 120);
       lg.addColorStop(0, "rgba(255,205,120,.4)"); lg.addColorStop(1, "rgba(255,170,80,0)"); ctx.fillStyle = lg; ctx.fillRect(lx - 125, ly - 125, 250, 250);
       ctx.strokeStyle = "#5a4636"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(q[0], T + 45); ctx.lineTo(lx, ly - 14); ctx.stroke();
@@ -8647,7 +8850,9 @@
       ctx.fillStyle = "#F1E4C8"; nmRR(ctx, cx0 - 12, by - 22, 24, 22, 6); ctx.fill();
       ctx.fillStyle = "#E1553C"; ctx.beginPath(); ctx.ellipse(cx0, by - 22, capW, capH, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#FFF6E6"; [[-20, -8], [4, -16], [22, -6]].forEach(function (q) { ctx.beginPath(); ctx.arc(cx0 + q[0], by - 22 + q[1] * (capH / 26), 5, 0, 7); ctx.fill(); });
+      if (sq > 0.5) { ctx.save(); ctx.globalAlpha = Math.min(1, (sq - 0.5) * 2.4); ctx.font = "800 16px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#000"; ctx.fillText("BOING!", cx0 + 1, by - 56 - (1 - sq) * 40 + 1); ctx.fillStyle = "#FFE07A"; ctx.fillText("BOING!", cx0, by - 56 - (1 - sq) * 40); ctx.restore(); }
     });
+    roomDrawExtra(R, t);
     // Boden
     var fgd = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 220);
     fgd.addColorStop(0, "#7a5233"); fgd.addColorStop(0.12, "#5a3a24"); fgd.addColorStop(1, "#2a1a10");
@@ -8673,7 +8878,7 @@
     // Mitspieler
     netLivePeers().forEach(function (pe) {
       var m = pe.rm;
-      if (!m || pe.role === "screen" || pe.ph !== "lobby" || peerGone(pe)) return;
+      if (!m || pe.role === "screen" || pe.ph !== "lobby" || peerGone(pe) || m.hd) return;
       var ri = pe._rri || (pe._rri = { x: m.x, y: m.y });
       ri.x += (m.x + (m.vx || 0) * 2 - ri.x) * 0.32; ri.y += (m.y - ri.y) * 0.34;
       var col = peerColor(peerColorIdx(pe)), fk = pe._rfk || (pe._rfk = {});
@@ -8694,34 +8899,13 @@
       x: R.x, y: R.y, w: 42, h: 48, vx: R.vx, vy: R.vy, onGround: R.og, facing: R.f, slp: 0, run: R.run, squash: R.sq, blink: R.bl, blinkAt: 60,
       rage: 0, invuln: 0, koT: 0, dead: 0, bossCd: 0, swing: 0, swingCd: 0, char: NET.charType || "rex", _xm: !!NET.xmas, hearts: 3, _remote: false
     });
-    roomDrawFake(me);
-    var myLift = tagLift(NET.charType);
-    roomTag(R.x + 21, R.y - 8 - myLift, NET.name || "Rexi", !!host.me, true);
-    // "Umziehen"-Knopf ueber dem Schrank, sobald man davor steht
-    if (R.near) {
-      var bw = 136, bh = 36, bcx = R.x + 21, bx = bcx - bw / 2, by = R.y - 64 - myLift + Math.sin(G.time * 4) * 2;   // schwebt ueber dem Kopf der Figur
-      R.pr = { x: bx, y: by, w: bw, h: bh };
-      ctx.fillStyle = "#C8FF3D"; nmRR(ctx, bx, by, bw, bh, 18); ctx.fill();
-      ctx.fillStyle = "#0A1208"; ctx.font = "800 16px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillText("Umziehen", bcx, by + 24);
-      ctx.beginPath(); ctx.moveTo(bcx - 7, by + bh - 1); ctx.lineTo(bcx + 7, by + bh - 1); ctx.lineTo(bcx, by + bh + 8); ctx.closePath(); ctx.fillStyle = "#C8FF3D"; ctx.fill();
-    } else R.pr = null;
+    var myLift = tagLift(NET.charType), fa = R.go ? Math.max(0, 1 - R.gt / 10) : 1;
+    if (fa > 0.02) { ctx.save(); ctx.globalAlpha = fa; roomDrawFake(me); roomTag(R.x + 21, R.y - 8 - myLift, NET.name || "Rexi", !!host.me, true); ctx.restore(); }
+    roomDrawParty(R);
+    R.pr = null;
     ctx.restore();
   }
-  // Antippen: der Umziehen-Knopf (oder der Schrank selbst, wenn man davor steht)
-  cv.addEventListener("pointerdown", function (e) {
-    var R = G._room;
-    if (G.state !== "lobby" || !R || !elCustom.hidden) return;
-    var rc = cv.getBoundingClientRect(); if (!rc.width) return;
-    var wx = (e.clientX - rc.left) / rc.width * VIEW_W + (R.cam || 0), wy = (e.clientY - rc.top) / rc.height * VIEW_H + (R.camY || 0);
-    var onWard = wx > ROOM_WARD - 66 && wx < ROOM_WARD + 66 && wy > GROUND_Y - 190 && wy < GROUND_Y;
-    var onBtn = R.pr && wx > R.pr.x - 8 && wx < R.pr.x + R.pr.w + 8 && wy > R.pr.y - 8 && wy < R.pr.y + R.pr.h + 16;
-    if (onBtn || onWard) { if (R.near) roomWear(); else toast("Lauf zum Schrank, dann tippen"); }
-  });
-  addEventListener("keydown", function (e) {
-    var ae = document.activeElement;
-    if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return;
-    if ((e.code === "Enter" || e.code === "KeyE") && G.state === "lobby" && G._room && G._room.near) roomWear();
-  });
+  // (Umziehen: einfach in den Schrank hineinlaufen, siehe updateRoom)
 
   // Liste + Knopf im Wartezimmer
   function roomUiTick(force) {
@@ -8905,8 +9089,10 @@
   var elCustomBtn = document.getElementById("customBtn");
   var elCustomDone = document.getElementById("customDone");
   var _customReturn = null;                 // where "Fertig" goes back to
-  function openCustom(returnFn) {
+  var _customNoNav = false;                 // im Zimmer / mitten im Level: die untere Menueleiste bleibt weg
+  function openCustom(returnFn, noNav) {
     _customReturn = returnFn || null;
+    _customNoNav = !!noNav; elCustom.classList.toggle("nonav", _customNoNav);
     G.mode = NET.on ? "co" : "sp";
     buildSwatches(); buildCharPick();
     if (elNameInput) elNameInput.value = /^Rexi \d+$/.test(NET.name) ? "" : NET.name;
@@ -8917,13 +9103,13 @@
     if (elNameInput) elNameInput.blur();
     if (G.player) { G.player.char = NET.charType; G.player._xm = !!NET.xmas; }
     if (NET.on) netPush();
-    var back = _customReturn; _customReturn = null;
+    var back = _customReturn; _customReturn = null; _customNoNav = false; elCustom.classList.remove("nonav");
     if (back) { back(); }
     else { hideAllScreens(); elMenu.hidden = false; if (typeof refreshLobby === "function") refreshLobby(); }
   });
   var _pauseCustomBtn = document.getElementById("pauseCustomBtn");
   if (_pauseCustomBtn) _pauseCustomBtn.addEventListener("click", function () {
-    openCustom(function () { paintPause(!!G._soloPrompt); hideAllScreens(); elPause.hidden = false; });
+    openCustom(function () { paintPause(!!G._soloPrompt); hideAllScreens(); elPause.hidden = false; }, true);
   });
 
   // ---- DEV: jump straight to any level, or straight to its boss fight / L9's ending (remove this block later) ----
