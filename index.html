@@ -1,4 +1,13 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found]){display:none!important}</style><style>
+  @media (max-width: 559px) {
+    #hud { gap: 4px !important; }
+    #hud .hud-group { padding: 0 9px !important; gap: 6px !important; }
+    #hud .lvl { letter-spacing: .08em !important; font-size: .62rem !important; }
+    #hud .hud-sep { margin: 0 1px !important; }
+    #hud .hud-left, #hud .hud-right { min-width: 0; flex: 0 1 auto; }
+  }
+</style>
+</head><body>
 <title>Rexis Fleischjagd</title>
 <meta name="description" content="Fullscreen-Jump-'n'-Run mit knuffigem T-Rex: drei Level, Fleisch sammeln, und am Ende jedes Levels der Spinosaurus." />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
@@ -9486,7 +9495,7 @@
       var _dyM = (p.y + p.h / 2) - mt.y;   // >0: Beute liegt ueber dem Spieler; Langhals' Hals reicht 80 px weiter
       if (Math.abs((p.x + p.w / 2) - mt.x) < 26 && _dyM < 30 + (p.char === "langhals" ? 80 : 0) && _dyM > -30) {
         mt.taken = true; mt._fx = 1;
-        if (NET.on) { G._myMeat.push(m); } else { G.totalMeat++; G.levelGot++; }
+        if (NET.on) { G._myMeat.push(m); NET._mwInit = false; } else { G.totalMeat++; G.levelGot++; }
         var ec = herbPlayer() ? "#7DC85C" : (jesusPlayer() ? "#E7C468" : "#E1553C");
         burst(mt.x, mt.y, ec, 9, 1); burst(mt.x, mt.y, herbPlayer() ? "#CDEBB0" : (jesusPlayer() ? "#F3EADA" : "#F2C6A0"), 4, 1);
         floatText(mt.x, mt.y - 6, "+1", "#FFE9C6");
@@ -10981,7 +10990,7 @@
       _rc.hidden = !_has; if (_rs) _rs.hidden = !_has;
       if (_has) { var _gm = (G.relicMask | 0) | starsMask(G.levelIndex); var _nst = starsCount(G.relicMask | 0); document.getElementById("relicVal").textContent = "★".repeat(_nst) + "☆".repeat(3 - _nst); }
     }
-    var tag = G._spectator ? "  ·  Bildschirm" : NET.on ? "  ·  Koop" : "";
+    var tag = G._spectator ? "  ·  Bildschirm" : (NET.on && window.innerWidth >= 560) ? "  ·  Koop" : "";
     lvlVal.textContent = "Lvl " + (G.levelIndex + 1) + tag;
     var h = herbPlayer();
     var _jj = jesusPlayer(), _icB = document.getElementById("icBread");
@@ -14623,8 +14632,11 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       if (p._remote) { if (p._eaIn && !p._eaP) { p._rxEat = 56; audio.eat(0.45); } p._eaP = p._eaIn; }
       if (LV && !p._remote) {
         var eA = LV.meats || [], eB = LV.bones || [], ei;
-        for (ei = 0; ei < eA.length; ei++) if (eA[ei].taken) eN++;
-        for (ei = 0; ei < eB.length; ei++) if (eB[ei].taken) eN++;
+        if (NET.on) { eN = (G._myMeat ? G._myMeat.length : 0) + (G._myBone ? G._myBone.length : 0); }   // Koop: nur EIGENE Funde loesen das Kauen aus (nicht, was der Partner isst)
+        else {
+          for (ei = 0; ei < eA.length; ei++) if (eA[ei].taken) eN++;
+          for (ei = 0; ei < eB.length; ei++) if (eB[ei].taken) eN++;
+        }
       }
       if (p._rxEatN != null && eN > p._rxEatN) { p._rxEat = 56; audio.eat(1); }
       p._rxEatN = eN;
