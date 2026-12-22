@@ -1429,7 +1429,7 @@
     else if (G.state === "clear") nextLevel();
     else if (G.state === "over") retryLevel();
     else if (G.state === "gameIntro") { if (G.gi && G.gi.f > 40) giSkip(); }
-    else if (G.state === "intro") { if (G.fly) endFly(); else skipIntro(); }
+    else if (G.state === "intro") { if (G.fly) { endFly(); netSkipMark("inf"); } else { skipIntro(); netSkipMark("ins"); } }
     else if ((G.state === "outro" || G.state === "opening" || G.state === "river") && typeof dialogueAdvance === "function") dialogueAdvance();
   }
 
@@ -6905,7 +6905,7 @@
       var t = old || {};                        // reuse the object — no per-scan allocation churn
       t.d = pc.d || null; t.nm = pc.nm || "Freund"; t.co = pc.co; t.ch = pc.ch || "rex"; t.role = pc.role || "solo";
       t.lvl = pc.lvl; t.ph = pc.ph; t.bhp = pc.bhp;
-      t.bf = pc.bf; t.br = pc.br; t.ot = pc.ot; t.oln = pc.oln; t.op = pc.op; t.rln = pc.rln; t.gln = pc.gln; t.oe = pc.oe; t.gs = pc.gs; t.xm = pc.xm;
+      t.bf = pc.bf; t.br = pc.br; t.ot = pc.ot; t.oln = pc.oln; t.op = pc.op; t.sk = pc.sk; t.rln = pc.rln; t.gln = pc.gln; t.oe = pc.oe; t.gs = pc.gs; t.xm = pc.xm;
       t.bmax = pc.bmax; t.tag = pc.tag;
       t.un = pc.un || ""; t.cp = (typeof pc.cp === "number" ? pc.cp : 1); t.rz = pc.rz || 0; t.sel = pc.sel; t.rl = pc.rl || 0;
       t.mk = pc.mk; t.bk = pc.bk; t.fk = pc.fk; t.rk = pc.rk; t.ek = pc.ek; t.gd = pc.gd; t.dk = pc.dk; t.cg = pc.cg; t.ck = pc.ck; t.pk = pc.pk; t.hb = beat; t.hbAt = hbAt;
@@ -6985,10 +6985,27 @@
     showSoloPrompt();
   }
 
+  // Video uebersprungen -> alle Mitspieler ueberspringen es auch (Spiel-Intro "gi", Abspann "go", Level-Kamerafahrt "inf", Level-Titelkarte "ins")
+  function netSkipMark(kind) {
+    if (!NET.on) return;
+    NET._skK = kind; NET._skUntil = Date.now() + 3500;
+    try { netPush(); } catch (e) { }
+  }
+  function netSkipSync() {
+    if (!NET.on || G._spectator || NET.role === "screen") return;
+    var has = {}, any = false;
+    netLivePeers().forEach(function (pe) { if (pe.role !== "screen" && pe.sk) { has[pe.sk] = 1; any = true; } });
+    if (!any) return;
+    if (G.state === "gameIntro" && G.gi && !G.gi.skip) { if (has[G.gi.out ? "go" : "gi"]) giSkip(true); }
+    else if (G.state === "intro") {
+      if (has.ins) { if (G.fly) endFly(); skipIntro(); }
+      else if (has.inf && G.fly) endFly();
+    }
+  }
   function netPush() {
     if (!NET.ns || !NET.on) return;
     NET._hb = (NET._hb || 0) + 1;
-    var meta = { hb: NET._hb, role: NET.role, un: myUnlockStr(), cp: progOf("co"), rz: NET._resetN || 0, sel: NET._mapSel != null ? NET._mapSel : null, rl: NET._rl || 0 };
+    var meta = { hb: NET._hb, role: NET.role, un: myUnlockStr(), cp: progOf("co"), rz: NET._resetN || 0, sel: NET._mapSel != null ? NET._mapSel : null, rl: NET._rl || 0, sk: (NET._skUntil > Date.now()) ? NET._skK : "" };
     if (G.state === "lobby" || G.state === "map") {
       try { NET.ns.presence(Object.assign({ tag: NET.myTag, nm: NET.name, co: NET.colorIdx, ch: NET.charType, xm: NET.xmas ? 1 : 0, lvl: (typeof G.levelIndex === "number" ? G.levelIndex : 0), ph: G.state }, meta)); } catch (e) { }
       return;
@@ -7002,7 +7019,7 @@
     var pl = G.player; if (!pl) return;
     var patch = {
       tag: NET.myTag, nm: NET.name, co: NET.colorIdx, ch: NET.charType, xm: NET.xmas ? 1 : 0, lvl: G.levelIndex, ph: G.state,
-      hb: meta.hb, role: meta.role, un: meta.un, cp: meta.cp, rz: meta.rz, rl: meta.rl,
+      hb: meta.hb, role: meta.role, un: meta.un, cp: meta.cp, rz: meta.rz, rl: meta.rl, sk: meta.sk,
       d: {
         x: Math.round(pl.x), y: Math.round(pl.y), vx: Math.round(pl.vx * 10) / 10, vy: Math.round(pl.vy * 10) / 10, f: pl.facing,
         rn: Math.round(pl.run * 10) / 10, hp: pl.hearts, ko: (pl.koT > 0 || pl.dead || pl.ghost) ? 1 : 0,
@@ -16069,7 +16086,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     b.style.display = "block";
     try { audio.resume(); } catch (e) { }
   }
-  function giSkip() { var g = G.gi; if (G.state !== "gameIntro" || !g || g.skip) return; g.skip = 1; try { if (g.vo) { var vv = g.vo, k = 0, iv = setInterval(function () { k++; try { vv.volume = Math.max(0, 1 - k / 8); } catch (e) { } if (k >= 8) { clearInterval(iv); try { vv.pause(); } catch (e) { } } }, 40); } } catch (e) { } }
+  function giSkip(fromNet) { var g = G.gi; if (G.state !== "gameIntro" || !g || g.skip) return; g.skip = 1; if (!fromNet) netSkipMark(g.out ? "go" : "gi"); try { if (g.vo) { var vv = g.vo, k = 0, iv = setInterval(function () { k++; try { vv.volume = Math.max(0, 1 - k / 8); } catch (e) { } if (k >= 8) { clearInterval(iv); try { vv.pause(); } catch (e) { } } }, 40); } } catch (e) { } }
   function endGameIntro() {
     var g = G.gi, nx = g ? g.next : 0;
     var b = document.getElementById("giSkip"); if (b) b.style.display = "none";
@@ -16876,15 +16893,17 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
 
     // co-op sync
     if (NET.on) {
+      NET._fn = (NET._fn || 0) + 1;   // eigener Bildzaehler: menuT wird in Intro/Abspann doppelt hochgezaehlt, dann trafen die %-Takte je nach Paritaet nie
       // rebuild the peer table only when something changed (coalesced), plus a slow safety poll
       var inLvl = (G.state === "play" || G.state === "boss" || G.state === "outro" || G.state === "opening" || G.state === "river" || G.state === "introWait");
       var scanEvery = (NET.role === "screen") ? (inLvl ? 3 : 6) : 3;
-      if ((NET._peersDirty && menuT % scanEvery === 0) || menuT % 45 === 0) { NET._peersDirty = false; netScanPeers(); }
+      if ((NET._peersDirty && NET._fn % scanEvery === 0) || NET._fn % 45 === 0) { NET._peersDirty = false; netScanPeers(); }
       netMergeWorld();
       // the party screen is the hit authority -> it must push fast while a level is running
       var pushEvery = (NET.role === "screen" ? (inLvl ? 6 : 18) : 4);
       if (NET._transport === "ably") pushEvery = (NET.role === "screen" ? 16 : (inLvl ? 7 : 16));   // easier on the free Ably quota
-      if (menuT % pushEvery === 0) netPush();
+      if (NET._fn % pushEvery === 0) netPush();
+      netSkipSync();
       netLevelSync();
       netCheckLevelRestart();
       coopPartnerLeftCheck();
