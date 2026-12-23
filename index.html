@@ -9517,20 +9517,52 @@
   }
 
   // ---- Sprechblase ueber dem Kopf (Gefuehle: Herz, Lachen, Winken, Stern)
+  // Gefuehls-Symbole als Vektorgrafik (unabhaengig von der Emoji-Schrift des Geraets, nie abgeschnitten)
+  function emoDraw(g, k, S) {
+    var u = S / 24, i, a;
+    g.save(); g.scale(u, u); g.lineCap = "round"; g.lineJoin = "round";
+    if (k === 0) {            // Herz
+      var hp = new Path2D("M12 21.4C5.2 16.4 2.2 12.8 2.2 8.7 2.2 5.6 4.5 3.4 7.3 3.4c1.9 0 3.6 1 4.7 2.8 1.1-1.8 2.8-2.8 4.7-2.8 2.8 0 5.1 2.2 5.1 5.3 0 4.1-3 7.7-9.8 12.7z");
+      var hg = g.createLinearGradient(0, 3, 0, 22); hg.addColorStop(0, "#FF6A82"); hg.addColorStop(1, "#D61F40");
+      g.fillStyle = hg; g.fill(hp); g.strokeStyle = "#B01530"; g.lineWidth = 0.9; g.stroke(hp);
+      g.fillStyle = "rgba(255,255,255,.6)"; g.beginPath(); g.ellipse(7.2, 7.9, 2.2, 1.3, -0.7, 0, 7); g.fill();
+    } else if (k === 1) {     // Traenen gelacht
+      var fg = g.createRadialGradient(9, 8, 1, 12, 12, 11); fg.addColorStop(0, "#FFEB8A"); fg.addColorStop(1, "#FFBE1A");
+      g.fillStyle = fg; g.beginPath(); g.arc(12, 12, 10.2, 0, 7); g.fill(); g.strokeStyle = "#E39600"; g.lineWidth = 0.9; g.stroke();
+      g.fillStyle = "#5CC6F2"; g.beginPath();
+      g.moveTo(3.6, 11.2); g.quadraticCurveTo(1.4, 14.2, 3.6, 15.2); g.quadraticCurveTo(5.8, 14.2, 3.6, 11.2);
+      g.moveTo(20.4, 11.2); g.quadraticCurveTo(18.2, 14.2, 20.4, 15.2); g.quadraticCurveTo(22.6, 14.2, 20.4, 11.2); g.fill();
+      g.strokeStyle = "#5B3410"; g.lineWidth = 1.7; g.beginPath();
+      g.moveTo(6.2, 10.4); g.quadraticCurveTo(8.2, 7.4, 10.2, 10.4); g.moveTo(13.8, 10.4); g.quadraticCurveTo(15.8, 7.4, 17.8, 10.4); g.stroke();
+      var mp = new Path2D("M6.2 13.2h11.6c0 4.2-2.6 6.6-5.8 6.6s-5.8-2.4-5.8-6.6z");
+      g.fillStyle = "#6E1F2B"; g.fill(mp); g.save(); g.clip(mp);
+      g.fillStyle = "#F0707F"; g.beginPath(); g.ellipse(12, 20, 3.8, 2.6, 0, 0, 7); g.fill();
+      g.fillStyle = "#FFFFFF"; g.fillRect(6, 13.1, 12, 2); g.restore();
+    } else if (k === 2) {     // Winken
+      g.translate(12, 13); g.rotate(-0.2); g.translate(-12, -13);
+      var parts = [[10.9, 15.8, 13.9, 15.8, 9.4], [8.4, 12.8, 8.1, 5.8, 3], [11.4, 12.6, 11.3, 4, 3], [14.4, 12.8, 14.6, 4.8, 3], [17.1, 13.4, 17.7, 7.4, 2.9], [7.6, 16.6, 3.8, 12.6, 3.2]];
+      for (a = 0; a < 2; a++) {
+        g.strokeStyle = a ? "#FFC93B" : "#D49500";
+        for (i = 0; i < parts.length; i++) { var q = parts[i]; g.lineWidth = q[4] + (a ? 0 : 1.5); g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[2], q[3]); g.stroke(); }
+      }
+      g.fillStyle = "rgba(255,255,255,.45)"; g.beginPath(); g.ellipse(9.2, 17.4, 1.2, 2.2, 0.3, 0, 7); g.fill();
+      g.setTransform(1, 0, 0, 1, 0, 0); g.scale(u, u);
+      g.strokeStyle = "#7B8794"; g.lineWidth = 1.1; g.beginPath();
+      g.moveTo(20.4, 4.4); g.quadraticCurveTo(22.6, 6.4, 22, 9.4); g.moveTo(2.6, 4.2); g.quadraticCurveTo(0.9, 6.2, 1.4, 9); g.stroke();
+    } else {                  // Stern
+      var sp = ""; for (i = 0; i < 10; i++) { a = -Math.PI / 2 + i * Math.PI / 5; var rr = i % 2 ? 4.9 : 10.4; sp += (i ? "L" : "M") + (12 + rr * Math.cos(a)).toFixed(2) + " " + (12.9 + rr * Math.sin(a)).toFixed(2); }
+      var stp = new Path2D(sp + "z"), sg = g.createLinearGradient(0, 2, 0, 22); sg.addColorStop(0, "#FFE060"); sg.addColorStop(1, "#FFAE1C");
+      g.fillStyle = sg; g.strokeStyle = "#F29A0C"; g.lineWidth = 2.2; g.stroke(stp); g.fill(stp);
+      g.fillStyle = "rgba(255,255,255,.55)"; g.beginPath(); g.ellipse(9.6, 8.6, 1.5, 0.9, -0.8, 0, 7); g.fill();
+    }
+    g.restore();
+  }
   var EMO_SPR = {};
   function emoSpr(k) {
     if (EMO_SPR[k]) return EMO_SPR[k];
-    var S = 72, c = document.createElement("canvas"); c.width = c.height = S;
-    var g = c.getContext("2d"), r = { c: c, bx: 0, by: 0, bw: S, bh: S }, ok = false;
-    g.font = "44px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.fillText(EMO_CH[k] || EMO_CH[0], S / 2, S / 2 + 2);
-    try {
-      var d = g.getImageData(0, 0, S, S).data, x0 = S, y0 = S, x1 = -1, y1 = -1, x, y;
-      for (y = 0; y < S; y++) for (x = 0; x < S; x++) if (d[(y * S + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      if (x1 >= 0) { r.bx = x0; r.by = y0; r.bw = x1 - x0 + 1; r.bh = y1 - y0 + 1; ok = true; }
-    } catch (e) { }
-    if (ok) EMO_SPR[k] = r;
-    return r;
+    var S = 96, c = document.createElement("canvas"); c.width = c.height = S;
+    emoDraw(c.getContext("2d"), k, S);
+    return (EMO_SPR[k] = { c: c, bx: 0, by: 0, bw: S, bh: S });
   }
   function roomEmote0(x, y0, kind, et) {
     var age = 150 - et, p = Math.min(1, age / 9), sc = p < 1 ? (1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)) : 1;
@@ -9540,7 +9572,7 @@
     var cy = -(R0 + 9);
     ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.arc(1.5, cy + 2.5, R0, 0, 7); ctx.moveTo(-6, cy + R0 - 3); ctx.lineTo(1.5, 2.5); ctx.lineTo(8, cy + R0 - 3); ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(0, cy, R0, 0, 7); ctx.moveTo(-6.5, cy + R0 - 3); ctx.lineTo(0, 0); ctx.lineTo(6.5, cy + R0 - 3); ctx.closePath(); ctx.fill();
-    var sp = emoSpr(kind), f = 26 / Math.max(sp.bw, sp.bh);
+    var sp = emoSpr(kind), f = 27 / Math.max(sp.bw, sp.bh);
     ctx.drawImage(sp.c, sp.bx, sp.by, sp.bw, sp.bh, -sp.bw * f / 2, cy - sp.bh * f / 2, sp.bw * f, sp.bh * f);
     ctx.restore();
   }
@@ -9839,17 +9871,25 @@
     ctx.stroke(); ctx.restore();
   }
   // Qualitaets-Regler: laeuft das Bild zu langsam (schwaches Handy), werden die teuersten Verschoenerungen abgeschaltet
-  var RQ = { lvl: 0, last: 0, avg: 16, n: 0, bad: 0 };
+  var RQ = { lvl: 0, last: 0, avg: 16, n: 0, bad: 0, good: 0 };
   function roomQuality() {
     var now = performance.now(), dt = now - RQ.last; RQ.last = now;
     if (RTX.q != null) { RQ.lvl = RTX.q; return RQ.lvl; }
-    if (dt > 0 && dt < 250) RQ.avg += (dt - RQ.avg) * 0.05;
+    if (dt > 0 && dt < 250) RQ.avg += (dt - RQ.avg) * 0.04;
     RQ.n++;
-    if (RQ.n > 100 && RQ.lvl < 2) {
-      if (RQ.avg > (RQ.lvl === 0 ? 29 : 35)) { if (++RQ.bad > 50) { RQ.lvl++; RQ.bad = 0; RQ.n = 40; RQ.avg = 20; } } else RQ.bad = Math.max(0, RQ.bad - 2);
+    if (RQ.n > 120) {
+      // erst bei wirklich zaehem Ruckeln runter (unter ~26 Bilder/s), und nach Beruhigung wieder hoch
+      if (RQ.lvl < 2 && RQ.avg > (RQ.lvl === 0 ? 38 : 46)) { RQ.good = 0; if (++RQ.bad > 120) { RQ.lvl++; RQ.bad = 0; RQ.n = 60; RQ.avg = 26; } }
+      else {
+        RQ.bad = Math.max(0, RQ.bad - 2);
+        if (RQ.lvl > 0 && RQ.avg < 21) { if (++RQ.good > 300) { RQ.lvl--; RQ.good = 0; RQ.bad = 0; RQ.n = 60; RQ.avg = 28; } } else RQ.good = Math.max(0, RQ.good - 3);
+      }
     }
     return RQ.lvl;
   }
+  // Stufe 1 blendet nur feine Extras weich aus (Strahlen, Blaetter, Tau, Staub); Licht + Spiegelung bleiben bis Stufe 2
+  function roomQK(R) { var tg = (R._q || 0) >= 1 ? 0 : 1; if (RTX.q != null || R._qk == null) R._qk = tg; else R._qk += (tg - R._qk) * 0.04; }
+  function roomFx(R, fn) { var k = R._qk == null ? 1 : R._qk; if (k < 0.03) return; if (k > 0.97) { fn(); return; } ctx.save(); ctx.globalAlpha *= k; fn(); ctx.restore(); }
   function rtGet() { if (RTX.nopat) return RT_DEAD; if (!RT) { try { rtBuild(); } catch (e) { window.__rtErr = e; RT = { dead: 1 }; } } return RT; }
 
   // ---- Lichtkarte: winzige Leinwand, die am Ende mit "multiply" ueber das Bild kommt (Abdunkeln + warme Lichtinseln + Vignette)
@@ -9867,7 +9907,7 @@
   }
   function roomLightPass(R, cam, camY, ex, z) {
     if (RTX.nolm) return;
-    if ((R._q || 0) >= 1) {
+    if ((R._q || 0) >= 2) {
       var dl0 = R.dl == null ? 1 : R.dl, cxd = DOOR_X + 38 - cam;
       if (dl0 < 0.97) {
         ctx.fillStyle = "rgba(8,12,36," + (0.36 * (1 - dl0)) + ")"; ctx.fillRect(-ex - 10, -3000, VIEW_W + 2 * ex + 20, 6000);
@@ -9946,7 +9986,7 @@
   }
   // Zweiter, weicher Schatten direkt unter der naechsten Deckenlaterne (schwingt mit der Laterne)
   function roomLampShadow(R, cx, gy, k) {
-    var lk = R.lk == null ? 1 : R.lk; if (lk < 0.05 || cx > DOOR_X - 20 || (R._q || 0) >= 1) return;
+    var lk = R.lk == null ? 1 : R.lk; if (lk < 0.05 || cx > DOOR_X - 20 || (R._q || 0) >= 2) return;
     var bi = 0, bd = 1e9, i, t = G.time;
     for (i = 0; i < LAMPX.length; i++) { var dd = Math.abs(cx - LAMPX[i]); if (dd < bd) { bd = dd; bi = i; } }
     if (bd > 230) return;
@@ -9957,19 +9997,19 @@
   }
   // Spiegelbild im glaenzenden Dielenboden und in Regenpfuetzen (Zeichenfunktion wird kopfueber nochmal aufgerufen)
   function roomReflect(R, x, y, fn) {
-    if ((R._q || 0) >= 1 || RTX.norefl) return;
-    var cx = x + 21, feet = y + 48, G0 = GROUND_Y;
-    if (feet < G0 - 90 || feet > G0 + 4) return;
+    if ((R._q || 0) >= 2 || RTX.norefl) return;
+    var cx = x + 21, feet = y + 48, G0 = GROUND_Y, up = Math.max(0, G0 - feet);
+    if (up > 130 || feet > G0 + 4) return;
     if (cx < DOOR_X - 24) {
       var lk = R.lk == null ? 1 : R.lk;
-      ctx.save(); ctx.beginPath(); ctx.rect(cx - 90, G0 + 3, 180, 42); ctx.clip();
-      ctx.globalAlpha *= 0.15 + 0.05 * lk; ctx.translate(0, 2 * G0 + 6); ctx.scale(1, -1); fn(); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(-80, G0 + 3, DOOR_X + 70, 360); ctx.clip();      // nur oben am Boden begrenzen, der Dino wird nicht angeschnitten
+      ctx.globalAlpha *= (0.2 + 0.06 * lk) * (1 - up / 170); ctx.translate(0, (G0 + 3) * 1.55); ctx.scale(1, -0.55); fn(); ctx.restore();   // gestaucht, damit der ganze Dino in den sichtbaren Boden passt
     } else if (cx > DOOR_X + 40) {
       var pl = roomPuddleList(R, cx - 140, cx + 140), j, any = false; if (!pl.length) return;
       ctx.save(); ctx.beginPath();
-      for (j = 0; j < pl.length; j++) if (Math.abs(pl[j].x - cx) < pl[j].w + 50) { ctx.moveTo(pl[j].x + pl[j].w, G0 + 7); ctx.ellipse(pl[j].x, G0 + 7, pl[j].w, 5.2, 0, 0, 6.2832); any = true; }
+      for (j = 0; j < pl.length; j++) if (Math.abs(pl[j].x - cx) < pl[j].w + 50) { ctx.moveTo(pl[j].x + pl[j].w, G0 + 8); ctx.ellipse(pl[j].x, G0 + 8, pl[j].w, 7, 0, 0, 6.2832); any = true; }
       if (!any) { ctx.restore(); return; }
-      ctx.clip(); ctx.globalAlpha *= 0.5 * rtSm(0.04, 0.5, R.wet || 0); ctx.translate(0, 2 * G0 + 10); ctx.scale(1, -1); fn(); ctx.restore();
+      ctx.clip(); ctx.globalAlpha *= 0.5 * rtSm(0.04, 0.5, R.wet || 0) * (1 - up / 170); ctx.translate(0, (G0 + 7) * 1.55); ctx.scale(1, -0.55); fn(); ctx.restore();
     }
   }
   // Namensschilder + Sprechblasen werden nach der Lichtkarte gemalt (sonst waeren sie nachts dunkel)
@@ -10252,13 +10292,12 @@
     if (v(1801, 1801)) roomGroundShadow(R, 1804, 10, 74, 0.4);
     [2200, 3092].forEach(function (zx) { if (v(zx, zx)) roomGroundShadow(R, zx, 24, 52, 0.4); });
     if (v(CH_X, CH_X)) roomGroundShadow(R, CH_X, 62, 36, 0.4);
-    roomGardenRays(R, vx0, vx1, dl);
-    roomGardenAir(R, vx0, vx1, dl);
+    roomFx(R, function () { roomGardenRays(R, vx0, vx1, dl); roomGardenAir(R, vx0, vx1, dl); });
     if (v(2230, 2230)) roomGroundShadow(R, 2230, 40, 50, 0.3);
   }
   // Blaetter segeln vom Baum, Pollen schweben im warmen Licht (tags)
   function roomGardenAir(R, vx0, vx1, dl) {
-    if ((R._q || 0) >= 1 || RTX.noair || dl < 0.45) return;
+    if (RTX.noair || dl < 0.45) return;
     var G0 = GROUND_Y, t = G.time, w = R.wx || 0, i, k;
     // Morgentau: funkelnde Tropfen im Gras + flacher Nebel (nur frueh am Tag, trocken)
     var mT = roomTsec() % 480, dew = rtSm(2, 22, mT) * (1 - rtSm(60, 112, mT)) * (1 - 2.2 * w);
@@ -10272,7 +10311,7 @@
         if (rtR(cell * 3.1) < 0.42) continue;
         var gx = cell * 24 + rtR(cell * 7.7) * 20, gy = G0 - 3 - rtR(cell * 5.3) * 17, tw = Math.pow(Math.max(0, Math.sin(t * 1.7 + cell * 2.3)), 6) * dew;
         if (tw < 0.05) continue;
-        ctx.globalAlpha = Math.min(1, tw); var L = 2.5 + 5 * tw;
+        ctx.globalAlpha = Math.min(1, tw) * (R._qk == null ? 1 : R._qk); var L = 2.5 + 5 * tw;
         ctx.beginPath(); ctx.moveTo(gx - L, gy); ctx.lineTo(gx + L, gy); ctx.moveTo(gx, gy - L); ctx.lineTo(gx, gy + L); ctx.stroke();
       }
       ctx.restore();
@@ -10282,7 +10321,7 @@
         var per = 9 + i * 1.7, ph = ((t + i * 5.3) % per) / per, id = Math.floor((t + i * 5.3) / per);
         var x0 = TREE_X - 150 + rtR(i * 3.1 + id * 7.7) * 300, y = G0 - 380 + ph * 372, x = x0 + Math.sin(ph * 14 + i) * 26 + ph * (30 + 40 * w), rot = ph * 9 + i;
         var al = Math.min(1, ph * 8) * Math.min(1, (1 - ph) * 6);
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1, 0.55 + 0.45 * Math.cos(ph * 17 + i)); ctx.globalAlpha = al * 0.9;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1, 0.55 + 0.45 * Math.cos(ph * 17 + i)); ctx.globalAlpha = al * 0.9 * (R._qk == null ? 1 : R._qk);
         ctx.fillStyle = i % 3 === 0 ? "#C9A63A" : (i % 2 ? "#5FA24A" : "#4a9040"); ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 3.2, 0, 0, 7); ctx.fill();
         ctx.strokeStyle = "rgba(30,60,20,.5)"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke(); ctx.restore();
       }
@@ -10299,7 +10338,7 @@
   }
   // Sonnenstrahlen, die durch die Baumkrone fallen (nur bei Sonne)
   function roomGardenRays(R, vx0, vx1, dl) {
-    if ((R._q || 0) >= 1 || RTX.noray) return;
+    if (RTX.noray) return;
     var w = R.wx || 0, s = roomSunDir(R), amt = rtSm(0.4, 0.85, dl) * (1 - 1.6 * w) * Math.min(1, s.el * 2.2 + 0.25);
     if (amt < 0.03 || vx1 < TREE_X - 330 || vx0 > TREE_X + 330) return;
     var G0 = GROUND_Y, t = G.time, dirX = -s.sx * 0.62, y0 = G0 - 400, dy = G0 - y0, i;
@@ -10340,7 +10379,7 @@
     if (w > 0.04) {
       var x0 = Math.max(X0, cx), wd = X1 - x0;
       if (wd > 8) {
-        var area = (wd * (Y1 - Y0)) / (W * H), n = Math.min(320, Math.round(150 * w * area * ((R._q || 0) >= 1 ? 0.55 : 1))), hh = Y1 - Y0, i;
+        var area = (wd * (Y1 - Y0)) / (W * H), n = Math.min(320, Math.round(150 * w * area * ((R._q || 0) >= 2 ? 0.55 : 1))), hh = Y1 - Y0, i;
         ctx.save(); ctx.beginPath(); ctx.rect(x0, Y0, wd, hh); ctx.clip();
         ctx.strokeStyle = "rgba(208,222,240," + (0.22 + 0.3 * w) + ")"; ctx.lineWidth = 1.1; ctx.beginPath();
         for (i = 0; i < n; i++) {
@@ -10605,8 +10644,8 @@
     ctx.fillStyle = "#26201f"; ctx.beginPath(); ctx.moveTo(sx + 9, G0 - 54); ctx.lineTo(sx + 17, G0 - 50); ctx.lineTo(sx + 9, G0 - 47); ctx.closePath(); ctx.fill();
     // --- Aquarium: kuehles Licht und tanzende Wellenmuster an der Wand
     roomLight(R, 1460, G0 - 285, 200, [96, 200, 232], 0.36);
-    if ((R._q || 0) < 1) {
-      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 1.4; ctx.lineCap = "round";
+    if ((R._qk == null ? 1 : R._qk) > 0.03) {
+      ctx.save(); ctx.globalAlpha *= (R._qk == null ? 1 : R._qk); ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 1.4; ctx.lineCap = "round";
       for (i = 0; i < 9; i++) {
         var cxq = 1405 + i * 15 + Math.sin(t * 0.9 + i * 1.3) * 7, cyq = G0 - 226 + (i % 3) * 22 + Math.sin(t * 0.7 + i) * 4, al = 0.05 + 0.04 * Math.sin(t * 1.4 + i * 2.1);
         ctx.strokeStyle = "rgba(150,226,255," + al + ")"; ctx.beginPath(); ctx.ellipse(cxq, cyq, 13 + (i % 2) * 5, 4, Math.sin(t * 0.5 + i) * 0.3, 0, 7); ctx.stroke();
@@ -10811,12 +10850,13 @@
         ctx.save(); ctx.translate(LAMPX[i], G0 + 20); ctx.scale(1, 0.16); ctx.translate(-LAMPX[i], -(G0 + 20)); ctx.fillStyle = lg; ctx.fillRect(LAMPX[i] - 92, G0 + 20 - 92, 184, 184); ctx.restore();
       }
     }
-    if (q < 1) {
+    var qk = R._qk == null ? 1 : R._qk;
+    if (qk > 0.03) {
       for (i = 0; i < 28; i++) {
         var mx = 60 + ((rtR(i * 3.7) * 1600 + t * (3 + 4 * rtR(i * 1.3))) % 1600), my = ROOM_TOP + 110 + rtR(i * 9.1) * 560 + Math.sin(t * 0.5 + i) * 12, a = 0;
         for (k = 0; k < LAMPX.length; k++) { var ddx = mx - LAMPX[k], ddy = my - (ROOM_TOP + 45 + (k % 2 ? 190 : 230)), dd = Math.sqrt(ddx * ddx + ddy * ddy); if (dd < 190) a += (1 - dd / 190) * lk; }
         var dxf = mx - 560, dyf = my - (G0 - 60), df = Math.sqrt(dxf * dxf + dyf * dyf); if (df < 230) a += (1 - df / 230) * 0.9;
-        if (a > 0.02) { ctx.fillStyle = "rgba(255,226,170," + Math.min(0.7, a * 0.5 * (0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.7))) + ")"; ctx.beginPath(); ctx.arc(mx, my, 1.2 + (i % 3) * 0.35, 0, 7); ctx.fill(); }
+        if (a > 0.02) { ctx.fillStyle = "rgba(255,226,170," + Math.min(0.7, a * 0.5 * qk * (0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.7))) + ")"; ctx.beginPath(); ctx.arc(mx, my, 1.2 + (i % 3) * 0.35, 0, 7); ctx.fill(); }
       }
     }
     ctx.restore();
@@ -10825,7 +10865,7 @@
     ex = ex || 0;
     var t = G.time, cy = R.camY || 0, T = ROOM_TOP;
     var vx0 = cam - ex - 80, vx1 = cam + VIEW_W + ex + 80, dl = roomDay(R);
-    R._lt = []; R._lp = []; R._q = roomQuality(); roomWx(R);
+    R._lt = []; R._lp = []; R._q = roomQuality(); roomQK(R); roomWx(R);
     if (R.lk == null) R.lk = 1; R.lk += ((R.lamp === 0 ? 0 : 1) - R.lk) * 0.12; if (Math.abs(R.lk - (R.lamp === 0 ? 0 : 1)) < 0.01) R.lk = R.lamp === 0 ? 0 : 1;
     roomDrawSky(R, cam, cy, ex, dl);
     ctx.save(); ctx.translate(-cam, -cy);
@@ -11100,7 +11140,12 @@
   }
   (function () {
     var bs = document.querySelectorAll("#roomEmo button");
-    for (var i = 0; i < bs.length; i++) (function (el) { el.addEventListener("pointerdown", function (e) { e.preventDefault(); roomEmoteSend(+el.getAttribute("data-k")); }); })(bs[i]);
+    var emoNm = ["Herz", "Lachen", "Winken", "Stern"];
+    for (var i = 0; i < bs.length; i++) (function (el) {
+      var kk = +el.getAttribute("data-k"), cv = document.createElement("canvas"); cv.width = cv.height = 84; cv.style.cssText = "width:28px;height:28px;display:block;pointer-events:none";
+      try { emoDraw(cv.getContext("2d"), kk, 84); el.textContent = ""; el.appendChild(cv); el.setAttribute("aria-label", emoNm[kk] || "Gef\u00fchl"); } catch (e) { }
+      el.addEventListener("pointerdown", function (e) { e.preventDefault(); roomEmoteSend(+el.getAttribute("data-k")); });
+    })(bs[i]);
   })();
   document.addEventListener("keydown", function (e) { if (G.state === "lobby" && G._room && /^Digit[1-4]$/.test(e.code) && elCustom.hidden) roomEmoteSend(+e.code.slice(5) - 1); });
   if (document.getElementById("roomStart")) document.getElementById("roomStart").addEventListener("click", roomStart);
