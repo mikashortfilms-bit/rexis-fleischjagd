@@ -15685,7 +15685,7 @@
     if (LPC) { try { LPC.hub.rumble(LPC.slot, strong, weak, ms); } catch (e) { } return; }
     if (!PAD.on) return;
     var ps = padList();
-    for (var i = 0; i < ps.length; i++) { var va = ps[i].vibrationActuator; if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { } } }
+    for (var i = 0; i < ps.length; i++) { if (LP.on && ps[i].index !== LP.p1) continue; var va = ps[i].vibrationActuator; if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { } } }
   }
   function padTick() {
     var s = padState(), pv = PAD.prev, now = performance.now(), down = function (k) { return s.b[k] && !pv[k]; }, up = function (k) { return !s.b[k] && pv[k]; };
@@ -15809,8 +15809,37 @@
       var gp = lpPadMap()[idx], va = gp && gp.vibrationActuator;
       if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) { } }
     };
+    // Ton: alle Geraeusche laufen ueber den Laptop-Ton von Spieler 1; gleiche Geraeusche kurz hintereinander nur einmal
+    H.last = {};
+    H.play = function (k, args, from) {
+      var A = H.orig && H.orig[k]; if (!A) return true;
+      if (k === "snore") {   // Schnarchen laeuft, solange irgendein Spieler schlaeft
+        H.sn = H.sn || {}; H.sn[from] = args[0] ? performance.now() : 0;
+        var any = false, n0 = performance.now(); for (var q in H.sn) if (H.sn[q] && n0 - H.sn[q] < 400) any = true;
+        try { return A.call(audio, any); } catch (e) { return true; }
+      }
+      var key = k, i;
+      for (i = 0; i < args.length && i < 3; i++) { var v = args[i]; if (v == null || typeof v !== "object") key += "|" + v; }
+      var now = performance.now(), w = LP_WORLD[k] ? 600 : 90, t = H.last[key];
+      if (LP.on && t != null && now - t < w) return true;    // eben schon gespielt (z.B. Boss-Gebruell in allen Instanzen)
+      H.last[key] = now;
+      try { return A.apply(audio, args); } catch (e) { return true; }
+    };
     window.__rexLP = H;
     return H;
+  }
+  // Geraeusche, die bei allen gleichzeitig passieren (Welt/Boss/Szene): laengeres Zusammenfassen
+  var LP_WORLD = { roarBig: 1, thunder: 1, rumble: 1, eruptBoom: 1, eruptRumble: 1, geyser: 1, growl: 1, fanfare: 1, bosshit: 1, crack: 1, gong: 1, bell: 1, party: 1, dance: 1, boom: 1, whistle: 1, toot: 1, rageRoar: 1, happy: 1, klick: 1, splash: 1 };
+  // diese bleiben in jeder Instanz fuer sich (Musik, Szenen-Ton, Sprache): Mitspieler spielen sie nie
+  var LP_SKIP = { set: 1, get: 1, music: 1, resume: 1, unlock: 1, introScore: 1, introScoreOk: 1, introScoreStop: 1, introFinale: 1, outroScore: 1, say: 1, amb: 1 };
+  function lpAudioHub(H) {   // im Hauptfenster: eigene Geraeusche auch durch den Verteiler (einmalig einhaengen)
+    if (H.orig) return;
+    H.orig = {};
+    Object.keys(audio).forEach(function (k) {
+      if (LP_SKIP[k] || typeof audio[k] !== "function") return;
+      var f = audio[k]; H.orig[k] = f;
+      audio[k] = function () { return LP.on ? H.play(k, arguments, 1) : f.apply(audio, arguments); };
+    });
   }
   function lpPadMap() {
     var m = {}, g;
@@ -15831,7 +15860,9 @@
   function lpStart(p1) {
     if (LP.on || LPC) return;
     if (NET.on) netLeaveRoom();
-    LP.hub = lpHub(); LP.hub.mem = {}; LP.hub.cam = null; LP.hub.ps = false;
+    LP.hub = lpHub(); LP.hub.mem = {}; LP.hub.cam = null; LP.hub.ps = false; LP.hub.last = {};
+    lpAudioHub(LP.hub);
+    LP.room = {}; LP.mover = null;
     LP.save = { ns: NET.ns, tr: NET._transport, ready: NET.ready };
     NET.peers = {}; NET._rzInit = 0; NET._rosterSig = ""; NET._liveArr = null; NET._hadPartner = false;
     NET.ns = LP.hub.ns("m");
@@ -15912,7 +15943,18 @@
     });
     if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; return; }
     pts.sort(function (a, b) { return a.s - b.s; });
-    LP.lead = { x: pts[0].x, y: pts[0].y, tag: pts[0].tag };
+    // Florians Dino-Zimmer (unter dem Level): die Gruppe geht mit dem, der zuletzt rein- oder rausgegangen ist
+    var sr = G.level.secR, nIn = 0, ld = pts[0];
+    pts.forEach(function (q) {
+      var inn = !!(sr && q.y > sr.y && q.x > sr.x0 && q.x < sr.x1);
+      if (inn) nIn++;
+      if (LP.room[q.tag] != null && LP.room[q.tag] !== inn) LP.mover = q.tag;
+      LP.room[q.tag] = inn;
+    });
+    LP.split = nIn > 0 && nIn < pts.length;
+    if (LP.split && LP.mover) pts.forEach(function (q) { if (q.tag === LP.mover) ld = q; });
+    LP.lead = { x: ld.x, y: ld.y, tag: ld.tag };
+    if (LP.split) { LP.gx = ld.x + 21; LP.gy = ld.y + 24; return; }
     var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
     pts.forEach(function (q) { mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
     var tx = (mnx + mxx) / 2 + 21;
@@ -15925,7 +15967,7 @@
     if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
     var H = LP.hub, pads = lpPadMap();
     lpGroup();
-    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead } : null;
+    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split } : null;
     H.ps = (G.state === "paused");
     // X auf einem freien Controller = mitspielen
     var asg = {}; if (LP.p1 >= 0) asg[LP.p1] = 1; LP.kids.forEach(function (k) { asg[k.pad] = 1; });
@@ -15974,6 +16016,14 @@
     if (!p || !G.level || c.lvl !== G.levelIndex || c.st !== G.state) return;
     if (p.dead || p.ghost || p.out) { p._lpOff = 0; return; }
     var lo = c.lo + 34, hi = c.hi - 40 - p.w;   // Platz fuer Kopf, Schwanz und Namensschild
+    if (c.room) {   // einer ist ins Dino-Zimmer (oder raus): alle anderen kommen gleich mit
+      var L0 = c.lead;
+      if (L0 && L0.tag !== NET.myTag && (Math.abs(p.y - L0.y) > 300 || Math.abs(p.x - L0.x) > 500)) {
+        p._lpOff = (p._lpOff || 0) + 1;
+        if (p._lpOff > 30) { p._lpOff = 0; p.x = L0.x; p.y = L0.y - 6; p.vx = 0; p.vy = 0; p.invuln = Math.max(p.invuln || 0, 90); try { burst(p.x + p.w / 2, p.y + p.h / 2, "#CDEBB0", 14, 1.4); } catch (e) { } }
+        return;
+      }
+    }
     var far = p.x < lo - 240 || p.x > hi + 240 || p.y + p.h < c.top - 160 || p.y > c.bot + 80;
     if (!far) {
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
@@ -16010,6 +16060,10 @@
     var c = LPC;
     NET.name = c.nm; NET.colorIdx = c.co; NET.charType = c.ch || "rex"; NET.xmas = false;
     try { audio.set(false); } catch (e) { }
+    Object.keys(audio).forEach(function (k) {   // eigene Geraeusche -> Laptop-Ton im Hauptfenster
+      if (LP_SKIP[k] || typeof audio[k] !== "function") return;
+      audio[k] = function () { try { return c.hub.play(k, arguments, c.slot); } catch (e) { return true; } };
+    });
     try { if (audio.music) audio.music.setEnabled(false); } catch (e) { }
     NET.ns = c.ns; NET.ready = true; NET._transport = "local"; NET._host = false; NET.role = "solo"; NET.peers = {};
     try { c.ns.onPeers(function () { NET._peersDirty = true; }); } catch (e) { }
