@@ -13850,7 +13850,7 @@
     var ms = Math.floor((G._eatCnt || 0) / 50);
     if (G._lifeMs == null || ms < G._lifeMs) G._lifeMs = ms;
     if (ms > G._lifeMs && (G.state === "play" || G.state === "boss")) {
-      G._lifeMs = ms; var _hFull = p.hearts >= 4; p.hearts = Math.min(4, Math.max(p.hearts, 3) + 1);
+      G._lifeMs = ms; var _hFull = p.hearts >= 4; p.hearts = Math.min(4, p.hearts + 1);
       try { drawHearts(); } catch (e) { }
       try { audio.fanfare(); } catch (e) { }
       var el = document.getElementById("lifeUp"), ch = document.getElementById("heartsBar") || heartsEl;
@@ -15024,6 +15024,119 @@
     ctx.restore();
     lvFilm(k, tone);
   }
+  // ======================= Hoehlen: Felswand in drei Tiefenebenen, Stalaktiten/Stalagmiten, leuchtende Kristalle, weiche Raender, Erde mit Schichten =======================
+  var LVCV_ROCK = [[62, 72, 78], [104, 76, 60], [98, 50, 44], [48, 76, 62], [56, 60, 96], [108, 72, 54], [84, 76, 70], [92, 48, 40], [92, 48, 40], [92, 48, 40]];
+  var LVCV_GLOW = [[140, 235, 205], [255, 205, 130], [255, 150, 70], [160, 255, 160], [150, 195, 255], [255, 225, 160], [255, 175, 110], [255, 150, 70], [255, 150, 70], [255, 150, 70]];
+  function lvCvRock() { return LVCV_ROCK[G.levelIndex] || LVCV_ROCK[0]; }
+  function lvCvGlow() { return LVCV_GLOW[G.levelIndex] || LVCV_GLOW[0]; }
+  function lvWrap2(W, H, x, y, r, fn) { for (var a = -1; a <= 1; a++) for (var b = -1; b <= 1; b++) { var xx = x + a * W, yy = y + b * H; if (xx > -r && xx < W + r && yy > -r && yy < H + r) fn(xx, yy); } }
+  function lvSpike(g, x, y0, w, len, dir, col, lit) {   // Stalaktit (dir=1, haengt) oder Stalagmit (dir=-1, steht)
+    var tip = y0 + dir * len, bend = (w * 0.15) * (len % 2 ? 1 : -1);
+    g.fillStyle = lvCS(lvMixA(col, [3, 2, 6], 0.35)); g.beginPath(); g.moveTo(x - w, y0); g.quadraticCurveTo(x - w * 0.5, y0 + dir * len * 0.6, x + bend, tip); g.lineTo(x + bend * 0.5, y0 + dir * len * 0.35); g.lineTo(x, y0); g.closePath(); g.fill();
+    g.fillStyle = lvCS(lvMixA(col, lit, 0.22)); g.beginPath(); g.moveTo(x, y0); g.lineTo(x + bend * 0.5, y0 + dir * len * 0.35); g.lineTo(x + bend, tip); g.quadraticCurveTo(x + w * 0.5, y0 + dir * len * 0.6, x + w, y0); g.closePath(); g.fill();
+    g.strokeStyle = "rgba(255,235,205,.16)"; g.lineWidth = 1; g.beginPath(); g.moveTo(x + w, y0); g.quadraticCurveTo(x + w * 0.5, y0 + dir * len * 0.6, x + bend, tip); g.stroke();
+  }
+  function lvCrystal(g, x, y, s, gc) {
+    var glw = g.createRadialGradient(x, y - s * 0.6, 1, x, y - s * 0.6, s * 3.2); glw.addColorStop(0, lvCS(gc, 0.38)); glw.addColorStop(1, lvCS(gc, 0)); g.fillStyle = glw; g.beginPath(); g.arc(x, y - s * 0.6, s * 3.2, 0, 7); g.fill();
+    var P = [[-0.5, -0.9, 0.36, 1.0], [0, 0, 0.42, 1.6], [0.55, -0.4, 0.3, 0.9]];
+    for (var i = 0; i < P.length; i++) { var cx2 = x + P[i][0] * s, w2 = P[i][2] * s, h2 = P[i][3] * s * 1.2, by = y + P[i][1] * s * 0.2;
+      g.fillStyle = lvCS(lvMixA(gc, [10, 8, 20], 0.5)); g.beginPath(); g.moveTo(cx2 - w2, by); g.lineTo(cx2 - w2 * 0.6, by - h2 * 0.8); g.lineTo(cx2, by - h2); g.lineTo(cx2, by); g.closePath(); g.fill();
+      g.fillStyle = lvCS(lvMixA(gc, [255, 255, 255], 0.35)); g.beginPath(); g.moveTo(cx2, by); g.lineTo(cx2, by - h2); g.lineTo(cx2 + w2 * 0.6, by - h2 * 0.8); g.lineTo(cx2 + w2, by); g.closePath(); g.fill(); }
+  }
+  var LVCV_TW = 1000, LVCV_TH = 640;
+  function lvCaveTile(k) {
+    var li = G.levelIndex;
+    return lvB("bgc" + li + "_" + k, LVCV_TW, LVCV_TH, function (g, W, H) {
+      var rc = lvCvRock(), gc = lvCvGlow(), rng = lvRng(900 + li * 7 + k * 13), dark = [4, 3, 8], lit = [255, 226, 190], i, cb = lvMixA(rc, dark, [0.1, 0.28, 0.46][k]);
+      for (i = 0; i < 11 - k; i++) {   // grosse Felsbrocken mit Licht von rechts oben
+        var bx = rng() * W, by = rng() * H, rx = 70 + rng() * 120, ry = 46 + rng() * 80, pts = [], j, n = 9;
+        for (j = 0; j < n; j++) { var a = j / n * 6.2832, rr = 0.78 + rng() * 0.3; pts.push([Math.cos(a) * rx * rr, Math.sin(a) * ry * rr]); }
+        lvWrap2(W, H, bx, by, Math.max(rx, ry) * 1.3, function (xx, yy) {
+          g.save(); g.translate(xx, yy); g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var q = 1; q < n; q++) g.lineTo(pts[q][0], pts[q][1]); g.closePath();
+          var gr = g.createRadialGradient(rx * 0.35, -ry * 0.45, 4, 0, 0, Math.max(rx, ry) * 1.15); gr.addColorStop(0, lvCS(lvMixA(cb, lit, 0.2))); gr.addColorStop(0.55, lvCS(cb)); gr.addColorStop(1, lvCS(lvMixA(cb, dark, 0.55)));
+          g.fillStyle = gr; g.fill(); g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = 1.4; g.stroke(); g.restore();
+        });
+      }
+      g.strokeStyle = "rgba(0,0,0,.16)"; g.lineWidth = 2;   // Gesteinsschichten (nahtlos: ganze Schwingungen)
+      for (i = 0; i < 7; i++) { var sy = (i + 0.5) / 7 * H, ph = rng() * 6.2832, am = 5 + rng() * 9, fr = 1 + Math.floor(rng() * 3); g.beginPath(); for (var x = 0; x <= W; x += 20) { var yy2 = sy + Math.sin(x / W * 6.2832 * fr + ph) * am; if (x === 0) g.moveTo(x, yy2); else g.lineTo(x, yy2); } g.stroke(); }
+      var ns = 7 - k * 2, sw;
+      for (i = 0; i < ns; i++) { var sx0 = rng() * W, wd = 14 + rng() * 30, ln = 50 + rng() * 110 * (1 + k * 0.2); lvWrap(W, sx0, wd, function (xx) { lvSpike(g, xx, 0, wd, ln, 1, cb, lit); }); }
+      for (i = 0; i < ns - 1; i++) { var sx1 = rng() * W, wd1 = 16 + rng() * 34, ln1 = 40 + rng() * 90; lvWrap(W, sx1, wd1, function (xx) { lvSpike(g, xx, H, wd1, ln1, -1, cb, lit); }); }
+      var nc = [3, 3, 4][k];
+      for (i = 0; i < nc; i++) { var cxx = rng() * W, cyy = rng() * H, cs = 9 + rng() * 9 + k * 3; lvWrap2(W, H, cxx, cyy, cs * 4, function (xx, yy) { lvCrystal(g, xx, yy, cs, gc); }); }
+      g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(6,4,12," + (0.1 - k * 0.02) + ")"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
+    }, 1);
+  }
+  function lvBand(spr, f, cx, cy, y0, h, alpha) {
+    ctx.globalAlpha = alpha;
+    var kx = spr.width / LVCV_TW, ky = spr.height / LVCV_TH, ox = lvM(cx * f, LVCV_TW), sy0 = lvM(y0 + cy * f, LVCV_TH), yy = y0, rem = h, guard = 0;
+    while (rem > 0.01 && guard++ < 6) {
+      var hh = Math.min(rem, LVCV_TH - sy0);
+      for (var x = -ox; x < VIEW_W; x += LVCV_TW) ctx.drawImage(spr, 0, sy0 * ky, spr.width, hh * ky, x, yy, LVCV_TW + 0.6, hh + 0.6);
+      sy0 += hh; if (sy0 >= LVCV_TH - 0.01) sy0 = 0; yy += hh; rem -= hh;
+    }
+  }
+  function lvCaveParallax(cx, cy) {
+    if (LVX.nocave) return false;
+    var t0 = lvCaveTile(0), t1 = lvCaveTile(1), t2 = lvCaveTile(2); if (!t0 || !t1 || !t2) return false;
+    var fadeA = function (sy) { var a = Math.max(0, Math.min(1, (sy + cy - (GROUND_Y + 10)) / 300)); return a * a * (3 - 2 * a); };
+    var rc = lvMixA(lvCvRock(), [6, 4, 12], 0.5), bk, bg = ctx.createLinearGradient(0, 0, 0, VIEW_H);
+    for (bk = 0; bk <= 8; bk++) bg.addColorStop(bk / 8, lvCS(lvMixA(rc, [4, 3, 8], bk / 8 * 0.5), 0.97 * fadeA(bk / 8 * VIEW_H)));
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    var yS = Math.max(0, GROUND_Y + 10 - cy); if (yS >= VIEW_H) return true;
+    var tl = [t0, t1, t2], F = [0.16, 0.32, 0.55], k, y;
+    for (k = 0; k < 3; k++) {
+      if (LV.q >= 1 && k === 1) continue;
+      for (y = yS; y < Math.min(VIEW_H, yS + 300); y += 20) lvBand(tl[k], F[k], cx, cy, y, Math.min(20, VIEW_H - y), fadeA(y + 10));
+      if (yS + 300 < VIEW_H) lvBand(tl[k], F[k], cx, cy, yS + 300, VIEW_H - yS - 300, 1);
+    }
+    ctx.globalAlpha = 1; return true;
+  }
+  function lvFringeSpr() {
+    var li = G.levelIndex;
+    return lvB("bgcf" + li, 480, 120, function (g, W, H) {
+      var rc = lvMixA(lvCvRock(), [4, 3, 8], 0.62), lit = [255, 226, 190], rng = lvRng(1300 + li), i;
+      g.fillStyle = lvCS(lvMixA(rc, [3, 2, 6], 0.3)); g.fillRect(0, 0, W, 8);
+      for (i = 0; i < 16; i++) { var x = (i + 0.2 + rng() * 0.6) / 16 * W, w = 10 + rng() * 22, ln = 24 + rng() * 80; lvWrap(W, x, w, function (xx) { lvSpike(g, xx, 4, w, ln, 1, rc, lit); }); }
+    }, 1.5);
+  }
+  function lvCaveRim(cvs) {
+    var fs = lvFringeSpr(), i;
+    for (i = 0; i < cvs.length; i++) {
+      var cb = cvs[i]; if (cb.w < 150 || cb.h < 130) continue;
+      var e = 64, g1;
+      g1 = ctx.createLinearGradient(cb.x, 0, cb.x + e, 0); g1.addColorStop(0, "rgba(4,2,8,.62)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y, e, cb.h);
+      g1 = ctx.createLinearGradient(cb.x + cb.w, 0, cb.x + cb.w - e, 0); g1.addColorStop(0, "rgba(4,2,8,.62)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x + cb.w - e, cb.y, e, cb.h);
+      g1 = ctx.createLinearGradient(0, cb.y, 0, cb.y + 96); g1.addColorStop(0, "rgba(4,2,8,.7)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y, cb.w, 96);
+      g1 = ctx.createLinearGradient(0, cb.y + cb.h, 0, cb.y + cb.h - 56); g1.addColorStop(0, "rgba(4,2,8,.55)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y + cb.h - 56, cb.w, 56);
+      if (fs) {
+        var x0 = Math.max(cb.x, cxCache - 480), x1 = Math.min(cb.x + cb.w, cxCache + VIEW_W + 480);
+        for (var x = cb.x + Math.floor((x0 - cb.x) / 480) * 480; x < x1; x += 480) {
+          ctx.drawImage(fs, x, cb.y, 480, 120);
+          ctx.save(); ctx.translate(0, cb.y + cb.h); ctx.scale(1, -0.7); ctx.drawImage(fs, x, 0, 480, 120); ctx.restore();
+        }
+      }
+    }
+  }
+  function lvEarthTile() {
+    var li = G.levelIndex;
+    return lvB("bge" + li, 512, 384, function (g, W, H) {
+      var rc = lvCvRock(), rng = lvRng(1700 + li), i;
+      for (i = 0; i < 9; i++) { var sy = (i + 0.5) / 9 * H, am = 3 + rng() * 6, ph = rng() * 6.2832; g.strokeStyle = i % 2 ? "rgba(0,0,0,.22)" : lvCS(lvMixA(rc, [255, 230, 200], 0.3), 0.16); g.lineWidth = 2 + rng() * 3; g.beginPath(); for (var x = 0; x <= W; x += 16) { var y = sy + Math.sin(x / W * 6.2832 * 2 + ph) * am; if (x === 0) g.moveTo(x, y); else g.lineTo(x, y); } g.stroke(); }
+      for (i = 0; i < 26; i++) { var bx = rng() * W, by = rng() * H, r = 3 + rng() * 9; lvWrap2(W, H, bx, by, r * 2, function (xx, yy) { g.fillStyle = lvCS(lvMixA(rc, [0, 0, 0], 0.35), 0.8); g.beginPath(); g.ellipse(xx + 1, yy + 1.5, r, r * 0.75, 0, 0, 7); g.fill(); g.fillStyle = lvCS(lvMixA(rc, [255, 230, 200], 0.18), 0.85); g.beginPath(); g.ellipse(xx, yy, r, r * 0.75, 0, 0, 7); g.fill(); }); }
+      g.strokeStyle = "rgba(20,12,6,.45)"; g.lineWidth = 1.5; g.lineCap = "round";
+      for (i = 0; i < 6; i++) { var rx0 = rng() * W, ry0 = rng() * H * 0.6; g.beginPath(); g.moveTo(rx0, ry0); g.quadraticCurveTo(rx0 + (rng() - 0.5) * 30, ry0 + 30, rx0 + (rng() - 0.5) * 20, ry0 + 60 + rng() * 40); g.stroke(); }
+    }, 1);
+  }
+  function lvEarthFill(cb) {
+    var spr = lvEarthTile(); if (!spr) return false;
+    var cg = ctx.createLinearGradient(0, cb.y, 0, cb.y + cb.h); cg.addColorStop(0, "#3A2A22"); cg.addColorStop(1, "#1E1512");
+    ctx.fillStyle = cg; ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
+    ctx.save(); ctx.beginPath(); ctx.rect(cb.x, cb.y, cb.w, cb.h); ctx.clip(); ctx.globalAlpha = 0.55;
+    var x0 = Math.floor(Math.max(cb.x, cxCache) / 512) * 512, x1 = Math.min(cb.x + cb.w, cxCache + VIEW_W), y0 = Math.floor(Math.max(cb.y, cyCache) / 384) * 384, y1 = Math.min(cb.y + cb.h, cyCache + VIEW_H);
+    for (var x = x0; x < x1; x += 512) for (var y = y0; y < y1; y += 384) ctx.drawImage(spr, x, y, 512.6, 384.6);
+    ctx.restore(); return true;
+  }
   function render() {
     LV.act = false; LV.hp = false;
     if (G.state === "gameIntro") { drawGameIntro(); return; }
@@ -15166,7 +15279,6 @@
       ctx.globalAlpha = 1;
     }
     lvGrade(L);
-    if (cine > 0.01 && LV.act) lvCine(cine, L);
 
     if ((G._guardWait || G._riverWait) && (G.state === "play" || G.state === "opening" || G.state === "river")) {   // Mehrspieler: kurzer, ruhiger Hinweis, solange auf die Freunde gewartet wird
       var gwT = G.time || 0, gwD = ".".repeat(1 + (Math.floor(gwT * 2.2) % 3)), gwTxt = "Warte auf deine Freunde" + gwD;
@@ -15948,9 +16060,11 @@ if (!(LV.hp && lvBgOn() && lvVolcano(vx, gy, idx))) {
       }
       if (cb.k === "party") { drawPartyRoom(cb, cx, cy); continue; }   // Geheimraum: Florians Dino-Zimmer
       if (cb.k !== "earth") { (cvs = cvs || []).push(cb); continue; }   // Hoehlen-Innenraum: unten gesammelt, zeigt den echten Spielhintergrund
+if (!(LV.act && lvBgOn() && lvEarthFill(cb))) {
       var cg = ctx.createLinearGradient(0, cb.y, 0, cb.y + cb.h);
       cg.addColorStop(0, "#3A2A22"); cg.addColorStop(1, "#1E1512");
       ctx.fillStyle = cg; ctx.fillRect(cb.x, cb.y, cb.w, cb.h);
+}
     }
     if (cvs) {   // Hoehlen: der Spielhintergrund (Himmel + Huegel) scheint durch und wird mit der Tiefe immer dunkler
       var wm = ctx.getTransform();
@@ -15962,8 +16076,9 @@ if (!(LV.hp && lvBgOn() && lvVolcano(vx, gy, idx))) {
       drawCaveParallax(cx, cy); ctx.globalAlpha = 1;
       ctx.setTransform(wm);
       var tg = ctx.createLinearGradient(0, GROUND_Y - 20, 0, GROUND_Y + 1250);
-      tg.addColorStop(0, "rgba(10,7,16,.05)"); tg.addColorStop(0.3, "rgba(10,7,16,.32)"); tg.addColorStop(0.7, "rgba(8,6,14,.58)"); tg.addColorStop(1, "rgba(6,4,10,.74)");
+      var _cl = (LV.act && lvBgOn()); tg.addColorStop(0, "rgba(10,7,16,.05)"); tg.addColorStop(0.3, "rgba(10,7,16," + (_cl ? .2 : .32) + ")"); tg.addColorStop(0.7, "rgba(8,6,14," + (_cl ? .34 : .58) + ")"); tg.addColorStop(1, "rgba(6,4,10," + (_cl ? .44 : .74) + ")");
       ctx.fillStyle = tg; ctx.fillRect(cx - 60, cy - 60, VIEW_W + 120, VIEW_H + 120);
+      if (LV.act && lvBgOn()) lvCaveRim(cvs);
       ctx.restore();
     }
     for (var i = 0; i < list.length; i++) {
@@ -17439,6 +17554,7 @@ if (!(LV.act && lvBouncerBody())) {
   }
   // Hoehlen-Hintergrund: mehrere Felsebenen, die sich mit unterschiedlicher Geschwindigkeit mitbewegen (links/rechts UND hoch/runter)
   function drawCaveParallax(cx, cy) {
+    if (LV.act && lvBgOn() && lvCaveParallax(cx, cy)) return;
     var fadeA = function (sy) { var a = Math.max(0, Math.min(1, (sy + cy - (GROUND_Y + 10)) / 300)); return a * a * (3 - 2 * a); };
     var bg = ctx.createLinearGradient(0, 0, 0, VIEW_H);
     for (var bk = 0; bk <= 8; bk++) { var bsy = bk / 8 * VIEW_H, ba = fadeA(bsy); bg.addColorStop(bk / 8, "rgba(" + Math.round(46 - 20 * bk / 8) + "," + Math.round(35 - 16 * bk / 8) + "," + Math.round(53 - 21 * bk / 8) + "," + (0.97 * ba).toFixed(3) + ")"); }
@@ -20328,7 +20444,6 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     var endFade = sc.i === 5 ? Math.max(0, (sc.f - (sc.d - 60)) / 50) : 0;
     if (g.fl > 0.02 && sc.i !== 3) { ctx.fillStyle = "rgba(255,246,220," + Math.min(0.9, g.fl).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (sc.i === 3 && g.fl > 0.4) { ctx.fillStyle = "rgba(255,255,255," + (g.fl * 0.14).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
-    lvFilm(1, 0);
     // Vignette: Kino-Look
     var vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, Math.min(VIEW_W, VIEW_H) * 0.35, VIEW_W / 2, VIEW_H / 2, Math.max(VIEW_W, VIEW_H) * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.42)"); ctx.fillStyle = vg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     // Kino-Balken
@@ -20570,7 +20685,6 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.restore();
     if (sc.i > 0 && sc.f < 10) { ctx.fillStyle = "rgba(0,0,0," + (1 - sc.f / 10).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (g.fl > 0.02) { ctx.fillStyle = "rgba(255,246,220," + Math.min(0.85, g.fl).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
-    lvFilm(1, 2);
     var vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, Math.min(VIEW_W, VIEW_H) * 0.35, VIEW_W / 2, VIEW_H / 2, Math.max(VIEW_W, VIEW_H) * 0.75); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.42)"); ctx.fillStyle = vg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, VIEW_W, bar); ctx.fillRect(0, VIEW_H - bar, VIEW_W, bar);
     var endFade = sc.i === 3 ? Math.max(0, (sc.f - (sc.d - 80)) / 70) : 0, skipF = g.skip ? Math.min(1, g.skip / 24) : 0, black = Math.max(endFade, skipF);
