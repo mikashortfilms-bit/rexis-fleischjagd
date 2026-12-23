@@ -2370,6 +2370,7 @@
       chime: function (i) { try { tone(784 + (i || 0) * 98, 0.45, "sine", 0.07); tone(1568 + (i || 0) * 196, 0.25, "sine", 0.025); } catch (e) { } },
       catchS: function (i) { try { tone(1046 + (i || 0) * 70, 0.12, "triangle", 0.09); setTimeout(function () { try { tone(1568 + (i || 0) * 70, 0.2, "sine", 0.06); } catch (e) { } }, 60); } catch (e) { } },
       pop: function () { try { tone(520, 0.07, "sine", 0.1); tone(780, 0.09, "sine", 0.06); } catch (e) { } },
+      ui: function (k) { try { if (k === "move") tone(1180, 0.03, "sine", 0.035); else if (k === "back") { tone(560, 0.05, "sine", 0.06); tone(420, 0.08, "sine", 0.04); } else { tone(700, 0.05, "sine", 0.07); tone(1050, 0.08, "sine", 0.045); } } catch (e) { } },
       dance: function (s) { try { if (s % 2 === 0) { tone(86, 0.22, "sine", 0.2); tone(60, 0.3, "sine", 0.12); } else tone(3200, 0.04, "square", 0.012); if (s % 2 === 0) tone([262, 330, 392, 330, 294, 370, 440, 370][(s >> 1) % 8], 0.2, "square", 0.035); } catch (e) { } },
       splash: function (big) {
         if (!on) return; ensure(); if (!ac) return;
@@ -2868,7 +2869,7 @@
   function startGuardScene(gd) {
     gd._talked = true; hideDialogue();
     G.cutNpc = { type: "langi", x: gd.x - 30, y: GROUND_Y - 96, w: 60, h: 96, t: 0, caged: false, cry: 1, facing: -1, _guard: true };
-    G.opening = { script: GUARD_SCRIPT, line: 0, lineT: 0, cine: 0, t: 0, guardScene: true };
+    G.opening = { script: GUARD_SCRIPT, line: 0, lineT: 0, cine: 0, t: 0, guardScene: true }; G._opSh = 0;
     G.state = "opening"; var _bb = document.getElementById("bossbar"); if (_bb) _bb.hidden = true;
   }
   var RIVER_SCENES = {
@@ -6790,9 +6791,17 @@
   var elJoinBtn = document.getElementById("joinBtn");
   var elToast = document.getElementById("toast");
   var _toastT = 0;
+  // Hinweise: was die Spielerleiste oder das Bild schon zeigt, kommt nicht noch einmal als Hinweis
+  var TOAST_SKIP = /^(Florians Dino-Zimmer|\uD83C\uDFAE .* verbunden.*)$/;
+  var TOAST_SKIP_LP = /(Mitspieler ist da|Freund verbunden|2\. Spieler da|kommt dazu|ist dabei!|ist ausgestiegen|ist wieder da|hat das Spiel verlassen|Niemand mehr da)/;
   function toast(msg) {
-    if (!elToast) return;
-    elToast.textContent = msg; elToast.classList.add("show"); _toastT = 150;
+    if (!elToast || LPC) return;
+    msg = String(msg);
+    if (TOAST_SKIP.test(msg)) return;
+    if ((typeof LP !== "undefined" && LP && LP.on) && TOAST_SKIP_LP.test(msg)) return;
+    if (G.state === "gameIntro" || G.state === "outro") return;   // Kino: nichts drueberlegen
+    if (elToast.textContent !== msg || !elToast.classList.contains("show")) { elToast.textContent = msg; elToast.classList.remove("show"); void elToast.offsetWidth; elToast.classList.add("show"); }
+    _toastT = Math.min(330, 120 + msg.length * 2);
   }
 
   // ---- story dialogue: a DOM speech bubble that floats over the speaking dino (crisp on mobile) ----
@@ -8006,7 +8015,7 @@
     if (W < 10 || H < 10) return;
     if (H !== _nm.H) { _nm.H = H; nmPlace(); }
     _nm.W = W;
-    var scroll = sc0.scrollLeft, N = _nm.N, wp = nmClamp((scroll + W / 2 - NMX0) / NMSTEP, 0, N - 1), i0 = Math.min(Math.max(N - 2, 0), Math.floor(wp)), i1 = Math.min(N - 1, i0 + 1);
+    var scroll = sc0.scrollLeft, N = _nm.N, wp = nmFocusWp(scroll, W, N, t), i0 = Math.min(Math.max(N - 2, 0), Math.floor(wp)), i1 = Math.min(N - 1, i0 + 1);
     var f = nmSmooth(wp - i0), T0 = _nm.th[i0], T1 = _nm.th[i1], T = nmBlend(T0, T1, f);
     nmSky(c, W, H, T, t);
     nmRidge(c, W, H, scroll, .06, H * .5, H * .3, nmRgb(T.m1, .85), 2, 160); nmRidge(c, W, H, scroll, .16, H * .54, H * .2, nmRgb(T.m2, .95), 6, 120);
@@ -8029,8 +8038,28 @@
       _nm.head.classList.remove("swap"); void _nm.head.offsetWidth; _nm.head.classList.add("swap");
     }
   }
+  // Welt-Position fuer den Hintergrund: das gewaehlte Level (Controller, Maus, Antippen), sonst die Bildmitte
+  function nmFocusWp(scroll, W, N, t) {
+    var ws = nmClamp((scroll + W / 2 - NMX0) / NMSTEP, 0, N - 1), fi = null;
+    if (_nm.sel >= 0) fi = _nm.sel;
+    else {
+      var fe = (typeof PAD !== "undefined" && PAD.foc && PAD.foc.getAttribute && document.body.classList.contains("pad")) ? PAD.foc.getAttribute("data-nmi") : null;
+      if (fe != null) fi = +fe; else if (_nm.hov != null) fi = _nm.hov;
+    }
+    if (fi != null) { _nm.fi = fi; _nm.fs = scroll; }
+    else if (_nm.fi != null && _nm.fs == null) _nm.fs = scroll;
+    else if (_nm.fi != null && Math.abs(scroll - _nm.fs) > 40) _nm.fi = null;   // selbst geschoben: wieder die Bildmitte
+    var tg = _nm.fi != null ? nmClamp(_nm.fi, 0, N - 1) : ws;
+    var dt = _nm.lt ? Math.min(0.1, Math.max(0, t - _nm.lt)) : 0; _nm.lt = t;
+    if (_nm.wp == null || !isFinite(_nm.wp)) _nm.wp = tg; else _nm.wp += (tg - _nm.wp) * (1 - Math.exp(-dt * 4.5));
+    return nmClamp(_nm.wp, 0, N - 1);
+  }
   function nmLoop(now) {
     var map = document.getElementById("map");
+    if (map && !map.hidden && !_nm.vis) {   // Karte geht auf: beim aktuellen Level anfangen
+      _nm.vis = true; _nm.fi = _nm.cur; _nm.fs = null; _nm.wp = null; _nm.hov = null;
+      if (!_nm.hovOn && elMapSvg) { _nm.hovOn = true; elMapSvg.addEventListener("pointerover", function (e) { if (e.pointerType !== "mouse") return; var n = e.target.closest && e.target.closest(".nm-node[data-nmi]"); _nm.hov = n ? +n.getAttribute("data-nmi") : null; }); elMapSvg.addEventListener("pointerleave", function () { _nm.hov = null; }); }
+    } else if (map && map.hidden) _nm.vis = false;
     if (map && !map.hidden) nmRender(now / 1000);
     requestAnimationFrame(nmLoop);
   }
@@ -8844,11 +8873,18 @@
     roomLeaveToMap();
     if (G.state === "map" && maxPlayable() <= 1) pickLevel(0);
   }
+  // wie sichtbar die eigene Figur am Schrank ist (reingehen = ausblenden, rauskommen = einblenden)
+  function roomMyAlpha(R) { return R.go ? Math.max(0, 1 - R.gt / 10) : (R.ot > 0 ? Math.min(1, 1 - R.ot / 28) : 1); }
+  function roomPeerNearWard() {
+    var n = false;
+    netLivePeers().forEach(function (pe) { var m = pe.rm; if (m && pe.role !== "screen" && pe.ph === "lobby" && !peerGone(pe) && Math.abs(m.x + 21 - ROOM_WARD) < 110) n = true; });
+    return n;
+  }
   function roomWear() {
     if (G.state !== "lobby" || !G._room || !elCustom.hidden) return;
     openCustom(function () {
       hideAllScreens(); if (elRoom) elRoom.hidden = false;
-      var R2 = G._room; if (R2) { R2.go = 0; R2.gt = 0; R2.zt = 0; R2.wLock = true; R2.x = ROOM_WARD + 70 - 21; R2.vx = 0; R2.f = 1; }
+      var R2 = G._room; if (R2) { R2.go = 0; R2.gt = 0; R2.zt = 0; R2.wLock = true; R2.x = ROOM_WARD - 21; R2.vx = 0; R2.f = 1; R2.ot = 28; }
       roomUiTick(true);
     }, true);
     if (LPC) lpKidWear();   // Mitspieler: das Umzieh-Menue erscheint im Hauptfenster
@@ -8903,6 +8939,7 @@
       if (R.gt === 30) roomWear();
       if (R.gt > 40 && elCustom.hidden) { R.go = 0; R.gt = 0; R.wLock = true; }
     }
+    if (R.ot > 0) { R.ot--; R.x += (ROOM_WARD + 70 - 21 - R.x) * 0.1; R.f = 1; R.vx = R.ot > 6 ? 2.2 : 0; }   // aus dem Schrank herauslaufen
     // Spielecke (Xylophon, Furzkissen, Party-Knopf, Gong) + Mitspieler
     if (!R.go) roomInteract(R, R, { x: R.x, y: R.y, cx: cxx, og: R.og, vx: R.vx, vy: R.vy }, true);
     netLivePeers().forEach(function (pe) {
@@ -8928,7 +8965,7 @@
     R.bAt--; if (R.bAt <= 0) { R.bl = 7; R.bAt = 130 + Math.random() * 150; }
     if (R.bl > 0) R.bl--;
     R.idle = (dir !== 0 || Math.abs(R.vx) > 0.2 || !R.og) ? 0 : R.idle + 1;
-    R.near = !cust && Math.abs(R.x + 21 - ROOM_WARD) < 110;
+    R.near = !cust && (Math.abs(R.x + 21 - ROOM_WARD) < 110 || roomPeerNearWard());
     R.ward += ((R.near ? 1 : 0) - R.ward) * 0.15;
   }
 
@@ -9061,7 +9098,7 @@
   // die Daten, die die anderen von meiner Figur im Zimmer brauchen
   function roomPresence() {
     var R = G._room;
-    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0, fw: R.fwn || 0, ln: R.ln || 0, lv: R.lamp === 0 ? 0 : 1, em: R.em || 0, en: R.en || 0, cr: (R.cr && R.cr.length) ? R.cr.map(function (e) { return [e[0], Math.round(roomTsec() - e[1])]; }) : 0 };
+    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0, wa: Math.round(roomMyAlpha(R) * 10), fw: R.fwn || 0, ln: R.ln || 0, lv: R.lamp === 0 ? 0 : 1, em: R.em || 0, en: R.en || 0, cr: (R.cr && R.cr.length) ? R.cr.map(function (e) { return [e[0], Math.round(roomTsec() - e[1])]; }) : 0 };
   }
 
   // wie weit die Figur ueber ihre Hitbox (48 px) hinausragt: darueber muss das Namensschild sitzen
@@ -10961,7 +10998,7 @@
         squash: m.sq || 1, blink: m.bl ? 6 : 0, blinkAt: 60, rage: 0, invuln: 0, koT: 0, dead: 0, bossCd: 0, swing: 0, swingCd: 0,
         char: pe.ch || "rex", _xm: !!pe.xm, _ghostRemote: 0, ghostT: 0, hearts: 3, _remote: true, _tint: { a: col.a, b: col.b }
       });
-      ctx.save(); if (peerStale(pe)) ctx.globalAlpha = 0.35;
+      ctx.save(); ctx.globalAlpha = (peerStale(pe) ? 0.35 : 1) * (m.wa != null ? Math.max(0, Math.min(1, m.wa / 10)) : 1);
       roomCharShadow(R, ri.x, ri.y); roomReflect(R, ri.x, ri.y, function () { roomDrawFake(fk); }); roomDrawFake(fk);
       var isH = (!host.me && host.tag === pe.tag);
       roomTag(ri.x + 21, ri.y - 8 - tagLift(pe.ch), pe.nm || "Freund", isH, false);
@@ -10974,7 +11011,7 @@
       x: R.x, y: R.y, w: 42, h: 48, vx: R.vx, vy: R.vy, onGround: R.og, facing: R.f, slp: 0, run: R.run, squash: R.sq, blink: R.bl, blinkAt: 60,
       rage: 0, invuln: 0, koT: 0, dead: 0, bossCd: 0, swing: 0, swingCd: 0, char: NET.charType || "rex", _xm: !!NET.xmas, hearts: 3, _remote: false
     });
-    var myLift = tagLift(NET.charType), fa = R.go ? Math.max(0, 1 - R.gt / 10) : 1;
+    var myLift = tagLift(NET.charType), fa = roomMyAlpha(R);
     if (fa > 0.02) { ctx.save(); ctx.globalAlpha = fa; roomCharShadow(R, R.x, R.y); roomReflect(R, R.x, R.y, function () { roomDrawFake(me); }); roomDrawFake(me); roomTag(R.x + 21, R.y - 8 - myLift, NET.name || "Rexy", !!host.me, true); if (R.et > 0) roomEmote(R.x + 21, R.y - 8 - myLift, R.em || 0, R.et); ctx.restore(); }
     ctx.restore();
     try { roomLightPass(R, cam, R.camY, 0, 1); } catch (e) { window.__rtErr = e; }
@@ -11138,7 +11175,7 @@
         squash: m.sq || 1, blink: m.bl ? 6 : 0, blinkAt: 60, rage: 0, invuln: 0, koT: 0, dead: 0, bossCd: 0, swing: 0, swingCd: 0,
         char: pe.ch || "rex", _xm: !!pe.xm, _ghostRemote: 0, ghostT: 0, hearts: 3, _remote: true, _tint: { a: col.a, b: col.b }
       });
-      ctx.save(); if (peerStale(pe)) ctx.globalAlpha = 0.35;
+      ctx.save(); ctx.globalAlpha = (peerStale(pe) ? 0.35 : 1) * (m.wa != null ? Math.max(0, Math.min(1, m.wa / 10)) : 1);
       roomCharShadow(R, ri.x, ri.y); roomReflect(R, ri.x, ri.y, function () { roomDrawFake(fk); }); roomDrawFake(fk);
       roomTag(ri.x + 21, ri.y - 8 - tagLift(pe.ch), pe.nm || "Freund", !!(host && host.tag && host.tag === pe.tag), false);
       if (pe._rs && pe._rs.et > 0) roomEmote(ri.x + 21, ri.y - 8 - tagLift(pe.ch), pe._rs.ek || 0, pe._rs.et);
@@ -13190,7 +13227,19 @@
     else G.cutNpc = null;
     G.opening = { script: OPENINGS[i], line: 0, lineT: 0, cine: G._flyV || 0, t: 0 };
     G._cutFade = 1;   // weiche Blende aus Schwarz in die Szene
-    if ((i === 8 || i === 9) && G.player) { G.player.x = 285; G.player.vx = 0; G.player.facing = -1; }   // Rexy steht schon an seinem Platz, kein Hinlaufen nach der Blende
+    G._opSh = 0;
+    if (G.player && VIEW_W > VIEW_H * 1.15) {   // breiter Bildschirm: die Kamera kann nicht links vom Levelanfang stehen, also ruecken alle in die Mitte
+      var _p = G.player, _n = G.cutNpc, _mid;
+      if (i === 8 || i === 9) _mid = ((285 + 21) + (_n ? 120 + _n.w / 2 : 306)) / 2;
+      else if (_n && _n.type === "anky") _mid = ((285 + 21) + (24 + _n.w / 2)) / 2;
+      else if (_n && _n.type === "langi") _mid = (_p.x + _p.w / 2 + _n.x + _n.w / 2) / 2 + 60;
+      else _mid = _p.x + _p.w / 2;
+      G._opSh = Math.round(Math.max(0, Math.min(300, VIEW_W * 0.5 - _mid)));
+      if (!(i === 8 || i === 9) && !(_n && _n.type === "anky")) { _p.x += G._opSh; _p._px = _p.x; }
+      if (_n && _n.type === "langi") _n.x += G._opSh;
+      if (_n && _n.type === "anky") _n.x += G._opSh;
+    }
+    if ((i === 8 || i === 9) && G.player) { G.player.x = 285 + G._opSh; G.player.vx = 0; G.player.facing = -1; }   // Rexy steht schon an seinem Platz, kein Hinlaufen nach der Blende
     document.getElementById("bossbar").hidden = true;
   }
   function updateOpening() {
@@ -13212,11 +13261,11 @@
     if (ankyTalk) {
       // the companion (behind) and the hero space out and face each other for the chat
       p.vx = 0;
-      p.x += (285 - p.x) * ((G.levelIndex === 8) ? 0.04 : 0.14);
+      p.x += (285 + (G._opSh || 0) - p.x) * ((G.levelIndex === 8) ? 0.04 : 0.14);
       p.facing = -1;
       if (n.leaving) { n.x += 5.8; n.facing = 1; p.facing = 1; if (n.x > cxCache + VIEW_W + 110) n._hide = true; }
-      else if (G.levelIndex === 8 || G.levelIndex === 9) { var _tx = 120, _dd = _tx - n.x; n.facing = 1; if (_dd > 1) { n.x += Math.min(_dd, Math.max(1.2, Math.min(3.4, _dd * 0.05))); n._arr = false; } else { n.x = _tx; n._arr = true; } }   // geht ruhig ins Bild, kein Rennen
-      else { n.x += (24 - n.x) * 0.14; n.facing = 1; }
+      else if (G.levelIndex === 8 || G.levelIndex === 9) { var _tx = 120 + (G._opSh || 0), _dd = _tx - n.x; n.facing = 1; if (_dd > 1) { n.x += Math.min(_dd, Math.max(1.2, Math.min(3.4, _dd * 0.05))); n._arr = false; } else { n.x = _tx; n._arr = true; } }   // geht ruhig ins Bild, kein Rennen
+      else { n.x += (24 + (G._opSh || 0) - n.x) * 0.14; n.facing = 1; }
       p.vy += GRAV; if (p.vy > 16) p.vy = 16;
       p.y += p.vy; p.onGround = false; collidePlayer(p.y + p.h);
     } else {
@@ -15640,7 +15689,8 @@
       "body.pad #dlgHint{font-size:0!important}body.pad #dlgHint::after{content:'\\2715  weiter';font-size:13px;letter-spacing:.04em}" +
       "#padHelp{position:fixed;right:14px;bottom:12px;opacity:.85;z-index:2147482999;pointer-events:none;display:none;gap:16px;padding:7px 14px;border-radius:999px;background:rgba(10,18,22,.62);color:#F5F7F6;font:700 12px/1.2 'Baloo 2',system-ui,sans-serif;letter-spacing:.02em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}" +
       "#padHelp b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:5px;border-radius:50%;background:rgba(255,255,255,.16);font-size:11px}" +
-      "body.pad.padmenu #padHelp{display:flex}body.pad #touch{display:none!important}";
+      "body.pad.padmenu #padHelp{display:flex;opacity:0;transform:translateY(6px);transition:opacity .5s ease,transform .5s ease}" +
+      "body.pad.padmenu.padhelp #padHelp{opacity:.85;transform:none}body.pad #touch{display:none!important}";
     document.head.appendChild(st);
     var r = document.createElement("div"); r.id = "padRing"; document.body.appendChild(r);
     var h = document.createElement("div"); h.id = "padHelp"; h.innerHTML = "<span><b>\u2715</b>Ausw\u00e4hlen</span><span><b>\u25CB</b>Zur\u00fcck</span><span><b>\u271A</b>Bewegen</span>"; document.body.appendChild(h);
@@ -15654,7 +15704,8 @@
     r.style.borderRadius = (parseFloat(rad) > 0 ? Math.min(40, parseFloat(rad) + pad) : 14) + "px";
     r.classList.add("on");
   }
-  function padFocus(el) {
+  function padFocus(el, snd) {
+    if (snd && el && el !== PAD.foc) padUi("move");
     PAD.foc = el;
     if (el && el.classList.contains("nm-node")) { try { el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (e) { } }
     else if (el) { try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { } }
@@ -15670,11 +15721,14 @@
       var sc = main + Math.abs(side) * 2.2;
       if (sc < bs) { bs = sc; best = el; }
     }
-    if (best) { padFocus(best); PAD.auto = false; }
+    if (best) { padFocus(best, true); PAD.auto = false; }
   }
+  // leise Menue-Klaenge mit dem Controller: weiterwandern, auswaehlen, zurueck
+  function padUi(k) { try { if (audio.ui) audio.ui(k); } catch (e) { } }
   function padClick(el) {
     if (!el) return;
     try { audio.resume(); } catch (e) { }
+    padUi(PAD.backSnd ? "back" : "ok");
     if (el.id === "giSkip") { giSkip(); return; }
     if (el.tagName === "INPUT") { el.focus(); try { el.select(); } catch (e) { } toast("Namen mit der Tastatur tippen \u00b7 Enter = fertig"); return; }
     if (el.parentNode && el.parentNode.id === "roomEmo") { try { roomEmoteSend(+el.getAttribute("data-k")); } catch (e) { } return; }
@@ -15682,9 +15736,9 @@
     else el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
   }
   function padBack(ts) {
-    try { if (_nmT && _nmT.page) { nmGoTab("map"); return true; } } catch (e) { }
+    try { if (_nmT && _nmT.page) { padUi("back"); nmGoTab("map"); return true; } } catch (e) { }
     var pri = [".nm-x", "#mapResetNo", "#saveCodeClose", "#resumeBtn", "#customDone", "#lobbyCancel", "#screenBack", "#mpBack", "#mapBack", "[aria-label='Zur\u00fcck']", "[aria-label='Schlie\u00dfen']"], i, j;
-    for (i = 0; i < pri.length; i++) for (j = 0; j < ts.length; j++) if (ts[j].matches(pri[i])) { padClick(ts[j]); return true; }
+    for (i = 0; i < pri.length; i++) for (j = 0; j < ts.length; j++) if (ts[j].matches(pri[i])) { PAD.backSnd = true; padClick(ts[j]); PAD.backSnd = false; return true; }
     return false;
   }
   function padRumble(strong, weak, ms) {
@@ -15739,6 +15793,11 @@
       if (!(PAD.ts && now - PAD.tsT < 160 && !anyDown && !dir0)) { PAD.ts = padTargets(); PAD.tsT = now; }
       var ts = PAD.ts;
       if (ts.length) document.body.classList.add("padmenu"); else document.body.classList.remove("padmenu");
+      // Tasten-Hilfe unten rechts: nur kurz, wenn ein neues Menue aufgeht – danach stoert sie das Bild nicht
+      var hk = PAD.ctx + "|" + (PAD.scope ? 1 : 0);
+      if (hk !== PAD.helpK) { PAD.helpK = hk; PAD.helpT = now; }
+      var hOn = ts.length > 0 && now - (PAD.helpT || 0) < 4500 && !document.querySelector("#nmSheet.on");
+      if (hOn !== document.body.classList.contains("padhelp")) document.body.classList.toggle("padhelp", hOn);
       if (PAD.wantBack) { PAD.wantBack = false; if (PAD.back && ts.indexOf(PAD.back) >= 0) { padFocus(PAD.back); PAD.auto = false; } PAD.back = null; }
       if (ts.length && (!PAD.foc || ts.indexOf(PAD.foc) < 0)) { padFocus(padDefault(ts)); PAD.auto = true; }
       else if (ts.length && PAD.auto) { var _df = padDefault(ts); if (_df !== PAD.foc) padFocus(_df); }
@@ -15758,6 +15817,29 @@
     PAD.prev = s.b;
   }
   // ---------- Vollbild: runder Knopf oben rechts (Menue, Karte) + Eintrag im Pausenmenue + Taste F ----------
+  // Hinweise oben: glasige Pille im Stil der oberen Leiste, unter der Leiste, nie ueber den Kinobalken
+  function toastStyle() {
+    var st = document.createElement("style");
+    st.textContent = "html body #toast{position:fixed;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 58px);bottom:auto;transform:translate(-50%,-8px);z-index:56;display:flex;align-items:center;gap:10px;width:max-content;max-width:min(520px,86vw);box-sizing:border-box;padding:9px 16px 9px 13px;border-radius:16px;background:rgba(14,18,20,.78);border:1px solid rgba(255,255,255,.13);box-shadow:0 14px 30px -14px rgba(0,0,0,.75);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);color:#F2F5F3;font:600 14px/1.35 'DM Sans',system-ui,sans-serif;letter-spacing:.005em;text-align:left;white-space:normal;opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s ease}" +
+      "html body #toast::before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:#C8FF3D;box-shadow:0 0 0 3px rgba(200,255,61,.16)}" +
+      "html body #toast.show{opacity:1;transform:translate(-50%,0)}" +
+      "html body.lpOn.lpPlay.lpLow #toast{top:calc(max(8px,env(safe-area-inset-top)) + 112px)}" +
+      "html body.bcine #toast{opacity:0!important}" +
+      "@media (prefers-reduced-motion:reduce){html body #toast{transition:opacity .2s}}" +
+      // Level-Karte im Querformat: flach und breit (Bild | Text | Starten), damit die Karte frei bleibt
+      "@media (orientation:landscape) and (min-width:700px) and (max-height:940px){" +
+        "#map #nmSheet{max-width:860px;display:grid;grid-template-columns:minmax(180px,250px) 1fr 210px;grid-template-rows:auto auto auto auto;column-gap:20px;align-items:center;padding:14px 16px 14px 14px}" +
+        "#map #nmSheet .nm-cv{grid-column:1;grid-row:1/span 4;height:124px;margin:0}" +
+        "#map #nmSheet .nm-sk{grid-column:2;grid-row:1;margin:0;align-self:end}#map #nmSheet .nm-st{grid-column:2;grid-row:2;font-size:24px;margin:0}" +
+        "#map #nmSheet .nm-sc{grid-column:2;grid-row:3;margin:0 0 8px}#map #nmSheet .nm-pills{grid-column:2;grid-row:4;margin:0;align-self:start}" +
+        "#map #nmSheet .nm-go{grid-column:3;grid-row:1/span 4;height:58px;border-radius:29px;align-self:center}" +
+        "#map #nmSheet{grid-template-columns:minmax(180px,250px) 1fr 200px 34px;column-gap:16px}" +
+        "#map #nmSheet .nm-x{position:static;grid-column:4;grid-row:1;align-self:start;justify-self:end;width:32px;height:32px;background:rgba(255,255,255,.1);border:0}" +
+        "html body.nmNoBar #map #nmSheet{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 44px)}" +
+      "}" +
+      "body.lpSheet #lpBar,body.lpSheet #lpTip{opacity:0!important;pointer-events:none}";
+    document.head.appendChild(st);
+  }
   function fsIs() { var d = document; return !!(d.fullscreenElement || d.webkitFullscreenElement); }
   function fsCan() { var d = document, el = d.documentElement; return !!((d.fullscreenEnabled || d.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen)); }
   function fsToggle() {
@@ -15818,7 +15900,7 @@
       var ae = document.activeElement; if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return;
       fsToggle();
     });
-    if (!LPC) fsInit();
+    if (!LPC) { fsInit(); toastStyle(); }
     try { var _hu = audio.hurt; if (_hu) audio.hurt = function () { padRumble(0.8, 0.5, 220); return _hu.apply(this, arguments); }; } catch (e) { }
   }, 0);
   // ======================= Lokaler Mehrspieler: mehrere Controller an EINEM Geraet (Laptop) =======================
@@ -15995,8 +16077,9 @@
       if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
       pts.push({ x: pe.d.x, y: pe.d.y, tag: pe.tag, s: k.slot });
     });
-    if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; return; }
+    if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; LP.ptsX = null; return; }
     pts.sort(function (a, b) { return a.s - b.s; });
+    LP.ptsX = pts.map(function (q) { return { tag: q.tag, x: q.x }; });
     // Florians Dino-Zimmer (unter dem Level): die Gruppe geht mit dem, der zuletzt rein- oder rausgegangen ist
     var sr = G.level.secR, nIn = 0, ld = pts[0];
     pts.forEach(function (q) {
@@ -16021,10 +16104,10 @@
     if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
     var H = LP.hub, pads = lpPadMap();
     lpGroup();
-    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split } : null;
+    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split, xs: LP.split ? null : LP.ptsX } : null;
     H.ps = (G.state === "paused");
     lpRoomGroup();
-    H.rcam = (G.state === "lobby" && G._room && G._room.cam != null) ? { lo: G._room.cam, hi: G._room.cam + VIEW_W } : null;
+    H.rcam = (G.state === "lobby" && G._room && G._room.cam != null) ? { lo: G._room.cam, hi: G._room.cam + VIEW_W, xs: LP.rxs } : null;
     if (!LP.guest && LP.wq && LP.wq.length && G.state === "lobby" && elCustom.hidden) lpGuestOpen(LP.wq.shift());
     // X auf einem freien Controller = mitspielen
     var asg = {}; if (LP.p1 >= 0) asg[LP.p1] = 1; LP.kids.forEach(function (k) { asg[k.pad] = 1; });
@@ -16059,9 +16142,10 @@
   function lpRoomGroup() {
     var R = G._room;
     if (G.state !== "lobby" || !R) { LP.rgx = LP.rgy = null; return; }
-    var xs = [], ys = [];
-    if (!R.go) { xs.push(R.x); ys.push(R.y); }
-    LP.kids.forEach(function (k) { var pe = lpKidPeer(k), m = pe && pe.rm; if (!m || pe.ph !== "lobby" || m.hd) return; xs.push(m.x); ys.push(m.y); });
+    var xs = [], ys = [], tx = [];
+    if (!R.go) { xs.push(R.x); ys.push(R.y); tx.push({ tag: NET.myTag, x: R.x }); }
+    LP.kids.forEach(function (k) { var pe = lpKidPeer(k), m = pe && pe.rm; if (!m || pe.ph !== "lobby" || m.hd) return; xs.push(m.x); ys.push(m.y); tx.push({ tag: pe.tag, x: m.x }); });
+    LP.rxs = tx;
     if (xs.length < 2) { LP.rgx = LP.rgy = null; return; }
     var mn = Math.min.apply(null, xs), mx = Math.max.apply(null, xs), sy = 0; ys.forEach(function (y) { sy += y; });
     LP.rgx = (mn + mx) / 2 + 21; LP.rgy = sy / ys.length + 24;
@@ -16117,11 +16201,21 @@
   }
 
   // ---------- in JEDER Instanz: Bildrand haelt alle zusammen, Verirrte kommen zum Anfuehrer ----------
+  // wie weit ich mich von den anderen entfernen darf, damit alle ins Bild passen
+  function lpSpan(xs, span) {
+    if (!xs || span < 100) return null;
+    var mn = 1e9, mx = -1e9, n = 0;
+    xs.forEach(function (q) { if (q.tag === NET.myTag) return; n++; mn = Math.min(mn, q.x); mx = Math.max(mx, q.x); });
+    if (!n || mx - mn > span) return null;
+    return { lo: mx - span, hi: mn + span };
+  }
   function lpAfterStep() {
     var H = LP.on ? LP.hub : (LPC ? LPC.hub : null);
     if (H && G.state === "lobby" && G._room && H.rcam) {   // Wartezimmer: niemand laeuft aus dem Bild
       var RR = G._room;
       if (!RR.go) {
+        var rsp = lpSpan(H.rcam.xs, VIEW_W - 46 - 64 - 42 - 24);   // wer wegläuft, bleibt am Rand stehen – die anderen werden nicht mitgezogen
+        if (rsp) { if (RR.x > rsp.hi) { RR.x = rsp.hi; if (RR.vx > 0) RR.vx = 0; } else if (RR.x < rsp.lo) { RR.x = rsp.lo; if (RR.vx < 0) RR.vx = 0; } }
         var l0 = H.rcam.lo + 46, h0 = H.rcam.hi - 64 - 42;   // Platz fuer Schwanz, Kopf und Namensschild
         if (h0 > l0) { if (RR.x < l0) { RR.x = l0; if (RR.vx < 0) RR.vx = 0; } else if (RR.x > h0) { RR.x = h0; if (RR.vx > 0) RR.vx = 0; } }
       }
@@ -16142,6 +16236,8 @@
     }
     var far = p.x < lo - 240 || p.x > hi + 240 || p.y + p.h < c.top - 160 || p.y > c.bot + 80;
     if (!far) {
+      var sp = lpSpan(c.xs, (c.hi - c.lo) - 34 - 40 - p.w - 24);   // wer wegläuft, bleibt am Bildrand stehen – die anderen werden nicht mitgezogen
+      if (sp) { if (p.x > sp.hi) { p.x = sp.hi; if (p.vx > 0) p.vx = 0; } else if (p.x < sp.lo) { p.x = sp.lo; if (p.vx < 0) p.vx = 0; } }
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
       else if (p.x > hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
       p._lpOff = 0;
@@ -16239,6 +16335,8 @@
       "body.lpOn.lpPlay #hearts,body.lpOn.lpPlay #livesChip,body.lpOn.lpPlay #lifeUp{display:none!important}" +
       // Gefuehle per Dreieck – die grossen Knoepfe am Rand braucht hier keiner
       "body.lpOn #roomEmo{display:none!important}" +
+      // Pause mitten im Level: umziehen nur im Wartezimmer zwischen den Leveln
+      "body.lpOn #pauseCustomBtn{display:none!important}" +
       "#swatches button.taken{opacity:.22;filter:grayscale(.6);cursor:not-allowed}" +
       "#lpTip{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:58;display:none;pointer-events:none;padding:5px 13px;border-radius:999px;background:rgba(10,18,22,.5);color:rgba(245,247,246,.88);font:700 12px/1.2 'Baloo 2',system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}" +
       "#lpTip b{color:#C8FF3D;font-weight:800}" +
@@ -16266,6 +16364,7 @@
     var cine = /^(gameIntro|intro|introWait|outro|opening|river)$/.test(st) || (st === "boss" && !!G.bossCine);
     var show = LP.on && !cine && (st === "lobby" || st === "map" || st === "play" || st === "boss" || st === "paused") && elCustom.hidden;
     var play = (st === "play" || st === "boss");
+    b.classList.toggle("lpSheet", !!document.querySelector("#nmSheet.on"));
     b.classList.toggle("lpShow", show); b.classList.toggle("lpPlay", play); b.classList.toggle("lpRoom", st === "lobby" || st === "map");
     if (!show) return;
     var pads = lpPadMap(), free = 0, asg = {};
@@ -21594,14 +21693,17 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     if (f > 270) {
       var tt = f - 270, a = Math.min(1, tt / 14), sc2 = 1 + Math.max(0, 1 - tt / 18) * 0.6;
       var tg = ctx.createLinearGradient(0, 0, 0, VIEW_H * 0.62); tg.addColorStop(0, "rgba(14,8,10," + (0.62 * a).toFixed(3) + ")"); tg.addColorStop(0.7, "rgba(14,8,10," + (0.34 * a).toFixed(3) + ")"); tg.addColorStop(1, "rgba(14,8,10,0)"); ctx.fillStyle = tg; ctx.fillRect(0, 0, VIEW_W, VIEW_H * 0.62);   // nur oben abdunkeln: Rexy bleibt hell und gut sichtbar
-      ctx.save(); ctx.globalAlpha = a; ctx.translate(VIEW_W / 2, VIEW_H * 0.31); ctx.scale(sc2, sc2); ctx.textAlign = "center"; ctx.lineJoin = "round";
-      var fs1 = Math.min(VIEW_W * 0.17, 104), fs2 = fs1 * 0.98, FF = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
+      var kf0 = Math.max(12, Math.min(18, VIEW_W / 28)), dTop = gy + 12 - 70 * 1.6 * kk * 1.2 * 1.05;
+      var fs1 = Math.min(VIEW_W * 0.17, 104, Math.max(46, (dTop - 12 - bar - 16 - kf0) / 2.02));
+      var tcy = Math.max(bar + 16 + kf0 + fs1 * 0.98, Math.min(VIEW_H * 0.31, dTop - 12 - fs1 * 1.04));
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(VIEW_W / 2, tcy); ctx.scale(sc2, sc2); ctx.textAlign = "center"; ctx.lineJoin = "round";
+      var fs2 = fs1 * 0.98, FF = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
       ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24;
       try { ctx.letterSpacing = (-fs1 * 0.04) + "px"; } catch (e) { }
       ctx.font = "800 " + fs1 + "px " + FF; ctx.fillStyle = "#F4F7F0"; ctx.fillText("Rexys", 0, -fs1 * 0.12);
       ctx.fillStyle = "#C8FF3D"; ctx.fillText("Fleischjagd", 0, fs1 * 0.82);
       ctx.restore();
-      if (tt > 40) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 40) / 20); ctx.textAlign = "center"; var kf = Math.max(12, Math.min(18, VIEW_W / 28)); ctx.font = "700 " + kf + "px 'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; try { ctx.letterSpacing = (kf * 0.2) + "px"; } catch (e) { } ctx.fillStyle = "#C8FF3D"; ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 10; ctx.fillText("EIN DINO-ABENTEUER", VIEW_W / 2 + kf * 0.1, VIEW_H * 0.31 - Math.min(VIEW_W * 0.17, 104) * 0.98 - 6); ctx.restore(); }
+      if (tt > 40) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 40) / 20); ctx.textAlign = "center"; var kf = Math.max(12, Math.min(18, VIEW_W / 28)); ctx.font = "700 " + kf + "px 'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; try { ctx.letterSpacing = (kf * 0.2) + "px"; } catch (e) { } ctx.fillStyle = "#C8FF3D"; ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 10; ctx.fillText("EIN DINO-ABENTEUER", VIEW_W / 2 + kf * 0.1, tcy - fs1 * 0.98 - 6); ctx.restore(); }
     }
   }
   function drawGameIntro() {
