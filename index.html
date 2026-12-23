@@ -928,6 +928,7 @@
   #map .maptop { padding: max(10px, env(safe-area-inset-top)) 14px 8px; }
   #custom, #lobby, #screenlobby, #unlock, #clear, #win, #over, #pause, #intro { padding-bottom: 100px; }
   #nmSheet { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 90px); }
+  body.nmNoBar #nmSheet { bottom: max(14px, calc(env(safe-area-inset-bottom) + 8px)); }
   #nmTabs { position: absolute; z-index: 30; left: 14px; right: 14px; bottom: max(14px, calc(env(safe-area-inset-bottom) + 6px)); height: 70px; border-radius: 35px; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; background: rgba(24,28,30,.58); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(26px) saturate(1.8); -webkit-backdrop-filter: blur(26px) saturate(1.8); transition: transform .5s cubic-bezier(.2, 1.1, .3, 1), opacity .3s; max-width: 440px; margin: 0 auto; }
   #nmTabs.off { transform: translateY(calc(100% + 60px)); opacity: 0; pointer-events: none; }
   #nmTabs .ind { position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 29px; background: rgba(255,255,255,.16); transition: transform .5s cubic-bezier(.2, 1.1, .3, 1); }
@@ -980,7 +981,7 @@
   #clear.go .card { animation: clCard .5s cubic-bezier(.2,1.25,.4,1) both; }
   #clear.go .card > * { animation: clIn .5s ease both; }
   #clear.go .card > :nth-child(1) { animation-delay: .05s; } #clear.go .card > :nth-child(2) { animation-delay: .22s; } #clear.go .card > :nth-child(3) { animation-delay: .3s; }
-  #clear.go .card > :nth-child(4) { animation-delay: .42s; } #clear.go .card > :nth-child(5) { animation-delay: 1.5s; } #clear.go .card > :nth-child(6) { animation-delay: .9s; }
+  #clear.go .card > :nth-child(4) { animation-delay: .42s; } #clear.go .card > :nth-child(5) { animation-delay: 1.5s; } #clear.go .card > :nth-child(6) { animation-delay: .9s; } #clear.go .card > :nth-child(7) { animation-delay: 1.1s; }
   @keyframes clCard { from { transform: scale(.88) translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes clIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   #clear .clSeal { position: relative; width: 84px; height: 84px; margin: -2px auto 0; display: grid; place-items: center; }
@@ -1014,6 +1015,8 @@
   #clear .clBtns .btn { width: 100%; }
   #clear .clBtns .btn.big { height: 54px; padding: 0 20px; font-size: 1.08rem; border-radius: 27px; }
   #clear .clBtns .btn.ghost { height: 44px; padding: 0 16px; border-radius: 22px; font-size: .95rem; color: #F5F7F6; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); box-shadow: none; }
+  #clear .clWait { margin: 0; font-size: .82rem; font-weight: 600; line-height: 1.35; color: rgba(238,246,240,.62); text-align: center; }
+  #clear .clWait[hidden] { display: none; }
   #clear .clConf { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
   #clear .clConf i { position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px; opacity: 0; }
   #clear.go .clConf i { animation: clFall var(--d, 3s) var(--w, 0s) cubic-bezier(.3,.5,.5,1) forwards; }
@@ -1025,9 +1028,10 @@
     #clear .clSeal b { font-size: 1.8rem; }
     #clear .kicker { justify-self: start; align-self: end; }
     #clear h2 { align-self: start; font-size: 1.5rem; }
-    #clear .clStats, #clear .clNote, #clear .clBtns { grid-column: 1 / -1; }
+    #clear .clStats, #clear .clNote, #clear .clBtns, #clear .clWait { grid-column: 1 / -1; }
     #clear .clNote { justify-self: center; }
     #clear .clStat { flex-direction: row; gap: 8px; padding: 8px 8px; }
+    #clear .clStar { flex-wrap: wrap; justify-content: center; } #clear .clStarIcons svg { width: 22px; height: 22px; }
     #clear .clStats { grid-template-columns: repeat(var(--clN3, 3), 1fr); }
     #clear .clMeat { grid-column: auto; flex-wrap: wrap; } #clear .clMeat b { font-size: 1.3rem; }
     #clear .clBar { width: 100%; }
@@ -1278,6 +1282,7 @@
         <button class="btn big" id="nextBtn">Weiter</button>
         <button class="btn ghost" id="clearMapBtn">Zur Karte</button>
       </div>
+      <p class="clWait" id="clearWait" hidden></p>
     </div>
   </div>
 
@@ -6290,7 +6295,7 @@
     if (loadPref("rexi_devall", "0") === "1") return LEVEL_COUNT;   // Dev-Schalter: alle Welten offen
     var m = progOf(G.mode || "sp");
     if (G.mode === "co") {
-      netLivePeers().forEach(function (pe) { if (typeof pe.cp === "number" && pe.cp > m) m = pe.cp; });
+      netLivePeers().forEach(function (pe) { if (pe.role !== "screen" && typeof pe.cp === "number" && pe.cp > m) m = pe.cp; });
     }
     return Math.max(1, Math.min(LEVEL_COUNT, m));
   }
@@ -6346,7 +6351,7 @@
         audio.music.boss(!!hot);
       }
     }
-    else if (st === "lobby" && G._room) { audio.music.level(0); audio.music.boss(false); }   // Wartezimmer: ruhige Musik wie in Level 1
+    else if ((st === "lobby" && G._room) || (st === "screenroom" && G._sroom)) { audio.music.level(0); audio.music.boss(false); }   // Wartezimmer: ruhige Musik wie in Level 1
     else if (st === "boss") { audio.music.level(G.levelIndex); audio.music.boss(true); }
     else if (st === "outro") {
       // L9/L10's dead-end dialogue stays tense right up to the rock blast / river miracle —
@@ -6410,7 +6415,7 @@
   }
 
   function finishGame() {
-    bumpProg(G.mode, LEVEL_COUNT);
+    if (!G._spectator) bumpProg(G.mode, LEVEL_COUNT);
     startGameOutro();   // Kino-Abspann, danach der Gewinn-Bildschirm
   }
   function showWinScreen() {
@@ -6419,8 +6424,12 @@
     hideAllScreens();
     document.getElementById("winMeat").textContent = G.totalMeat;
     document.getElementById("winTime").textContent = fmt(G.time);
+    var _wb = document.getElementById("winBtn"); if (_wb) { _wb.textContent = clearUsesRoom() ? "Ins Wartezimmer" : "Nochmal von vorn"; _wb.hidden = !!G._spectator; }
+    G._scrAt = Date.now();
     document.getElementById("winText").textContent =
       "Zehn Level, drei Fieslinge bezwungen, Langi gerettet, Anky als Freund, einen Vulkanausbruch überlebt — und sogar über einen Lavafluss gerettet worden. Rexy, Spino, Langi, Anky & Jesus — ein Rudel, das keiner mehr trennt. Doch was ist eigentlich mit dem Indominus passiert? Fortsetzung folgt …";
+    var _wrow = document.querySelector("#win .row"); if (_wrow) _wrow.style.display = G._spectator ? "none" : "";
+    if (G._spectator) document.getElementById("winText").textContent = "Die Spieler sehen gerade den Abspann \u2013 danach geht es gemeinsam im Wartezimmer weiter.";
     elWin.hidden = false;
     elHud.hidden = true;
     audio.fanfare();
@@ -6487,10 +6496,22 @@
     else { b.hidden = true; if (mm) mm.classList.remove("has-continue"); }
   }
   if (document.getElementById("continueBtn")) document.getElementById("continueBtn").addEventListener("click", resumeAdventure);
-  document.getElementById("nextBtn").addEventListener("click", nextLevel);
+  document.getElementById("nextBtn").addEventListener("click", function () { if (G._spectator) return; if (clearUsesRoom()) goRoomAfterLevel(); else nextLevel(); });
+  // "Ins Wartezimmer": zeigt, wie viele schon drin sind
+  function clearWaitTick(force) {
+    var el = document.getElementById("clearWait"); if (!el || el.hidden) return;
+    var n = 0, tot = G._spectator ? 0 : 1; netLivePeers().forEach(function (pe) { if (pe.role === "screen") return; tot++; if (pe.ph === "lobby") n++; });
+    if (G._spectator) {
+      var ts = n > 0 ? (n + " von " + tot + " Spielern sind schon im Wartezimmer.") : "Gleich geht es im Wartezimmer weiter \u2013 dann w\u00e4hlen die Spieler das n\u00e4chste Level.";
+      if (force || el.textContent !== ts) el.textContent = ts;
+      return;
+    }
+    var t = n > 0 ? (n + " von " + tot + " sind schon im Wartezimmer.") : "Im Wartezimmer k\u00f6nnt ihr euch umziehen \u2013 dann geht es gemeinsam weiter.";
+    if (force || el.textContent !== t) el.textContent = t;
+  }
   var _clearMapBtn = document.getElementById("clearMapBtn");
-  if (_clearMapBtn) _clearMapBtn.addEventListener("click", function () { openMap(G.mode || "sp"); });
-  document.getElementById("winBtn").addEventListener("click", function () { openMap(G.mode || "sp"); });
+  if (_clearMapBtn) _clearMapBtn.addEventListener("click", function () { if (G._spectator) return; openMap(G.mode || "sp"); });
+  document.getElementById("winBtn").addEventListener("click", function () { if (G._spectator) return; if (clearUsesRoom()) goRoomAfterLevel(); else openMap(G.mode || "sp"); });
   document.getElementById("retryBtn").addEventListener("click", retryLevel);
   document.getElementById("resumeBtn").addEventListener("click", function () { togglePause(); });
   if (document.getElementById("soloMapBtn")) document.getElementById("soloMapBtn").addEventListener("click", function () {
@@ -6627,6 +6648,7 @@
   function availChars() {
     var o = ownUnlocks(G.mode || "sp");
     if (G.mode === "co") netLivePeers().forEach(function (pe) {
+      if (pe.role === "screen") return;
       (pe.un || "").split(",").forEach(function (s) { if (s) o[s] = 1; });
     });
     return o;
@@ -6888,6 +6910,7 @@
     return out;
   }
   function netCount() { return netLivePeers().length; }
+  function netPlayerPeers() { return netLivePeers().filter(function (pe) { return pe.role !== "screen"; }); }   // echte Mitspieler (ohne Zuschauer-Bildschirm)
 
   function refreshLobby() {
     if (typeof syncContinueBtn === "function") syncContinueBtn();
@@ -7044,7 +7067,7 @@
       t.lvl = pc.lvl; t.ph = pc.ph; t.bhp = pc.bhp;
       t.bf = pc.bf; t.br = pc.br; t.ot = pc.ot; t.oln = pc.oln; t.op = pc.op; t.sk = pc.sk; t.rln = pc.rln; t.gln = pc.gln; t.oe = pc.oe; t.gs = pc.gs; t.xm = pc.xm;
       t.bmax = pc.bmax; t.tag = pc.tag;
-      t.un = pc.un || ""; t.cp = (typeof pc.cp === "number" ? pc.cp : 1); t.rz = pc.rz || 0; t.sel = pc.sel; t.rl = pc.rl || 0; t.ri = pc.ri || 0;
+      t.un = pc.un || ""; t.cp = (typeof pc.cp === "number" ? pc.cp : 1); t.rz = pc.rz || 0; t.sel = pc.sel; t.rl = pc.rl || 0; t.ri = pc.ri || 0; t.rs = (typeof pc.rs === "number") ? pc.rs : null;
       t.rm = pc.rm; t.hs = pc.hs; t.jt = pc.jt; t.mk = pc.mk; t.bk = pc.bk; t.fk = pc.fk; t.rk = pc.rk; t.ek = pc.ek; t.gd = pc.gd; t.dk = pc.dk; t.cg = pc.cg; t.ck = pc.ck; t.pk = pc.pk; t.hb = beat; t.hbAt = hbAt;
       t.gone = (old && old.gone) || false; t.wasNamed = (old && old.wasNamed) || false;
       NET.peers[pr.peer] = t;
@@ -7093,7 +7116,9 @@
       if (inLvlS && partyAvatars().length === 0) {
         NET._noCtl = (NET._noCtl || 0) + 1;
         if (NET._noCtl > 200) {
-          NET._noCtl = 0; toast("Niemand mehr da");
+          NET._noCtl = 0;
+          var _wasAway = levelAbandoned();   // alle sind nur im Wartezimmer/auf der Karte -> kein "Niemand mehr da"
+          if (!_wasAway) toast("Niemand mehr da");
           G.state = "screenlobby"; G.level = null; G.spino = null;
           hideAllScreens(); if (elScreenLobby) elScreenLobby.hidden = false;
         }
@@ -7107,7 +7132,7 @@
       else if (!g && pe.gone) { pe.gone = false; if (inLevel) toast((pe.nm || "Freund") + " ist wieder da"); }
       if (!g) pe.wasNamed = true;
     });
-    if (netActivePeers().length > 0) { if (inLevel) NET._hadPartner = true; return; }
+    if (netActivePeers().some(function (pe) { return pe.role !== "screen"; })) { if (inLevel) NET._hadPartner = true; return; }
     if (!NET._hadPartner || !inLevel) return;
     NET._hadPartner = false;                 // you're alone now
     if (G.player && (G.player.dead || G.player.koT > 0 || G.player.ghost || G.player.out)) {
@@ -7139,12 +7164,14 @@
       else if (has.inf && G.fly) endFly();
     }
   }
+  var NET_IDLE = { d: null, mk: [], bk: [], fk: [], rk: [], ek: [], gd: 0, dk: [], cg: 0, ck: [], pk: null, bhp: null, bmax: null, bf: null, br: null, ot: null, oln: null, op: null, rln: null, gln: null, oe: 0, gs: 0 };
   function netPush() {
     if (!NET.ns || !NET.on) return;
     NET._hb = (NET._hb || 0) + 1;
-    var meta = { hb: NET._hb, role: NET.role, un: myUnlockStr(), cp: progOf("co"), rz: NET._resetN || 0, sel: NET._mapSel != null ? NET._mapSel : null, rl: NET._rl || 0, ri: NET._ri || 0, sk: (NET._skUntil > Date.now()) ? NET._skK : "" };
+    var meta = { hb: NET._hb, role: NET.role, un: myUnlockStr(), cp: progOf("co"), rz: NET._resetN || 0, sel: NET._mapSel != null ? NET._mapSel : null, rl: NET._rl || 0, ri: NET._ri || 0, rs: NET._rlSeen || 0, sk: (NET._skUntil > Date.now()) ? NET._skK : "" };
     if (G.state === "lobby" || G.state === "map") {
       var lp = Object.assign({ tag: NET.myTag, nm: NET.name, co: NET.colorIdx, ch: NET.charType, xm: NET.xmas ? 1 : 0, lvl: (typeof G.levelIndex === "number" ? G.levelIndex : 0), ph: G.state }, meta);
+      Object.assign(lp, NET_IDLE);   // Wartezimmer/Karte: keine Funde, Flaggen oder Boss-Werte aus dem letzten Level mitschleppen (die Presence wird zusammengefuehrt, alte Werte blieben sonst stehen)
       if (G.state === "lobby" && G._room) { lp.hs = NET._host ? 1 : 0; lp.jt = NET._jt || 0; lp.rm = roomPresence(); }
       try { NET.ns.presence(lp); } catch (e) { }
       return;
@@ -7158,7 +7185,7 @@
     var pl = G.player; if (!pl) return;
     var patch = {
       tag: NET.myTag, nm: NET.name, co: NET.colorIdx, ch: NET.charType, xm: NET.xmas ? 1 : 0, lvl: G.levelIndex, ph: G.state,
-      hb: meta.hb, role: meta.role, un: meta.un, cp: meta.cp, rz: meta.rz, rl: meta.rl, ri: meta.ri, sk: meta.sk,
+      hb: meta.hb, role: meta.role, un: meta.un, cp: meta.cp, rz: meta.rz, rl: meta.rl, ri: meta.ri, rs: meta.rs, sk: meta.sk,
       d: {
         x: Math.round(pl.x), y: Math.round(pl.y), vx: Math.round(pl.vx * 10) / 10, vy: Math.round(pl.vy * 10) / 10, f: pl.facing,
         rn: Math.round(pl.run * 10) / 10, hp: pl.hearts, ko: (pl.koT > 0 || pl.dead || pl.ghost) ? 1 : 0,
@@ -7166,7 +7193,7 @@
         bl: pl.blink > 0 ? 1 : 0, rg: pl.rage > 0 ? 1 : 0, sq: Math.round(pl.squash * 100) / 100, sw: pl.swing || 0,
         og: pl.onGround ? 1 : 0, ea: (pl._rxEat > 0) ? 1 : 0, en: (G._myMeat ? G._myMeat.length : 0) + (G._myBone ? G._myBone.length : 0), sl: (pl.slp > 0.5) ? 1 : 0
       },
-      ck: G._myCp || [],
+      ck: (G.level && G._myCp) || [],
       bhp: (!G.spino) ? null : G.spino.hp,
       bmax: (!G.spino) ? null : G.spino.maxHp,
       bf: (!G.spino) ? null : (G.spino.bframe || 0),
@@ -7176,7 +7203,7 @@
       op: (G.state === "outro" && G.outro) ? G.outro.phase : null,
       rln: (G.state === "river" && G.riverScene) ? (G.riverScene.line || 0) : null,
       gln: (G.state === "opening" && G.opening) ? (G.opening.line || 0) : null, oe: ((G.state === "opening" && G.opening && G.opening._wantEnd) || (G.state === "river" && G.riverScene && G.riverScene._wantEnd)) ? 1 : 0, gs: (G.state === "opening" && G.opening && G.opening.guardScene) ? 1 : 0,
-      mk: G._myMeat || [], bk: G._myBone || [], fk: G._myFoe || [], rk: G._myRelic || [], ek: G._myEgg || [], gd: G._myGuard ? 1 : 0, dk: G._myCode || [], cg: G._myCodeOpen ? 1 : 0,
+      mk: (G.level && G._myMeat) || [], bk: (G.level && G._myBone) || [], fk: (G.level && G._myFoe) || [], rk: (G.level && G._myRelic) || [], ek: (G.level && G._myEgg) || [], gd: (G.level && G._myGuard) ? 1 : 0, dk: (G.level && G._myCode) || [], cg: (G.level && G._myCodeOpen) ? 1 : 0,
       pk: (G.level && G.level.pushes && G.level.pushes.length) ? G.level.pushes.map(function (c) { return c.done ? 100000 + (c._slot | 0) : Math.round(c.x); }) : null
     };
     try { NET.ns.presence(patch); } catch (e) { }
@@ -7206,13 +7233,16 @@
       // (kein Ton: Fressen hoert nur das Geraet, das es betrifft)
     }
   }
+  // Nach einem Neustart (alle tot / "Level neu") schickt ein Mitspieler, der noch nicht neu geladen hat, kurz noch seine ALTEN Funde
+  // (Ei, Fleisch, Flaggen ...). Die duerfen nicht ins frische Level einfliessen: erst gelten sie wieder, wenn er den Neustart selbst mitgemacht hat.
+  function peerWorldStale(pe) { return typeof pe.rs === "number" && pe.rs < (NET._rlSeen || 0) && (Date.now() - (NET._rlAt || 0)) < 8000; }   // nur kurz nach dem Neustart; danach gilt wieder alles (kein Haengenbleiben)
   function netMergeWorld() {
     if (!NET.on || !G.level) return;
     var M = G.level.meats, B = G.level.bones, F = G.level.foes, pr = netLivePeers();
     var changed = false;
     for (var q = 0; q < pr.length; q++) {
       var pe = pr[q];
-      if (pe.lvl !== G.levelIndex) continue;
+      if (pe.lvl !== G.levelIndex || peerWorldStale(pe)) continue;
       var a, ix, it, herb = (pe.ch === "langhals" || pe.ch === "anky");
       if (pe.pk && G.level.pushes) for (a = 0; a < pe.pk.length && a < G.level.pushes.length; a++) {
         var pc2 = G.level.pushes[a], pv = pe.pk[a];
@@ -7515,15 +7545,20 @@
     }
   }
   // centroid of everyone still actively playing (co-op) — where a ghost floats
+  // sichtbare Groesse je Figur: h = Hoehe der Zeichnung (wie RX.WH), r = halbe Breite inkl. Kopf/Schwanz. Die Hitbox ist bei allen gleich (42x48).
+  function ghostDims(ch) {
+    return ch === "langhals" ? { h: 137, r: 58 } : ch === "spino" ? { h: 66, r: 56 } : ch === "anky" ? { h: 39, r: 48 } : ch === "jesus" ? { h: 46, r: 30 } : { h: 68, r: 52 };
+  }
   function ghostAnchor() {
-    var sx = 0, sy = 0, n = 0;
+    var sx = 0, sy = 0, n = 0, mh = 0, mr = 0;
     netLivePeers().forEach(function (pe) {
       if (pe.role === "screen" || pe.lvl !== G.levelIndex || !pe.d) return;
       if (pe.d.ko || pe.d.dead || pe.d.gh || pe.d.out) return;
       sx += pe.d.x; sy += pe.d.y; n++;
+      var gd = ghostDims(pe.ch); if (gd.h > mh) mh = gd.h; if (gd.r > mr) mr = gd.r;
     });
-    if (!n) return { x: (typeof G._cpX === "number" ? G._cpX : (G.player ? G.player.x : 200)), y: GROUND_Y - 70 };
-    return { x: sx / n, y: sy / n };
+    if (!n) return { x: (typeof G._cpX === "number" ? G._cpX : (G.player ? G.player.x : 200)), y: GROUND_Y - 70, h: 68, r: 52, n: 0 };
+    return { x: sx / n, y: sy / n, h: mh, r: mr, n: n };
   }
   // ganz ausgeschieden (keine Leben mehr) im Boss-Kampf: als Geist links VOR der Steinwand schweben (nie in der Wand, nie Ziel des Bosses)
   function parkOutGhost(p) {
@@ -7541,12 +7576,20 @@
     p.ghostT = (p.ghostT || 0) + 1;
     p.invuln = 999999; p.vx = 0; p.vy = 0;
     var tx, ty;
-    if (NET.on) { var c = ghostAnchor(); tx = c.x; ty = c.y; }
+    var lift = 26;
+    if (NET.on) {
+      // der Geist schwebt NEBEN und ueber dem Mitspieler (nie auf dessen Koerper); Abstand waechst mit der Groesse beider Dinos
+      var c = ghostAnchor(), me = ghostDims(p.char), gap = 80 + 0.6 * (c.r + me.r);
+      if (p.ghostT <= 1 || p._gSide == null) p._gSide = (p.x < c.x) ? -1 : 1;
+      else if (Math.abs(p.x - c.x) > gap * 0.6) p._gSide = (p.x < c.x) ? -1 : 1;
+      tx = c.x + p._gSide * gap; ty = c.y;
+      lift = 34 + 0.5 * c.h + 0.15 * me.h;
+    }
     else { tx = (typeof G._cpX === "number" ? G._cpX : p.x); ty = GROUND_Y - 60; }
     if (p.ghostT < 26) { if (p.blink > 0) p.blink--; return; }   // erst auf der Stelle umkippen, dann loest sich der Geist und schwebt los
     if (Math.abs(tx - p.x) > 14) p.facing = tx > p.x ? 1 : -1;
     p.x += (tx - p.x) * 0.05;
-    p.y += ((ty - 26 + Math.sin(p.ghostT * 0.08) * 9) - p.y) * 0.08;
+    p.y += ((ty - lift + Math.sin(p.ghostT * 0.08) * 9) - p.y) * 0.08;
     if (p.blink > 0) p.blink--; p.blinkAt--; if (p.blinkAt <= 0) { p.blink = 7; p.blinkAt = 150; }
     if (!p.out && p.ghostT % 90 === 30) floatText(p.x + p.w / 2, p.y - 12, "warte auf die Fahne", "#CFE8FF");
   }
@@ -7602,7 +7645,8 @@
   // both players fell in the boss arena -> the whole level restarts from the very start
   function restartLevelFromDeath(fromPeer, withIntro) {
     var i = G.levelIndex;
-    if (!fromPeer) { NET._rl = (NET._rl || 0) + 1; NET._rlSeen = NET._rl; if (withIntro) NET._ri = NET._rl; }   // tell the others to restart too
+    NET._rlAt = Date.now();
+    if (!fromPeer) { NET._rl = Math.max(NET._rl || 0, NET._rlSeen || 0) + 1; NET._rlSeen = NET._rl; if (withIntro) NET._ri = NET._rl; }   // tell the others to restart too
     G.totalMeat = G._meatAtLevelStart != null ? G._meatAtLevelStart : G.totalMeat;
     try { elPause.hidden = true; G._soloPrompt = false; var _ov = document.getElementById("over"); if (_ov) _ov.hidden = true; } catch (e) { }
     if (withIntro) { G.spino = null; document.getElementById("bossbar").hidden = true; hideDialogue(); beginLevel(i); return; }   // "Level neu": mit Level-Intro (Flug + Titel) bei allen
@@ -7638,19 +7682,25 @@
     if (NET._adv > 0) { NET._adv--; return; }
     // screen mode: jump to whatever level the players are on right now
     if (G._spectator) {
-      var into = null;
+      var into = null, fresh = false;
       netLivePeers().forEach(function (pe) {
         if (pe.role === "screen") return;
-        if (typeof pe.lvl === "number" && (pe.ph === "play" || pe.ph === "boss" || pe.ph === "intro" || pe.ph === "opening" || pe.ph === "outro" || pe.ph === "river" || pe.ph === "introWait")) into = pe.lvl;
+        if (typeof pe.lvl === "number" && (pe.ph === "play" || pe.ph === "boss" || pe.ph === "intro" || pe.ph === "opening" || pe.ph === "outro" || pe.ph === "river" || pe.ph === "introWait")) {
+          if (into == null || pe.lvl > into) into = pe.lvl;
+          if (pe.lvl === G.levelIndex && (pe.ph === "intro" || pe.ph === "opening" || pe.ph === "introWait")) fresh = true;
+        }
       });
-      if (into != null && into >= 0 && into < LEVEL_COUNT && (G.state === "screenlobby" || into !== G.levelIndex)) {
+      // Warteraeume/Ergebnisbildschirme: ein neuer Anlauf (auch dasselbe Level nochmal) holt den Bildschirm sofort rein; Nachzuegler, die ihr Level noch zu Ende spielen, nicht
+      var idleScr = (G.state === "screenlobby" || G.state === "screenroom");
+      var doneScr = (G.state === "clear" || G.state === "win" || G.state === "unlock");
+      if (into != null && into >= 0 && into < LEVEL_COUNT && (idleScr || into !== G.levelIndex || (doneScr && fresh))) {
         NET._adv = 60; beginLevel(into);
       }
       if (NET._adv > 0) NET._adv--;
       return;
     }
     var ahead = -1;
-    netLivePeers().forEach(function (pe) { if (typeof pe.lvl === "number" && pe.lvl > ahead) ahead = pe.lvl; });
+    netLivePeers().forEach(function (pe) { if (pe.role !== "screen" && typeof pe.lvl === "number" && pe.lvl > ahead) ahead = pe.lvl; });
     if (ahead > G.levelIndex && ahead <= LEVEL_COUNT - 1 &&
       (G.state === "play" || G.state === "boss" || G.state === "clear" || G.state === "outro" || G.state === "intro" || G.state === "opening" || G.state === "river" || G.state === "introWait")) {
       NET._adv = 60;
@@ -7663,6 +7713,7 @@
   function coopPartnerPresent() {
     var ok = false;
     netLivePeers().forEach(function (pe) {
+      if (pe.role === "screen") return;
       if (pe.ph === "lobby" || pe.ph === "map" || pe.ph === "intro" || pe.ph === "opening" || pe.ph === "play" || pe.ph === "boss" || pe.ph === "river" || pe.ph === "introWait") ok = true;
     });
     return ok;
@@ -7675,8 +7726,9 @@
   var elMapConfirm = document.getElementById("mapConfirm");
 
   var COOP_MAX = 4;
+  function resetMyFinds() { G._myMeat = []; G._myBone = []; G._myFoe = []; G._myRelic = []; G._myEgg = []; G._myGuard = 0; G._myCode = []; G._myCodeOpen = 0; G._myCp = []; }
   function openMap(mode) {
-    if (mode === "co" && (1 + netActivePeers().length) > COOP_MAX) {
+    if (mode === "co" && (1 + netActivePeers().filter(function (pe) { return pe.role !== "screen"; }).length) > COOP_MAX) {
       NET.on = false;
       toast("Koop ist voll (max " + COOP_MAX + " Spieler)");
       G.state = "menu"; hideAllScreens(); elMenu.hidden = false; refreshLobby();
@@ -7686,6 +7738,7 @@
     G._spectator = (NET.role === "screen");
     audio.resume();
     G.state = "map"; G.level = null; G.spino = null;
+    resetMyFinds();
     NET._mapSel = null;
     if (!availChars()[NET.charType]) { NET.charType = "rex"; savePref("rexi_char", "rex"); }
     hideAllScreens();
@@ -8101,7 +8154,9 @@
     [].forEach.call(bar.querySelectorAll("button"), function (b) { b.addEventListener("click", function () { nmGoTab(b.getAttribute("data-t")); }); });
     (function loop() {
       var map = nmEl("map"), cu = nmEl("custom");
-      var vis = (map && !map.hidden) || (cu && !cu.hidden && !_customNoNav);
+      var coMap = !!(map && !map.hidden && G.mode === "co" && NET.on);   // Koop-Levelauswahl (aus dem Wartezimmer): keine Leiste, nie
+      var vis = (map && !map.hidden && !coMap) || (cu && !cu.hidden && !_customNoNav);
+      document.body.classList.toggle("nmNoBar", coMap);
       var cur = _nmT.page || ((cu && !cu.hidden) ? "figur" : "map");
       bar.classList.toggle("off", !vis);
       if (!vis && _nmT.page) nmClosePg();
@@ -8580,13 +8635,28 @@
 
   // laeuft die Runde schon (irgendein Mitspieler ist ueber das Wartezimmer hinaus)? Dann steigt man direkt ein.
   function roomRunning() {
-    var r = false;
+    var r = false, after = (G._room && typeof G._room.after === "number") ? G._room.after : -1;
     netLivePeers().forEach(function (pe) {
       if (pe.role === "screen") return;
       var ph = pe.ph;
-      if (ph && ph !== "lobby" && ph !== "menu" && ph !== "screenlobby") r = true;
+      if (!ph || ph === "lobby" || ph === "menu" || ph === "screenlobby") return;
+      // Wartezimmer NACH einem Level: Mitspieler, die dieses Level noch zu Ende bringen (Abspann, Level-geschafft-Bildschirm ...), sind keine neue Runde
+      if (after >= 0 && pe.lvl === after && (ph === "outro" || ph === "clear" || ph === "win")) return;   // (spielt jemand dasselbe Level nochmal, steht er auf intro/play: das zaehlt als neue Runde)
+      r = true;
     });
     return r;
+  }
+  // nach dem Level ins Wartezimmer? nur im Koop mit mindestens einem Mitspieler (sonst wie bisher gleich weiter)
+  function clearUsesRoom() {
+    if (!NET.on || G.mode !== "co" || G._spectator || NET.role === "screen") return false;
+    var n = 0; netLivePeers().forEach(function (pe) { if (pe.role !== "screen") n++; });
+    return n > 0;
+  }
+  function goRoomAfterLevel() {
+    var L = G.levelIndex;
+    hideAllScreens(); document.getElementById("bossbar").hidden = true; hideDialogue();
+    enterRoom(L);
+    toast(L >= LEVEL_COUNT - 1 ? "Geschafft! Zeit zum Feiern und Umziehen." : "Level " + (L + 1) + " geschafft \u2013 kurz umziehen?");
   }
   // alle im Wartezimmer (ich zuerst)
   function roomPlayers() {
@@ -8606,15 +8676,16 @@
     }
     return b;
   }
-  function enterRoom() {
+  function enterRoom(after) {
     G.mode = "co"; NET.on = true;
     G.state = "lobby"; G.level = null; G.spino = null;
+    NET._mapSel = null; particles = []; floaties = []; resetMyFinds();
     hideAllScreens();
     elHud.hidden = true;
     document.body.classList.remove("bcine");
     NET._jt = NET._jt || Date.now();
     try { audio.resume(); } catch (e) { }
-    G._room = { x: 380 + Math.floor(Math.random() * 6) * 34, y: GROUND_Y - 48, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0, bAt: 90, cy: 8, cam: null, idle: 0, near: false, ward: 0, pr: null, go: 0, gt: 0, zt: 0, wLock: false, pn: 0, party: 0, conf: [], puffs: [], gr: [], gw: 0, cush: 0, bpr: 0 };
+    G._room = { x: 380 + Math.floor(Math.random() * 6) * 34, y: GROUND_Y - 48, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0, bAt: 90, cy: 8, cam: null, idle: 0, near: false, ward: 0, pr: null, go: 0, gt: 0, zt: 0, wLock: false, pn: 0, party: 0, conf: [], puffs: [], gr: [], gw: 0, cush: 0, bpr: 0, after: (typeof after === "number") ? after : -1 };
     NET._roomSig = "";
     if (elRoom) elRoom.hidden = false;
     roomUiTick(true);
@@ -9017,8 +9088,10 @@
   // Liste + Knopf im Wartezimmer
   function roomUiTick(force) {
     if (!elRoom || (elRoom.hidden && !force)) return;
-    var pl = roomPlayers(), host = roomHostOf(pl), top = maxPlayable();
-    var sig = pl.map(function (p) { return p.nm + "|" + p.co + "|" + p.cp + "|" + (p === host ? 1 : 0); }).join(";") + "#" + (NET.room || "") + "#" + top + "#" + (host.me ? 1 : 0);
+    var spec = (G.state === "screenroom");
+    var pl = spec ? roomPlayersS() : roomPlayers(), host = pl.length ? roomHostOf(pl) : { me: 0, nm: "" }, top = maxPlayable();
+    var aft = spec ? (G._sroom ? G._sroom.after : -1) : ((G._room && typeof G._room.after === "number") ? G._room.after : -1);
+    var sig = pl.map(function (p) { return p.nm + "|" + p.co + "|" + p.cp + "|" + (p === host ? 1 : 0); }).join(";") + "#" + (NET.room || "") + "#" + top + "#" + (host.me ? 1 : 0) + "#" + aft;
     if (sig === NET._roomSig && !force) return;
     NET._roomSig = sig;
     var ul = document.getElementById("roomList"); if (!ul) return;
@@ -9033,7 +9106,9 @@
     var code = document.getElementById("roomCode");
     if (code) { code.hidden = !NET.room; code.textContent = NET.room ? ("Code " + NET.room) : ""; }
     var btn = document.getElementById("roomStart"), info = document.getElementById("roomInfo");
-    var prog = top <= 1 ? "Start mit Level 1." : ("Gemeinsam bis Level " + top + ".");
+    var rkEl = document.querySelector("#roomCard .rk"); if (rkEl) rkEl.textContent = aft >= 0 ? "Wartezimmer \u00b7 Pause" : "Wartezimmer";
+    var prog = aft >= 0 ? ((aft >= LEVEL_COUNT - 1 ? "Finale geschafft" : "Level " + (aft + 1) + " geschafft") + " \u00b7 erst umziehen, dann weiter.") : (top <= 1 ? "Start mit Level 1." : ("Gemeinsam bis Level " + top + "."));
+    var goTxt = aft >= 0 ? "Zur Levelauswahl" : "Runde starten";
     if (btn) btn.hidden = !host.me;
     if (host.me) {
       if (pl.length < 2) {
@@ -9043,15 +9118,125 @@
         if (btn) { btn.disabled = true; btn.textContent = "Zu viele Spieler"; }
         if (info) info.textContent = "Maximal " + COOP_MAX + " Spieler pro Runde.";
       } else {
-        if (btn) { btn.disabled = false; btn.textContent = "Runde starten"; }
+        if (btn) { btn.disabled = false; btn.textContent = goTxt; }
         if (info) info.textContent = pl.length + " da \u00b7 " + prog;
       }
-    } else if (info) info.textContent = "Warte auf " + host.nm + " \u00b7 " + prog;
+    } else if (info) info.textContent = spec ? (host.nm ? (host.nm + " w\u00e4hlt gleich weiter \u00b7 " + prog) : "Warte auf die Spieler \u2026") : ("Warte auf " + host.nm + " \u00b7 " + prog);
+  }
+  // ---------------------------------------------------------------- ZUSCHAUER-BILDSCHIRM: Wartezimmer als Film
+  // Der Bildschirm hat keine eigene Figur. Er zeigt das Zimmer mit allen, die gerade drin sind (Kamera folgt der Gruppe, zoomt bei Bedarf heraus).
+  function roomPlayersS() {
+    var out = [];
+    netLivePeers().forEach(function (pe) {
+      if (pe.role === "screen" || pe.ph !== "lobby") return;
+      out.push({ nm: pe.nm || "Freund", co: peerColorIdx(pe), cp: pe.cp || 1, hs: pe.hs ? 1 : 0, jt: pe.jt || 1e15, tag: pe.tag || "" });
+    });
+    return out;
+  }
+  function startScreenRoom(after) {
+    G.state = "screenroom"; G.level = null; G.spino = null;
+    hideAllScreens(); elHud.hidden = true;
+    try { document.getElementById("bossbar").hidden = true; hideDialogue(); } catch (e) { }
+    document.body.classList.remove("bcine");
+    particles = []; floaties = [];
+    G._sroom = { after: (typeof after === "number") ? after : -1, cam: null, camY: null, z: 1, ward: 0, bpr: 0, gw: 0, cush: 0, party: 0, conf: [], puffs: [], gr: [], pn: 0, emptyT: 0, go: 0, gt: 0, x: 0, y: 0, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0 };
+    NET._roomSig = "";
+    if (elRoom) elRoom.hidden = false;
+    roomUiTick(true);
+    netPush();
+  }
+  function leaveScreenRoom() {
+    G._sroom = null; if (elRoom) elRoom.hidden = true;
+    G.state = "screenlobby"; G.level = null; G.spino = null;
+    hideAllScreens(); if (elScreenLobby) elScreenLobby.hidden = false;
+    netPush();
+  }
+  // wann wechselt der Bildschirm ins Wartezimmer und wieder heraus?
+  function screenWatch() {
+    var inRoom = 0;
+    netLivePeers().forEach(function (pe) { if (pe.role !== "screen" && pe.ph === "lobby") inRoom++; });
+    var st = G.state;
+    if (st === "screenroom") {
+      if (!G._sroom) { leaveScreenRoom(); return; }
+      if (inRoom === 0) { G._sroom.emptyT = (G._sroom.emptyT || 0) + 1; if (G._sroom.emptyT > 15) leaveScreenRoom(); }   // ~2,5 s ohne jemanden im Zimmer
+      else G._sroom.emptyT = 0;
+      return;
+    }
+    var after = (st === "clear" || st === "win");
+    if (inRoom > 0 && (st === "screenlobby" || (after && Date.now() - (G._scrAt || 0) > 7000))) startScreenRoom(after ? G.levelIndex : -1);   // Ergebnisbildschirm mindestens 7 s stehen lassen
+  }
+  function updateScreenRoom() {
+    var R = G._sroom; if (!R) return;
+    G.time += 1 / 60;
+    var nearW = false;
+    netLivePeers().forEach(function (pe) {
+      var m = pe.rm; if (!m || pe.role === "screen" || pe.ph !== "lobby" || peerGone(pe)) return;
+      var S = pe._rs || (pe._rs = {});
+      if (S.pn == null) S.pn = m.pn || 0; else if ((m.pn || 0) > S.pn) { S.pn = m.pn; roomParty(R, true); }   // der Bildschirm spielt die Party-Musik mit
+      if (!m.hd) roomInteract(R, S, { x: m.x, y: m.y, cx: m.x + 21, og: m.og !== 0, vx: m.vx || 0, vy: m.vy || 0 }, false);
+      if (Math.abs(m.x + 21 - ROOM_WARD) < 110) nearW = true;
+    });
+    R.ward += ((nearW ? 1 : 0) - R.ward) * 0.15;
+    for (var xi = 0; xi < XY_N; xi++) ROOM_XP[xi] *= 0.9;
+    R.bpr *= 0.88; R.gw *= 0.965; R.cush *= 0.9;
+    (R.gr = R.gr || []).forEach(function (q) { q.r += 2.4; q.a *= 0.96; }); R.gr = R.gr.filter(function (q) { return q.a > 0.04; });
+    (R.puffs = R.puffs || []).forEach(function (q) { q.x += q.vx; q.y += q.vy; q.r += 0.45; q.a *= 0.95; }); R.puffs = R.puffs.filter(function (q) { return q.a > 0.05; });
+    if (R.party > 0) {
+      R.party--;
+      var cf = R.conf = R.conf || [];
+      if (R.party > 90 && cf.length < 260) for (var ci = 0; ci < 3; ci++) cf.push({ x: Math.random() * ROOM_W, y: ROOM_TOP + 50, vx: (Math.random() - 0.5) * 1.2, vy: 1 + Math.random() * 1.6, w: 6 + Math.random() * 5, h: 3 + Math.random() * 4, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, c: ["#E1553C", "#F0A63E", "#F3D64B", "#8BD450", "#3FB6A8", "#4F9BE8", "#D85FB5"][Math.floor(Math.random() * 7)] });
+    }
+    if (R.conf && R.conf.length) { R.conf.forEach(function (q) { q.x += q.vx + Math.sin(q.y * 0.03 + q.rot) * 0.5; q.y += q.vy; q.rot += q.vr; }); R.conf = R.conf.filter(function (q) { return q.y < GROUND_Y - 2; }); }
+  }
+  function drawScreenRoom() {
+    var R = G._sroom; if (!R) return;
+    ctx.setTransform(SX, 0, 0, SY, 0, 0);
+    var vis = [], minX = 1e9, maxX = -1e9, sy = 0;
+    netLivePeers().forEach(function (pe) {
+      var m = pe.rm; if (!m || pe.role === "screen" || pe.ph !== "lobby" || peerGone(pe) || m.hd) return;
+      vis.push(pe); minX = Math.min(minX, m.x); maxX = Math.max(maxX, m.x + 42); sy += m.y;
+    });
+    var cx = vis.length ? (minX + maxX) / 2 : (R._cx != null ? R._cx : ROOM_W / 2), span = vis.length ? (maxX - minX) : 0;
+    R._cx = cx;
+    var tz = span > VIEW_W - 220 ? Math.max(0.6, (VIEW_W - 220) / span) : 1;     // weit auseinander -> Kamera zoomt heraus
+    R.z += (tz - R.z) * 0.04;
+    var tgt = cx - VIEW_W / 2, maxCam = ROOM_W - VIEW_W, ex = (VIEW_W / R.z - VIEW_W) / 2;
+    tgt = Math.max(-ex, Math.min(maxCam + ex, tgt));
+    if (ROOM_W <= VIEW_W) tgt = (ROOM_W - VIEW_W) / 2;
+    R.cam = (R.cam == null || Math.abs(R.cam - tgt) > 600) ? tgt : R.cam + (tgt - R.cam) * 0.07;
+    var cyy = vis.length ? sy / vis.length : (R._cy != null ? R._cy : GROUND_Y - 48); R._cy = cyy;
+    var tgY = Math.max(ROOM_TOP, Math.min(0, cyy + 24 - VIEW_H * 0.62));
+    R.camY = (R.camY == null) ? tgY : R.camY + (tgY - R.camY) * 0.06;
+    var cam = R.cam; cxCache = cam;
+    ctx.fillStyle = "#22160f"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    ctx.save();
+    if (R.z < 0.999) { ctx.translate(VIEW_W / 2, VIEW_H * 0.62); ctx.scale(R.z, R.z); ctx.translate(-VIEW_W / 2, -VIEW_H * 0.62); }
+    roomDrawBg(R, cam);
+    ctx.save(); ctx.translate(-cam, -R.camY);
+    var pl = roomPlayersS(), host = pl.length ? roomHostOf(pl) : null;
+    vis.forEach(function (pe) {
+      var m = pe.rm;
+      var ri = pe._rri || (pe._rri = { x: m.x, y: m.y });
+      ri.x += (m.x + (m.vx || 0) * 2 - ri.x) * 0.32; ri.y += (m.y - ri.y) * 0.34;
+      var col = peerColor(peerColorIdx(pe)), fk = pe._rfk || (pe._rfk = {});
+      Object.assign(fk, {
+        x: ri.x, y: ri.y, w: 42, h: 48, vx: m.vx || 0, vy: m.vy || 0, onGround: m.og !== 0, facing: m.f || 1, slp: 0, run: m.rn || 0,
+        squash: m.sq || 1, blink: m.bl ? 6 : 0, blinkAt: 60, rage: 0, invuln: 0, koT: 0, dead: 0, bossCd: 0, swing: 0, swingCd: 0,
+        char: pe.ch || "rex", _xm: !!pe.xm, _ghostRemote: 0, ghostT: 0, hearts: 3, _remote: true, _tint: { a: col.a, b: col.b }
+      });
+      ctx.save(); if (peerStale(pe)) ctx.globalAlpha = 0.35;
+      roomDrawFake(fk);
+      roomTag(ri.x + 21, ri.y - 8 - tagLift(pe.ch), pe.nm || "Freund", !!(host && host.tag && host.tag === pe.tag), false);
+      ctx.restore();
+    });
+    roomDrawParty(R);
+    ctx.restore();
+    ctx.restore();
   }
   if (document.getElementById("roomStart")) document.getElementById("roomStart").addEventListener("click", roomStart);
   if (document.getElementById("roomLeave")) document.getElementById("roomLeave").addEventListener("click", function () {
     netLeaveRoom();
-    G.state = "menu"; G._room = null;
+    G.state = "menu"; G._room = null; G._sroom = null;
     hideAllScreens();
     elMenu.hidden = false;
     refreshLobby();
@@ -9103,9 +9288,23 @@
   });
 
   // ---- screen mode: this device just watches the co-op run like a film ----
+  function peerInLevelPhase(pe) {
+    var ph = pe && pe.ph;
+    return ph === "play" || ph === "boss" || ph === "outro" || ph === "opening" || ph === "river" || ph === "introWait" || ph === "intro";
+  }
+  // niemand mehr im Level, aber Leute im Wartezimmer / auf der Karte / auf dem Ergebnisbildschirm -> die Runde ist zu Ende
+  function levelAbandoned() {
+    var inLvl = false, away = false;
+    netLivePeers().forEach(function (pe) {
+      if (pe.role === "screen") return;
+      if (peerInLevelPhase(pe)) inLvl = true;
+      else if (pe.ph === "lobby" || pe.ph === "map" || pe.ph === "clear" || pe.ph === "win" || pe.ph === "unlock" || pe.ph === "gameIntro") away = true;
+    });
+    return away && !inLvl;
+  }
   // the co-op dinos on our level (the film's subjects)
   function partyAvatars() {
-    return netLivePeers().filter(function (pe) { return pe.role !== "screen" && pe.d && pe.lvl === G.levelIndex; });
+    return netLivePeers().filter(function (pe) { return pe.role !== "screen" && pe.d && pe.lvl === G.levelIndex && peerInLevelPhase(pe); });
   }
   // camera anchor for the screen: the centre of the playing dinos
   function partyCenter() {
@@ -9314,7 +9513,7 @@
     hideAllScreens();
     document.getElementById("unlockTitle").textContent = c[0] + " freigeschaltet!";
     document.getElementById("unlockText").textContent =
-      (id === "xmas" ? "Alle Level mit drei Sternen geschafft! " : "") + "Du kannst " + c[1] + " jetzt bei „Figur anpassen“ als Spielfigur wählen.";
+      (id === "xmas" ? "Alle Level mit drei Sternen geschafft! " : "") + "Du kannst " + c[1] + ((NET.on && G.mode === "co") ? " gleich im Wartezimmer am Schrank anziehen." : " jetzt bei „Figur anpassen“ als Spielfigur wählen.");
     elUnlock.hidden = false;
     G.state = "clear";               // park the game loop
     hideDialogue();
@@ -11174,13 +11373,14 @@
   function allThreeStars() { for (var i = 0; i < LEVEL_COUNT; i++) if (starsCount(starsMask(i)) < 3) return false; return true; }
   function checkXmasUnlock() { return allThreeStars() && unlockChar("xmas", G.mode); }
   function showClear() {
-    bumpProg(G.mode, G.levelIndex + 2);          // this level is done -> next one unlocks
-    try { var _rm1 = G.relicMask | 0; if (_rm1 && RELIC_N[G.levelIndex]) saveStars(G.levelIndex, _rm1); } catch (e) { }
-    if (G.levelIndex < LEVEL_COUNT - 1 && checkXmasUnlock()) { showUnlock("xmas", function () { showClear(); }); return; }
+    var _spec = !!G._spectator;   // der Zuschauer-Bildschirm verwaltet keinen eigenen Spielstand: nichts freischalten, nichts speichern
+    if (!_spec) bumpProg(G.mode, G.levelIndex + 2);          // this level is done -> next one unlocks
+    try { var _rm1 = G.relicMask | 0; if (!_spec && _rm1 && RELIC_N[G.levelIndex]) saveStars(G.levelIndex, _rm1); } catch (e) { }
+    if (!_spec && G.levelIndex < LEVEL_COUNT - 1 && checkXmasUnlock()) { showUnlock("xmas", function () { showClear(); }); return; }
     if (G.levelIndex >= LEVEL_COUNT - 1) {   // letztes Level: direkt durch die Tuer in den Abspann
-      try { var _rm0 = G.relicMask | 0; if (_rm0 && RELIC_N[G.levelIndex]) saveStars(G.levelIndex, _rm0); } catch (e) { }
+      try { var _rm0 = G.relicMask | 0; if (!_spec && _rm0 && RELIC_N[G.levelIndex]) saveStars(G.levelIndex, _rm0); } catch (e) { }
       G.cutNpc = null; hideDialogue(); hideAllScreens(); document.getElementById("bossbar").hidden = true;
-      try { if (checkXmasUnlock()) G._xmasNew = true; } catch (e) { }
+      try { if (!_spec && checkXmasUnlock()) G._xmasNew = true; } catch (e) { }
       finishGame(); return;
     }
     G.state = "clear"; hideDialogue();
@@ -11193,9 +11393,9 @@
     function _meatTxt(v) { return v + ' <small>/ ' + _totN + '</small>'; }
     var _srow = document.getElementById("clearStarsRow"), _starsAll = false;
     if (_srow) {
-      var _rm = G.relicMask | 0; if (_rm && RELIC_N[G.levelIndex]) saveStars(G.levelIndex, _rm);
+      var _rm = G.relicMask | 0; if (!_spec && _rm && RELIC_N[G.levelIndex]) saveStars(G.levelIndex, _rm);
       _srow.hidden = !RELIC_N[G.levelIndex];
-      var _sm = starsMask(G.levelIndex), _sh = "";
+      var _sm = _spec ? (_rm & 7) : starsMask(G.levelIndex), _sh = "";
       for (var _sb = 0; _sb < 3; _sb++) _sh += '<svg viewBox="0 0 24 24" class="' + (((_sm >> _sb) & 1) ? "on" : "") + '" style="animation-delay:' + (0.9 + _sb * 0.22).toFixed(2) + 's"><path d="M12 2.6l2.9 6 6.5.9-4.8 4.5 1.2 6.5L12 17.4l-5.8 3.1 1.2-6.5L2.6 9.5l6.5-.9z"/></svg>';
       document.getElementById("clearStars").innerHTML = _sh;
       _starsAll = !_srow.hidden && (_sm & 7) === 7;
@@ -11213,7 +11413,12 @@
       _cf.innerHTML = ""; var _cc = ["#C8FF3D", "#FFD34D", "#7DE8A8", "#8AC8FF", "#FF7A8A"];
       if (!REDUCED) for (var _ci = 0; _ci < 26; _ci++) { var _e = document.createElement("i"); _e.style.left = (Math.random() * 100).toFixed(1) + "%"; _e.style.background = _cc[_ci % _cc.length]; _e.style.setProperty("--d", (2.6 + Math.random() * 1.8).toFixed(2) + "s"); _e.style.setProperty("--w", (Math.random() * 0.9).toFixed(2) + "s"); _e.style.setProperty("--x", ((Math.random() - 0.5) * 120).toFixed(0) + "px"); _e.style.setProperty("--r", (360 + Math.random() * 540).toFixed(0) + "deg"); _cf.appendChild(_e); }
     }
-    document.getElementById("nextBtn").textContent = G.levelIndex >= LEVEL_COUNT - 1 ? "Zum Finale" : "Weiter zu Level " + (G.levelIndex + 2);
+    var _room = clearUsesRoom();
+    document.getElementById("nextBtn").textContent = _room ? "Ins Wartezimmer" : (G.levelIndex >= LEVEL_COUNT - 1 ? "Zum Finale" : "Weiter zu Level " + (G.levelIndex + 2));
+    document.getElementById("nextBtn").hidden = _spec;                                   // Zuschauer: keine Knoepfe, er schaut nur zu
+    var _cmb = document.getElementById("clearMapBtn"); if (_cmb) _cmb.hidden = _room || _spec;
+    var _cw = document.getElementById("clearWait"); if (_cw) { _cw.hidden = !(_room || _spec); if (_room || _spec) clearWaitTick(true); }
+    G._scrAt = Date.now();
     document.getElementById("bossbar").hidden = true;
     elClear.hidden = false;
     elClear.classList.add("go");
@@ -11345,7 +11550,7 @@
       }
       var ctlDone = netLivePeers().some(function (pe) {
         return pe.role !== "screen" && (pe.ph === "clear" || (typeof pe.lvl === "number" && pe.lvl > G.levelIndex));
-      });
+      }) || levelAbandoned();
       if (ctlDone || o.total > 60 * 50) { showClear(); return; }
       fx(); syncHud();
       return;
@@ -12005,6 +12210,7 @@
   function render() {
     if (G.state === "gameIntro") { drawGameIntro(); return; }
     if (G.state === "lobby" && G._room && NET.on) { try { drawRoom(); return; } catch (e) { } }
+    if (G.state === "screenroom" && G._sroom) { try { drawScreenRoom(); return; } catch (e) { } }
     if (G._cutReq) {      // Ueberblendung statt schwarzem Schnitt: das letzte Bild bleibt kurz stehen und blendet ueber
       G._cutReq = false;
       try { if (_xcv.width !== cv.width || _xcv.height !== cv.height) { _xcv.width = cv.width; _xcv.height = cv.height; } _xctx.setTransform(1, 0, 0, 1, 0, 0); _xctx.clearRect(0, 0, _xcv.width, _xcv.height); _xctx.drawImage(cv, 0, 0); G._cutHas = true; } catch (e) { G._cutHas = false; }
@@ -17649,6 +17855,9 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       } else if (G.state === "lobby" && G._room) {
         updateRoom();
         fx();
+      } else if (G.state === "screenroom" && G._sroom) {
+        updateScreenRoom();
+        fx();
       } else {
         fx();
       }
@@ -17716,6 +17925,9 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       netCheckLevelRestart();
       coopPartnerLeftCheck();
     }
+    // Zuschauer-Bildschirm: Wartezimmer-Ansicht ein-/ausblenden
+    if (G._spectator && NET.on && menuT % 10 === 0) screenWatch();
+    if (G.state === "screenroom" && menuT % 10 === 0) roomUiTick();
     // Wartezimmer: bleibt, bis der Gastgeber startet; wer zu einer laufenden Runde dazukommt, geht direkt auf die Karte
     if (G.state === "lobby") {
       if (!NET.on || !NET.ns) { G.state = "menu"; G._room = null; hideAllScreens(); elMenu.hidden = false; }
@@ -17723,6 +17935,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       else if (G._room) { if (menuT % 10 === 0) roomUiTick(); }
       else if (coopPartnerPresent()) { elLobby.hidden = true; openMap("co"); }
     }
+    if (G.state === "clear" && !elClear.hidden && menuT % 20 === 0) clearWaitTick();
     // co-op / party map: refresh unlocked nodes, and follow a partner into a level they picked
     if (G.state === "map" && (G.mode === "co")) {
       if (!NET.on) { G.state = "menu"; hideAllScreens(); elMenu.hidden = false; }
@@ -17737,7 +17950,8 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       else if (menuT % 30 === 0) {
         var sw = document.getElementById("screenWaitStatus");
         if (sw) {
-          if (netCount() > 0) sw.textContent = "Spieler verbunden — sobald sie ein Level starten, geht der Film los.";
+          var _scP = netPlayerPeers(), _scMap = _scP.some(function (pe) { return pe.ph === "map"; });
+          if (_scP.length > 0) sw.textContent = _scMap ? "Die Spieler w\u00e4hlen gerade ihr Level \u2013 gleich geht der Film los." : "Spieler verbunden \u2014 sobald sie ein Level starten, geht der Film los.";
           else if (NET._transport === "ably") sw.textContent = "Warte auf die Koop-Runde mit dem Code" + (NET.room ? " " + NET.room : "") + " …";
           else sw.textContent = "Auf den Spieler-Handys: gleichen Link öffnen und Koop starten.";
         }
