@@ -15538,6 +15538,211 @@
     }
     return y;
   }
+  // ======================= PlayStation-/Xbox-Controller (Gamepad-API): Spielen UND alle Menues bedienen =======================
+  // Im Spiel loest der Controller genau dieselben Aktionen aus wie die Tastatur (Pfeile/Leertaste/Esc),
+  // in Menues steuert das Steuerkreuz bzw. der linke Stick einen leuchtenden Auswahlrahmen, X drueckt, O geht zurueck.
+  var PAD = { on: false, prev: {}, nav: { dir: "", t: 0, rep: 0 }, foc: null, ring: null, last: 0, toldSound: false, seen: {}, rum: 0 };
+  var PAD_B = { X: 0, O: 1, SQ: 2, TRI: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OPT: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, PS: 16 };
+  LEFT_C.GpLeft = 1; RIGHT_C.GpRight = 1; JUMP_C.GpJump = 1; CLUB_C.GpClub = 1;
+  function padList() {
+    var a = [], g;
+    try { g = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { g = []; }
+    for (var i = 0; g && i < g.length; i++) if (g[i] && g[i].connected !== false) a.push(g[i]);
+    return a;
+  }
+  function padBtn(gp, i) { var b = gp.buttons && gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); }
+  function padState() {   // alle verbundenen Controller zusammen (Stufe 1: ein Spieler)
+    var ps = padList(), s = { n: ps.length, b: {}, ax: 0, ay: 0, any: false }, i, k;
+    for (i = 0; i < ps.length; i++) {
+      var gp = ps[i], ax = gp.axes ? (gp.axes[0] || 0) : 0, ay = gp.axes ? (gp.axes[1] || 0) : 0;
+      if (Math.abs(ax) > Math.abs(s.ax)) s.ax = ax; if (Math.abs(ay) > Math.abs(s.ay)) s.ay = ay;
+      for (k = 0; k < 17; k++) if (padBtn(gp, k)) { s.b[k] = true; s.any = true; }
+      if (Math.abs(ax) > 0.5 || Math.abs(ay) > 0.5) s.any = true;
+      if (!PAD.seen[gp.index]) { PAD.seen[gp.index] = 1; padHello(gp); }
+    }
+    return s;
+  }
+  function padHello(gp) {
+    if (!PAD.on) { PAD.on = true; document.body.classList.add("pad"); }
+    var id = String(gp.id || ""), nm = /054c|sony|dualsense|dualshock|wireless controller/i.test(id) ? "PlayStation-Controller" : /xbox|045e/i.test(id) ? "Xbox-Controller" : "Controller";
+    try { toast("\uD83C\uDFAE " + nm + " verbunden" + (isTouch ? "" : " \u00b7 Taste F = Vollbild")); } catch (e) { }
+  }
+  function padGameplay() { return (G.state === "play" || G.state === "boss") && !(elPause && !elPause.hidden); }
+  function padVisible(el) {
+    if (!el || el.disabled || el.hidden || el.closest("[hidden]")) return false;
+    var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
+    var mapNode = el.classList.contains("nm-node");
+    if (r.bottom <= 0 || r.top >= innerHeight) return false;
+    if (!mapNode && (r.right <= 0 || r.left >= innerWidth)) return false;
+    var p = el, op = 1;
+    while (p && p.nodeType === 1) { var cs = getComputedStyle(p); if (cs.visibility === "hidden" || cs.display === "none" || cs.pointerEvents === "none") return false; op *= parseFloat(cs.opacity); p = p.parentElement; }
+    if (op < 0.15) return false;
+    if (!mapNode || (r.left >= 0 && r.right <= innerWidth)) {   // nichts darf obendrauf liegen (z.B. ein Fenster ueber der Karte)
+      var cx = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), cy = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)), hit = document.elementFromPoint(cx, cy);
+      if (!hit || (hit !== el && !el.contains(hit) && !(hit.closest && hit.closest("label") === el))) return false;
+    } else {   // Kartenpunkt ausserhalb des Bildes: nur wenn an dieser Hoehe nichts ueber der Karte liegt
+      var sh = document.getElementById("nmSheet"); if (sh && sh.classList.contains("on")) return false;
+      var hx = Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), hy = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2)), h2 = document.elementFromPoint(hx, hy), ms = document.getElementById("mapScroll");
+      if (!h2 || !ms || !ms.contains(h2)) return false;
+    }
+    return true;
+  }
+  function padScope() {   // offenes Fenster ueber allem: nur dessen Knoepfe
+    var sh = document.getElementById("nmSheet");
+    if (sh && sh.classList.contains("on") && sh.getBoundingClientRect().top < innerHeight - 40) return sh;
+    var ov = document.querySelectorAll(".confirmrow.overlay"), i;
+    for (i = 0; i < ov.length; i++) if (!ov[i].hidden && !ov[i].closest("[hidden]") && ov[i].getBoundingClientRect().height > 10) return ov[i];
+    return null;
+  }
+  function padCtx() {   // welcher Bildschirm ist gerade offen? (Wechsel => Rahmen neu setzen)
+    var sc = document.querySelectorAll(".screen"), k = G.state + "|", i;
+    for (i = 0; i < sc.length; i++) if (!sc[i].hidden) k += sc[i].id + ",";
+    var mb = document.getElementById("mpBlock"); if (mb && !mb.hidden) k += "mp";
+    try { k += "|" + (_nmT.page || ""); } catch (e) { }
+    return k;
+  }
+  function padTargets() {
+    var ck = padCtx(); if (ck !== PAD.ctx) { if (PAD.ctx != null) { PAD.foc = null; PAD.back = null; } PAD.ctx = ck; }
+    var sc = padScope(), all = (sc || document).querySelectorAll("button, [role=button], a[href], summary"), out = [], i;
+    if (sc !== PAD.scope) { if (sc && !PAD.scope) PAD.back = PAD.foc; PAD.scope = sc; PAD.foc = null; PAD.wantBack = !sc; }
+    for (i = 0; i < all.length; i++) { var el = all[i]; if (el.closest("#devBox, #devHot, #touch")) continue; if (padVisible(el)) out.push(el); }
+    return out;
+  }
+  function padDefault(ts) {
+    var pri = [".nm-go", "#nextBtn", "#resumeBtn", "#retryBtn", "#unlockNext", "#customDone", "#continueBtn", "#playBtn", ".btn.big", ".nm-node.cur", "#roomStart", ".btn"], i, j;
+    for (i = 0; i < pri.length; i++) for (j = 0; j < ts.length; j++) if (ts[j].matches(pri[i])) return ts[j];
+    return ts[0] || null;
+  }
+  function padRing() {
+    if (PAD.ring) return PAD.ring;
+    var st = document.createElement("style");
+    st.textContent = "#padRing{position:fixed;left:0;top:0;width:0;height:0;border:3px solid #C8FF3D;border-radius:16px;box-shadow:0 0 0 3px rgba(10,18,22,.55),0 0 22px rgba(200,255,61,.65);pointer-events:none;z-index:2147483000;transition:left .12s,top .12s,width .12s,height .12s,opacity .15s;opacity:0}" +
+      "#padRing.on{opacity:1}" +
+      "body.pad #dlgHint{font-size:0!important}body.pad #dlgHint::after{content:'\\2715  weiter';font-size:13px;letter-spacing:.04em}" +
+      "#padHelp{position:fixed;right:14px;bottom:12px;opacity:.85;z-index:2147482999;pointer-events:none;display:none;gap:16px;padding:7px 14px;border-radius:999px;background:rgba(10,18,22,.62);color:#F5F7F6;font:700 12px/1.2 'Baloo 2',system-ui,sans-serif;letter-spacing:.02em;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}" +
+      "#padHelp b{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:5px;border-radius:50%;background:rgba(255,255,255,.16);font-size:11px}" +
+      "body.pad.padmenu #padHelp{display:flex}body.pad #touch{display:none!important}";
+    document.head.appendChild(st);
+    var r = document.createElement("div"); r.id = "padRing"; document.body.appendChild(r);
+    var h = document.createElement("div"); h.id = "padHelp"; h.innerHTML = "<span><b>\u2715</b>Ausw\u00e4hlen</span><span><b>\u25CB</b>Zur\u00fcck</span><span><b>\u271A</b>Bewegen</span>"; document.body.appendChild(h);
+    return (PAD.ring = r);
+  }
+  function padShowRing(el) {
+    var r = padRing();
+    if (!el) { r.classList.remove("on"); return; }
+    var b = el.getBoundingClientRect(), pad = 6, rad = getComputedStyle(el).borderRadius;
+    r.style.left = (b.left - pad) + "px"; r.style.top = (b.top - pad) + "px"; r.style.width = (b.width + pad * 2) + "px"; r.style.height = (b.height + pad * 2) + "px";
+    r.style.borderRadius = (parseFloat(rad) > 0 ? Math.min(40, parseFloat(rad) + pad) : 14) + "px";
+    r.classList.add("on");
+  }
+  function padFocus(el) {
+    PAD.foc = el;
+    if (el && el.classList.contains("nm-node")) { try { el.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } catch (e) { } }
+    else if (el) { try { el.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (e) { } }
+  }
+  function padMove(ts, dir) {   // raeumlich naechster Knopf in Richtung dir
+    var cur = PAD.foc; if (!cur || ts.indexOf(cur) < 0) { padFocus(padDefault(ts)); return; }
+    var a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2, best = null, bs = 1e9, i;
+    for (i = 0; i < ts.length; i++) {
+      var el = ts[i]; if (el === cur) continue;
+      var b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2, dx = bx - ax, dy = by - ay, main, side;
+      if (dir === "l") { main = -dx; side = dy; } else if (dir === "r") { main = dx; side = dy; } else if (dir === "u") { main = -dy; side = dx; } else { main = dy; side = dx; }
+      if (main < 6 || Math.abs(side) > main * ((dir === "l" || dir === "r") ? 1.1 : 2.2)) continue;
+      var sc = main + Math.abs(side) * 2.2;
+      if (sc < bs) { bs = sc; best = el; }
+    }
+    if (best) { padFocus(best); PAD.auto = false; }
+  }
+  function padClick(el) {
+    if (!el) return;
+    try { audio.resume(); } catch (e) { }
+    if (el.id === "giSkip") { giSkip(); return; }
+    if (el.parentNode && el.parentNode.id === "roomEmo") { try { roomEmoteSend(+el.getAttribute("data-k")); } catch (e) { } return; }
+    if (el.tagName === "SUMMARY" || el.tagName === "A" || el.tagName === "BUTTON") el.click();
+    else el.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, view: window }));
+  }
+  function padBack(ts) {
+    try { if (_nmT && _nmT.page) { nmGoTab("map"); return true; } } catch (e) { }
+    var pri = [".nm-x", "#mapResetNo", "#saveCodeClose", "#resumeBtn", "#customDone", "#lobbyCancel", "#screenBack", "#mpBack", "#mapBack", "[aria-label='Zur\u00fcck']", "[aria-label='Schlie\u00dfen']"], i, j;
+    for (i = 0; i < pri.length; i++) for (j = 0; j < ts.length; j++) if (ts[j].matches(pri[i])) { padClick(ts[j]); return true; }
+    return false;
+  }
+  function padRumble(strong, weak, ms) {
+    if (!PAD.on) return;
+    var ps = padList();
+    for (var i = 0; i < ps.length; i++) { var va = ps[i].vibrationActuator; if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { } } }
+  }
+  function padTick() {
+    var s = padState(), pv = PAD.prev, now = performance.now(), down = function (k) { return s.b[k] && !pv[k]; }, up = function (k) { return !s.b[k] && pv[k]; };
+    if (s.n === 0) {   // kein Controller (mehr) da: nichts weiter tun
+      if (PAD.on) { keys.GpLeft = keys.GpRight = false; if (keys.GpJump) { keys.GpJump = false; jumpHeld = false; } document.body.classList.remove("padmenu"); padShowRing(null); PAD.foc = null; }
+      PAD.prev = s.b; return;
+    }
+    if (s.any && !document.body.classList.contains("pad")) document.body.classList.add("pad");
+    if (s.any) { _idleT = 0; PAD.last = now; }
+    var anyDown = false; for (var k in s.b) if (!pv[k]) anyDown = true;
+    if (anyDown) {
+      try { audio.resume(); } catch (e) { }
+      var ua = navigator.userActivation;
+      if (ua && !ua.hasBeenActive && !PAD.toldSound) { PAD.toldSound = true; try { toast("\uD83D\uDD0A F\u00fcr Ton: einmal ins Bild klicken oder eine Taste dr\u00fccken"); } catch (e) { } }
+    }
+    var game = padGameplay(), dir0 = s.ax * s.ax + s.ay * s.ay > 0.25 || s.b[12] || s.b[13] || s.b[14] || s.b[15];
+    // --- Spielen: wie Tastatur ---
+    var L = game && (s.ax < -0.35 || s.b[PAD_B.LEFT]), R = game && (s.ax > 0.35 || s.b[PAD_B.RIGHT]);
+    keys.GpLeft = !!L; keys.GpRight = !!R;
+    if (game) {
+      if (down(PAD_B.X) || down(PAD_B.TRI)) { keys.GpJump = true; jumpPressed(); }
+      if ((up(PAD_B.X) || up(PAD_B.TRI)) && !s.b[PAD_B.X] && !s.b[PAD_B.TRI]) { keys.GpJump = false; jumpHeld = false; }
+      if (down(PAD_B.SQ) || down(PAD_B.R1) || down(PAD_B.R2) || down(PAD_B.O)) clubPressed();
+      if (down(PAD_B.OPT) || down(PAD_B.PS) || down(PAD_B.SHARE)) togglePause();
+      document.body.classList.remove("padmenu"); padShowRing(null); PAD.foc = null;
+    } else if (/^(gameIntro|intro|introWait|outro|opening|river)$/.test(G.state)) {   // Filmszenen: X = weiter (wie Leertaste)
+      if (keys.GpJump) { keys.GpJump = false; jumpHeld = false; }
+      if (down(PAD_B.X) || down(PAD_B.O)) jumpPressed();
+      if (up(PAD_B.X) || up(PAD_B.O)) jumpHeld = false;
+      document.body.classList.remove("padmenu"); padShowRing(null); PAD.foc = null; PAD.ts = null;
+    } else {
+      if (keys.GpJump) { keys.GpJump = false; jumpHeld = false; }
+      if (!(PAD.ts && now - PAD.tsT < 160 && !anyDown && !dir0)) { PAD.ts = padTargets(); PAD.tsT = now; }
+      var ts = PAD.ts;
+      if (ts.length) document.body.classList.add("padmenu"); else document.body.classList.remove("padmenu");
+      if (PAD.wantBack) { PAD.wantBack = false; if (PAD.back && ts.indexOf(PAD.back) >= 0) { padFocus(PAD.back); PAD.auto = false; } PAD.back = null; }
+      if (ts.length && (!PAD.foc || ts.indexOf(PAD.foc) < 0)) { padFocus(padDefault(ts)); PAD.auto = true; }
+      else if (ts.length && PAD.auto) { var _df = padDefault(ts); if (_df !== PAD.foc) padFocus(_df); }
+      if (!ts.length) PAD.foc = null;
+      // Richtung mit Wiederholung beim Gedrueckthalten
+      var dir = (s.b[PAD_B.LEFT] || s.ax < -0.55) ? "l" : (s.b[PAD_B.RIGHT] || s.ax > 0.55) ? "r" : (s.b[PAD_B.UP] || s.ay < -0.55) ? "u" : (s.b[PAD_B.DOWN] || s.ay > 0.55) ? "d" : "";
+      if (dir && ts.length) {
+        if (dir !== PAD.nav.dir) { PAD.nav.dir = dir; PAD.nav.t = now + 340; padMove(ts, dir); }
+        else if (now >= PAD.nav.t) { PAD.nav.t = now + 140; padMove(ts, dir); }
+      } else if (!dir) PAD.nav.dir = "";
+      if (down(PAD_B.X)) { if (PAD.foc) padClick(PAD.foc); else jumpPressed(); }
+      if (up(PAD_B.X)) jumpHeld = false;
+      if (down(PAD_B.O) && !padBack(ts) && G.state === "paused") togglePause();
+      if (down(PAD_B.OPT) && (G.state === "paused" || G.state === "play" || G.state === "boss")) togglePause();
+      padShowRing(PAD.on && PAD.foc && (now - PAD.last < 600000) ? PAD.foc : null);
+    }
+    PAD.prev = s.b;
+  }
+  function padLoop() { try { padTick(); } catch (e) { (window.__errs = window.__errs || []).push("pad " + e.message); } requestAnimationFrame(padLoop); }
+  setTimeout(function () {
+    requestAnimationFrame(padLoop);
+    window.addEventListener("gamepadconnected", function (e) { if (e.gamepad && !PAD.seen[e.gamepad.index]) { PAD.seen[e.gamepad.index] = 1; padHello(e.gamepad); } });
+    window.addEventListener("gamepaddisconnected", function (e) { if (e.gamepad) delete PAD.seen[e.gamepad.index]; keys.GpLeft = keys.GpRight = keys.GpJump = false; if (padList().length === 0) { try { toast("\uD83C\uDFAE Controller getrennt"); } catch (er) { } if (G.state === "play" || G.state === "boss") togglePause(true); } });
+    window.addEventListener("pointerdown", function (e) { if (PAD.ring) PAD.ring.classList.remove("on"); PAD.last = 0; if (e.pointerType === "touch") document.body.classList.remove("pad"); }, true);
+    // Taste F = Vollbild an/aus (praktisch am Laptop mit Controller)
+    window.addEventListener("keydown", function (e) {
+      if (e.code !== "KeyF" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      var ae = document.activeElement; if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) return;
+      var d = document, el = d.documentElement;
+      try {
+        if (d.fullscreenElement || d.webkitFullscreenElement) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); }
+        else { var rq = el.requestFullscreen || el.webkitRequestFullscreen; if (rq) { var pr = rq.call(el); if (pr && pr.catch) pr.catch(function () { }); } }
+      } catch (er) { }
+      setTimeout(resize, 200); setTimeout(resize, 700);
+    });   // wer mit Maus/Finger tippt, sieht keinen Rahmen
+    try { var _hu = audio.hurt; if (_hu) audio.hurt = function () { padRumble(0.8, 0.5, 220); return _hu.apply(this, arguments); }; } catch (e) { }
+  }, 0);
   function render() {
     LV.act = false; LV.hp = false;
     if (G.state === "gameIntro") { drawGameIntro(); return; }
