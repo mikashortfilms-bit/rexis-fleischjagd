@@ -1117,6 +1117,7 @@
         <button class="btn big" id="continueBtn" hidden>&#9654;&nbsp; Weiterspielen</button>
         <button class="btn big" id="playBtn">Abenteuer starten</button>
         <button class="btn big" id="friendsBtn" hidden>Mit Freunden spielen</button>
+        <button class="btn big" id="localBtn" hidden>&#127918;&nbsp; Zusammen am Laptop</button>
       </div>
 
       <div class="menu-actions" id="mpBlock" hidden>
@@ -1375,6 +1376,10 @@
 <script>
 (function () {
   "use strict";
+  // Lokaler Mehrspieler: bin ich eine unsichtbare Mitspieler-Instanz (iframe mit #rexlp=N)?
+  var LPC = null;
+  try { var _lpm = /[#&]rexlp=(\d+)/.exec(location.hash || ""); if (_lpm && window.parent && window.parent !== window && window.parent.__rexLP) { LPC = window.parent.__rexLP.child(+_lpm[1], window); if (LPC) { HTMLMediaElement.prototype.play = function () { return Promise.resolve(); }; try { Object.defineProperty(window, "speechSynthesis", { value: null, configurable: true }); } catch (e2) { } } } } catch (e) { LPC = null; }
+  if (!LPC && /[#&]rexlp=/.test(location.hash || "")) return;   // Mitspieler-Fenster ohne Verbindung zum Hauptfenster: gar nicht erst starten
 
   // ---- persistence: mirror every pref across localStorage + sessionStorage + window.name ----
   // (window.name survives a page refresh even when a sandboxed / privacy-restricted browser
@@ -1427,6 +1432,7 @@
   }
   function savePref(k, v) {
     v = String(v);
+    if (LPC) { _prefs[k] = v; return; }
     // never let a save move a counter backwards — UNLESS it's an explicit clear ("" / non-number, used by reset)
     if (_numKeys[k] && k in _prefs && (parseInt(v, 10) > 0) && (parseInt(_prefs[k], 10) || 0) > parseInt(v, 10)) v = _prefs[k];
     _prefs[k] = v;
@@ -1451,6 +1457,7 @@
   var DPR = 1, CSSW = 0, CSSH = 0, VIEW_W = 900, VIEW_H = 520, SX = 1, SY = 1;
 
   function resize() {
+    if (LPC) { VIEW_W = LPC.vw || 900; VIEW_H = LPC.vh || 520; DPR = 1; CSSW = VIEW_W; CSSH = VIEW_H; cv.width = 2; cv.height = 2; SX = 2 / VIEW_W; SY = 2 / VIEW_H; return; }
     DPR = Math.min(2, window.devicePixelRatio || 1);
     CSSW = stage.clientWidth || window.innerWidth;
     CSSH = stage.clientHeight || window.innerHeight;
@@ -1480,7 +1487,9 @@
     if (!G.level || G.state === "boss" || G.state === "outro" || G.state === "opening" || G.state === "intro" || G.state === "river" || G.state === "introWait") { G._camSY = base; return base; }
     // otherwise follow the avatar up the climbs and down into the shafts
     var focusY;
-    if (G._spectator) {
+    if (LP.on && LP.gy != null) {
+      focusY = LP.gy;
+    } else if (G._spectator) {
       var av = (typeof partyAvatars === "function") ? partyAvatars() : [];
       if (!av.length) { G._camSY = base; return base; }
       var sy2 = 0; av.forEach(function (pe) { sy2 += pe.d.y + 24; });
@@ -1615,7 +1624,7 @@
   var audio = (function () {
     var AC = window.AudioContext || window.webkitAudioContext;
     var ac = null, on = true, primed = false;
-    function ensure() { if (!ac && AC) { try { ac = new AC(); } catch (e) { } } }
+    function ensure() { if (LPC) return; if (!ac && AC) { try { ac = new AC(); } catch (e) { } } }
     // iOS/Safari only lets WebAudio through after a real touch that also plays a sound
     function unlock() {
       ensure();
@@ -6585,6 +6594,7 @@
   }
 
   document.getElementById("playBtn").addEventListener("click", function () { openMap("sp"); });
+  if (document.getElementById("localBtn")) document.getElementById("localBtn").addEventListener("click", function () { lpStart(PAD.lastIdx); });
   // resume the solo adventure straight into your furthest level
   function resumeAdventure() {
     G.mode = "sp"; NET.on = false; NET.role = "solo"; G._spectator = false; NET._mpPanel = false;
@@ -7200,11 +7210,11 @@
 
   // a peer we've lost: no signal for >6s, OR they went back to the menu
   function peerGone(pe) {
-    return !pe || pe.ph === "menu" || (Date.now() - (pe.hbAt || 0)) > 6000;
+    return !pe || pe.ph === "menu" || (NET._transport !== "local" && (Date.now() - (pe.hbAt || 0)) > 6000);
   }
   // a peer whose signal is briefly lagging -> draw them faded (not for party controllers)
   function peerStale(pe) {
-    return pe && pe.role !== "ctl" && (Date.now() - (pe.hbAt || 0)) > 2600 && !peerGone(pe);
+    return pe && pe.role !== "ctl" && NET._transport !== "local" && (Date.now() - (pe.hbAt || 0)) > 2600 && !peerGone(pe);
   }
   // peers that still count as "in the co-op with me right now"
   function netActivePeers() {
@@ -8604,7 +8614,7 @@
   // on boot: pull the latest for our own slot (another device may have advanced it).
   // progRestore() only ever moves counters FORWARD, so pulling an older copy is harmless.
   (function cloudBoot() {
-    if (!cloudOn()) return;
+    if (!cloudOn() || LPC) return;
     var have = loadPref("rexi_pcode", "");
     if (!have) { myPlayerCode(); cloudPush(); return; }
     cloudPull(have);
@@ -8882,7 +8892,7 @@
     // in den Schrank hineinlaufen: kurz davor stehen -> die Figur geht hinein und das Umzieh-Menue oeffnet sich
     var cxx = R.x + 21;
     if (R.wLock && Math.abs(cxx - ROOM_WARD) > 95) R.wLock = false;
-    var inZ = R.og && !R.go && !R.wLock && !cust && Math.abs(cxx - ROOM_WARD) < 30;
+    var inZ = R.og && !R.go && !R.wLock && !cust && !LPC && Math.abs(cxx - ROOM_WARD) < 30;
     if (inZ) { R.zt++; if (R.zt > 12) { R.go = 1; R.gt = 0; } } else if (!R.go) R.zt = 0;
     if (R.go) {
       R.gt++; R.vx *= 0.5; R.x += (ROOM_WARD - 21 - R.x) * 0.25;
@@ -14081,7 +14091,7 @@
       var lo = G.level.arenaX - 10 - (G.ally && G.ally.parked ? 130 : 0);   // der wartende Anky bleibt links der Steinwand im Bild
       var hi = G.level.arenaX + ARENA_W - VIEW_W + 10;
       if (hi <= lo) return G.level.arenaX + ARENA_W / 2 - half;   // view wider than arena
-      var _cf = camFocus.x + camFocus.w / 2 - half;
+      var _cf = (LP.on && LP.gx != null) ? LP.gx - half : camFocus.x + camFocus.w / 2 - half;
       if (G.bossCine && G.state === "boss" && G.spino) {          // Einstiegsszene: Kamera faehrt zum Boss und wieder zurueck
         _cf = _cf + ((G.spino.x + G.spino.w / 2 - half) - _cf) * (G.bossCine.kS || 0);
       }
@@ -14092,7 +14102,7 @@
     // smaller forward-visibility ratio — either did nothing in the common case or caused blind
     // landings into gaps/crumbled platforms. The lava's visibility is handled entirely camera-
     // independently now, by drawLavaThreat()'s screen-space threat meter.)
-    var t = p.x + p.w / 2 - VIEW_W * 0.4;
+    var t = (LP.on && LP.gx != null) ? LP.gx - VIEW_W * 0.5 : p.x + p.w / 2 - VIEW_W * 0.4;
     return Math.max(0, Math.min(t, G.level.endX - VIEW_W));
   }
 
@@ -15545,6 +15555,7 @@
   var PAD_B = { X: 0, O: 1, SQ: 2, TRI: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OPT: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, PS: 16 };
   LEFT_C.GpLeft = 1; RIGHT_C.GpRight = 1; JUMP_C.GpJump = 1; CLUB_C.GpClub = 1;
   function padList() {
+    if (LPC) return (LPC.pad ? [LPC.pad] : []);   // unsichtbare Mitspieler-Instanz: Eingaben kommen vom Hauptfenster
     var a = [], g;
     try { g = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { g = []; }
     for (var i = 0; g && i < g.length; i++) if (g[i] && g[i].connected !== false) a.push(g[i]);
@@ -15554,20 +15565,23 @@
   function padState() {   // alle verbundenen Controller zusammen (Stufe 1: ein Spieler)
     var ps = padList(), s = { n: ps.length, b: {}, ax: 0, ay: 0, any: false }, i, k;
     for (i = 0; i < ps.length; i++) {
-      var gp = ps[i], ax = gp.axes ? (gp.axes[0] || 0) : 0, ay = gp.axes ? (gp.axes[1] || 0) : 0;
-      if (Math.abs(ax) > Math.abs(s.ax)) s.ax = ax; if (Math.abs(ay) > Math.abs(s.ay)) s.ay = ay;
-      for (k = 0; k < 17; k++) if (padBtn(gp, k)) { s.b[k] = true; s.any = true; }
-      if (Math.abs(ax) > 0.5 || Math.abs(ay) > 0.5) s.any = true;
+      var gp = ps[i];
       if (!PAD.seen[gp.index]) { PAD.seen[gp.index] = 1; padHello(gp); }
+      if (LP.on && gp.index !== LP.p1) continue;   // lokaler Mehrspieler: hier zaehlt nur der Controller von Spieler 1
+      var ax = gp.axes ? (gp.axes[0] || 0) : 0, ay = gp.axes ? (gp.axes[1] || 0) : 0;
+      if (Math.abs(ax) > Math.abs(s.ax)) s.ax = ax; if (Math.abs(ay) > Math.abs(s.ay)) s.ay = ay;
+      for (k = 0; k < 17; k++) if (padBtn(gp, k)) { s.b[k] = true; s.any = true; PAD.lastIdx = gp.index; }
+      if (Math.abs(ax) > 0.5 || Math.abs(ay) > 0.5) s.any = true;
     }
     return s;
   }
   function padHello(gp) {
     if (!PAD.on) { PAD.on = true; document.body.classList.add("pad"); }
+    if (LPC) return;
     var id = String(gp.id || ""), nm = /054c|sony|dualsense|dualshock|wireless controller/i.test(id) ? "PlayStation-Controller" : /xbox|045e/i.test(id) ? "Xbox-Controller" : "Controller";
     try { toast("\uD83C\uDFAE " + nm + " verbunden" + (isTouch ? "" : " \u00b7 Taste F = Vollbild")); } catch (e) { }
   }
-  function padGameplay() { return (G.state === "play" || G.state === "boss") && !(elPause && !elPause.hidden); }
+  function padGameplay() { return (G.state === "play" || G.state === "boss" || (G.state === "outro" && G.outro && G.outro.phase === "roam")) && !(elPause && !elPause.hidden); }   // auch: nach dem Boss frei zur Tuer laufen
   function padVisible(el) {
     if (!el || el.disabled || el.hidden || el.closest("[hidden]")) return false;
     var r = el.getBoundingClientRect(); if (r.width < 4 || r.height < 4) return false;
@@ -15668,6 +15682,7 @@
     return false;
   }
   function padRumble(strong, weak, ms) {
+    if (LPC) { try { LPC.hub.rumble(LPC.slot, strong, weak, ms); } catch (e) { } return; }
     if (!PAD.on) return;
     var ps = padList();
     for (var i = 0; i < ps.length; i++) { var va = ps[i].vibrationActuator; if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { } } }
@@ -15679,6 +15694,7 @@
       PAD.prev = s.b; return;
     }
     if (s.any && !document.body.classList.contains("pad")) document.body.classList.add("pad");
+    if (!LPC && G.state === "menu") { var _lb = PAD.lb || (PAD.lb = document.getElementById("localBtn")); if (_lb && _lb.hidden !== !!isTouch) _lb.hidden = !!isTouch; }
     if (s.any) { _idleT = 0; PAD.last = now; }
     var anyDown = false; for (var k in s.b) if (!pv[k]) anyDown = true;
     if (anyDown) {
@@ -15686,21 +15702,32 @@
       var ua = navigator.userActivation;
       if (ua && !ua.hasBeenActive && !PAD.toldSound) { PAD.toldSound = true; try { toast("\uD83D\uDD0A F\u00fcr Ton: einmal ins Bild klicken oder eine Taste dr\u00fccken"); } catch (e) { } }
     }
-    var game = padGameplay(), dir0 = s.ax * s.ax + s.ay * s.ay > 0.25 || s.b[12] || s.b[13] || s.b[14] || s.b[15];
+    var roomPlay = G.state === "lobby" && !!G._room && (LP.on || !!LPC) && elCustom.hidden;
+    var game = padGameplay() || roomPlay, dir0 = s.ax * s.ax + s.ay * s.ay > 0.25 || s.b[12] || s.b[13] || s.b[14] || s.b[15];
     // --- Spielen: wie Tastatur ---
     var L = game && (s.ax < -0.35 || s.b[PAD_B.LEFT]), R = game && (s.ax > 0.35 || s.b[PAD_B.RIGHT]);
     keys.GpLeft = !!L; keys.GpRight = !!R;
     if (game) {
-      if (down(PAD_B.X) || down(PAD_B.TRI)) { keys.GpJump = true; jumpPressed(); }
+      if (down(PAD_B.X) || (!roomPlay && down(PAD_B.TRI))) { keys.GpJump = true; jumpPressed(); }
       if ((up(PAD_B.X) || up(PAD_B.TRI)) && !s.b[PAD_B.X] && !s.b[PAD_B.TRI]) { keys.GpJump = false; jumpHeld = false; }
-      if (down(PAD_B.SQ) || down(PAD_B.R1) || down(PAD_B.R2) || down(PAD_B.O)) clubPressed();
-      if (down(PAD_B.OPT) || down(PAD_B.PS) || down(PAD_B.SHARE)) togglePause();
+      if (roomPlay) {
+        if (down(PAD_B.L1)) lpCycleChar(-1);
+        if (down(PAD_B.R1)) lpCycleChar(1);
+        if (down(PAD_B.TRI)) { PAD.emo = ((PAD.emo || 0) + 1) % 4; try { roomEmoteSend(PAD.emo); } catch (e) { } }
+        if (down(PAD_B.OPT) && LP.on) lpRoomStart();
+      } else {
+        if (down(PAD_B.SQ) || down(PAD_B.R1) || down(PAD_B.R2) || down(PAD_B.O)) clubPressed();
+        if (down(PAD_B.OPT) || down(PAD_B.PS) || down(PAD_B.SHARE)) { if (LPC) LPC.hub.reqPause(); else togglePause(); }
+      }
       document.body.classList.remove("padmenu"); padShowRing(null); PAD.foc = null;
     } else if (/^(gameIntro|intro|introWait|outro|opening|river)$/.test(G.state)) {   // Filmszenen: X = weiter (wie Leertaste)
       if (keys.GpJump) { keys.GpJump = false; jumpHeld = false; }
       if (down(PAD_B.X) || down(PAD_B.O)) jumpPressed();
       if (up(PAD_B.X) || up(PAD_B.O)) jumpHeld = false;
       document.body.classList.remove("padmenu"); padShowRing(null); PAD.foc = null; PAD.ts = null;
+    } else if (LPC) {   // unsichtbare Mitspieler-Instanz: nur Pause weitergeben
+      if (keys.GpJump) { keys.GpJump = false; jumpHeld = false; }
+      if (down(PAD_B.OPT) && G.state === "paused") LPC.hub.reqPause();
     } else {
       if (keys.GpJump) { keys.GpJump = false; jumpHeld = false; }
       if (!(PAD.ts && now - PAD.tsT < 160 && !anyDown && !dir0)) { PAD.ts = padTargets(); PAD.tsT = now; }
@@ -15726,9 +15753,9 @@
   }
   function padLoop() { try { padTick(); } catch (e) { (window.__errs = window.__errs || []).push("pad " + e.message); } requestAnimationFrame(padLoop); }
   setTimeout(function () {
-    requestAnimationFrame(padLoop);
+    if (!LPC) requestAnimationFrame(padLoop);
     window.addEventListener("gamepadconnected", function (e) { if (e.gamepad && !PAD.seen[e.gamepad.index]) { PAD.seen[e.gamepad.index] = 1; padHello(e.gamepad); } });
-    window.addEventListener("gamepaddisconnected", function (e) { if (e.gamepad) delete PAD.seen[e.gamepad.index]; keys.GpLeft = keys.GpRight = keys.GpJump = false; if (padList().length === 0) { try { toast("\uD83C\uDFAE Controller getrennt"); } catch (er) { } if (G.state === "play" || G.state === "boss") togglePause(true); } });
+    window.addEventListener("gamepaddisconnected", function (e) { if (e.gamepad) delete PAD.seen[e.gamepad.index]; keys.GpLeft = keys.GpRight = keys.GpJump = false; if (padList().length === 0 && !LP.on) { try { toast("\uD83C\uDFAE Controller getrennt"); } catch (er) { } if (G.state === "play" || G.state === "boss") togglePause(true); } });
     window.addEventListener("pointerdown", function (e) { if (PAD.ring) PAD.ring.classList.remove("on"); PAD.last = 0; if (e.pointerType === "touch") document.body.classList.remove("pad"); }, true);
     // Taste F = Vollbild an/aus (praktisch am Laptop mit Controller)
     window.addEventListener("keydown", function (e) {
@@ -15743,6 +15770,328 @@
     });   // wer mit Maus/Finger tippt, sieht keinen Rahmen
     try { var _hu = audio.hurt; if (_hu) audio.hurt = function () { padRumble(0.8, 0.5, 220); return _hu.apply(this, arguments); }; } catch (e) { }
   }, 0);
+  // ======================= Lokaler Mehrspieler: mehrere Controller an EINEM Geraet (Laptop) =======================
+  // Jeder weitere Controller bekommt eine unsichtbare Spiel-Instanz (iframe) desselben Spiels. Die Instanzen sind ueber
+  // einen Speicher-"Raum" verbunden (kein Internet) und nutzen den ganz normalen Koop: Fleisch, Gegner, Boss, Geister,
+  // Wartezimmer. Sichtbar ist nur dieses Fenster: die Kamera haelt alle im Bild, der Bildrand haelt alle zusammen.
+  var LP = { on: false, kids: [], p1: -1, hub: null, save: null, gx: null, gy: null, lead: null, hold: {}, prevB: {}, barT: 0, el: null, tip: null, sig: "", lostT: {} };
+  var LP_MAX_KIDS = 3;
+  function lpHub() {
+    var H = window.__rexLP;
+    if (H && H.mem) return H;
+    H = { mem: {}, cam: null, ps: false };
+    function poke(except) { for (var k in H.mem) if (k !== except) { var cb = H.mem[k].cbs; for (var i = 0; i < cb.length; i++) { try { cb[i](); } catch (e) { } } } }
+    H.ns = function (id) {
+      var me = { st: {}, js: "{}", cbs: [] };
+      H.mem[id] = me;
+      return {
+        presence: function (p) {
+          if (H.mem[id] !== me) return;
+          if (p) { try { Object.assign(me.st, JSON.parse(JSON.stringify(p))); me.js = JSON.stringify(me.st); } catch (e) { } }
+          poke(id);
+        },
+        onPeers: function (f) { me.cbs.push(f); },
+        peers: function () {
+          var a = [];
+          for (var k in H.mem) { if (k === id) continue; var m = H.mem[k]; if (!m.st || !m.st.tag) continue; var pr; try { pr = JSON.parse(m.js); } catch (e) { continue; } a.push({ peer: k, kind: "viewer", sameTab: false, presence: pr }); }
+          return a;
+        }
+      };
+    };
+    H.drop = function (id) { if (H.mem[id]) { delete H.mem[id]; poke(id); } };
+    H.child = function (slot, win) {
+      for (var i = 0; i < LP.kids.length; i++) if (LP.kids[i].slot === slot) { LP.kids[i].win = win; return LP.kids[i].cfg; }
+      return null;
+    };
+    H.reqPause = function () { if (LP.on && (G.state === "play" || G.state === "boss" || G.state === "paused")) togglePause(); };
+    H.rumble = function (slot, s, w, ms) {
+      var idx = -1; LP.kids.forEach(function (k) { if (k.slot === slot) idx = k.pad; });
+      var gp = lpPadMap()[idx], va = gp && gp.vibrationActuator;
+      if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) { } }
+    };
+    window.__rexLP = H;
+    return H;
+  }
+  function lpPadMap() {
+    var m = {}, g;
+    try { g = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { g = []; }
+    for (var i = 0; g && i < g.length; i++) if (g[i] && g[i].connected !== false) m[g[i].index] = g[i];
+    return m;
+  }
+  function lpSnap(gp) {
+    if (!gp) return null;
+    var b = [], i;
+    for (i = 0; i < 17; i++) { var x = gp.buttons && gp.buttons[i]; b.push({ pressed: !!(x && x.pressed), value: x ? (x.value || 0) : 0 }); }
+    var a = gp.axes || [];
+    return { index: gp.index, id: gp.id, connected: true, axes: [a[0] || 0, a[1] || 0, a[2] || 0, a[3] || 0], buttons: b };
+  }
+  function lpBtn(gp, i) { var b = gp && gp.buttons && gp.buttons[i]; return !!b && (b.pressed || b.value > 0.5); }
+
+  // ---------- Start / Ende (Hauptfenster) ----------
+  function lpStart(p1) {
+    if (LP.on || LPC) return;
+    if (NET.on) netLeaveRoom();
+    LP.hub = lpHub(); LP.hub.mem = {}; LP.hub.cam = null; LP.hub.ps = false;
+    LP.save = { ns: NET.ns, tr: NET._transport, ready: NET.ready };
+    NET.peers = {}; NET._rzInit = 0; NET._rosterSig = ""; NET._liveArr = null; NET._hadPartner = false;
+    NET.ns = LP.hub.ns("m");
+    NET.ns.onPeers(function () { NET._peersDirty = true; });
+    NET._transport = "local"; NET.ready = true; NET.role = "solo"; NET._host = true; NET._jt = 0;
+    LP.on = true; LP.p1 = (typeof p1 === "number" && p1 >= 0) ? p1 : -1; LP.kids = []; LP.gx = LP.gy = null; LP.lead = null; LP.hold = {}; LP.prevB = {}; LP.sig = ""; LP.lostT = {};
+    // ein Controller, der gerade "Start" gedrueckt hat, soll nicht sofort als Spieler 2 beitreten
+    var pm = lpPadMap(); for (var ix in pm) LP.prevB["j" + ix] = lpBtn(pm[ix], 0);
+    document.body.classList.add("lpOn");
+    lpBarInit();
+    startCoop();
+    toast("\uD83C\uDFAE Mitspieler: Controller verbinden und \u2715 dr\u00fccken");
+  }
+  function lpDrop(k) {
+    try { if (k.el && k.el.parentNode) k.el.parentNode.removeChild(k.el); } catch (e) { }
+    try { LP.hub.drop(k.id); } catch (e) { }
+    var i = LP.kids.indexOf(k); if (i >= 0) LP.kids.splice(i, 1);
+    LP.sig = "";
+  }
+  function lpEnd() {
+    if (!LP.on) return;
+    LP.kids.slice().forEach(lpDrop);
+    LP.kids = []; LP.on = false; LP.gx = LP.gy = null; LP.lead = null;
+    try { LP.hub.mem = {}; LP.hub.cam = null; LP.hub.ps = false; } catch (e) { }
+    var s = LP.save || {};
+    NET.ns = s.ns || null; NET._transport = s.tr || null; NET.ready = !!s.ready;
+    NET.peers = {}; NET._liveArr = null; NET._rosterSig = ""; NET._rzInit = 0; NET._host = false; NET._hadPartner = false;
+    document.body.classList.remove("lpOn", "lpShow", "lpPlay", "lpRoom");
+    if (typeof refreshLobby === "function") refreshLobby();
+  }
+  function lpJoin(idx) {
+    var pads = lpPadMap(), i;
+    // wer seinen Controller verloren hat, bekommt den neuen zurueck (statt eines neuen Spielers)
+    if (LP.p1 >= 0 && !pads[LP.p1]) { LP.p1 = idx; toast("Spieler 1: Controller ist wieder da"); return; }
+    for (i = 0; i < LP.kids.length; i++) if (!pads[LP.kids[i].pad]) { LP.kids[i].pad = idx; toast(LP.kids[i].cfg.nm + ": Controller ist wieder da"); return; }
+    if (LP.p1 < 0) { LP.p1 = idx; toast("Controller geh\u00f6rt jetzt Spieler 1"); return; }
+    if (LP.kids.length >= LP_MAX_KIDS) { toast("Mehr als 4 Spieler gehen nicht"); return; }
+    if (!(G.state === "lobby" || G.state === "map")) { toast("Neue Mitspieler steigen im Wartezimmer ein (nach dem Level)"); return; }
+    var used = {}; LP.kids.forEach(function (k) { used[k.slot] = 1; });
+    var slot = 2; while (used[slot]) slot++;
+    var cu = {}; cu[NET.colorIdx] = 1; LP.kids.forEach(function (k) { cu[k.cfg.co] = 1; });
+    var co = 0; while (cu[co] && co < DINO_COLORS.length - 1) co++;
+    var id = "k" + slot + "_" + Math.random().toString(36).slice(2, 7);
+    var cfg = { slot: slot, nm: "Spieler " + slot, co: co, ch: "rex", vw: VIEW_W, vh: VIEW_H, ns: LP.hub.ns(id), hub: LP.hub, pad: null, ready: false, tag: null, clr: 0 };
+    var fr = document.createElement("iframe");
+    fr.setAttribute("aria-hidden", "true"); fr.setAttribute("tabindex", "-1"); fr.title = cfg.nm;
+    fr.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;border:0;display:none";
+    var kid = { slot: slot, pad: idx, id: id, cfg: cfg, el: fr, win: null, t0: Date.now(), hello: 0 };
+    LP.kids.push(kid);
+    fr.src = location.href.split("#")[0] + "#rexlp=" + slot;
+    document.body.appendChild(fr);
+    toast(cfg.nm + " kommt dazu \u2026");
+    LP.sig = "";
+  }
+  function lpHoldCheck(key, held, fn) {   // Taste 1,2 Sekunden halten
+    var h = LP.hold[key] || 0, now = Date.now();
+    if (!held) { LP.hold[key] = 0; return 0; }
+    if (h < 0) return 0;                 // schon ausgeloest: erst loslassen
+    if (!h) { LP.hold[key] = now; return 0; }
+    if (now - h >= 1200) { LP.hold[key] = -1; fn(); }
+    return now - h;
+  }
+  function lpKidPeer(k) {
+    var t = k.cfg.tag; if (!t) return null;
+    for (var key in NET.peers) if (NET.peers[key].tag === t) return NET.peers[key];
+    return null;
+  }
+  // gemeinsamer Bildausschnitt: Mitte zwischen den aeussersten lebenden Dinos (Spieler 1 = Anfuehrer, wenn's zu hoch/tief auseinandergeht)
+  function lpGroup() {
+    if (!G.level || !(G.state === "play" || G.state === "boss" || G.state === "paused")) { LP.gx = LP.gy = null; LP.lead = null; return; }
+    var pts = [], p = G.player;
+    if (p && !p.dead && !p.ghost && !p.out) pts.push({ x: p.x, y: p.y, tag: NET.myTag, s: 1 });
+    LP.kids.forEach(function (k) {
+      var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex) return;
+      if (pe.d.dead || pe.d.gh || pe.d.out) return;
+      if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
+      pts.push({ x: pe.d.x, y: pe.d.y, tag: pe.tag, s: k.slot });
+    });
+    if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; return; }
+    pts.sort(function (a, b) { return a.s - b.s; });
+    LP.lead = { x: pts[0].x, y: pts[0].y, tag: pts[0].tag };
+    var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
+    pts.forEach(function (q) { mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
+    var tx = (mnx + mxx) / 2 + 21;
+    var ty = (mxy - mny > VIEW_H * 0.55) ? LP.lead.y + 24 : (mny + mxy) / 2 + 24;
+    if (LP.gx == null || Math.abs(tx - LP.gx) > 700) LP.gx = tx; else LP.gx += (tx - LP.gx) * 0.25;
+    LP.gy = ty;
+  }
+  // jeden Bildschritt im Hauptfenster: Kamera teilen, Controller verteilen, Mitspieler rechnen lassen
+  function lpMainTick(now) {
+    if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
+    var H = LP.hub, pads = lpPadMap();
+    lpGroup();
+    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead } : null;
+    H.ps = (G.state === "paused");
+    // X auf einem freien Controller = mitspielen
+    var asg = {}; if (LP.p1 >= 0) asg[LP.p1] = 1; LP.kids.forEach(function (k) { asg[k.pad] = 1; });
+    for (var ix in pads) {
+      var b0 = lpBtn(pads[ix], 0), pk = "j" + ix;
+      if (!asg[ix] && b0 && !LP.prevB[pk]) lpJoin(+ix);
+      LP.prevB[pk] = b0;
+    }
+    LP.kids.slice().forEach(function (k) {
+      var c = k.cfg;
+      c.vw = VIEW_W; c.vh = VIEW_H;
+      c.pad = lpSnap(pads[k.pad]);
+      if (!c.ready) {
+        if (Date.now() - k.t0 > 25000) { lpDrop(k); toast("Mitspieler konnte nicht starten \u2013 bitte das Spiel \u00fcber den GitHub-Link \u00f6ffnen"); }
+        return;
+      }
+      if (!k.hello) { k.hello = 1; toast(c.nm + " ist dabei!"); LP.sig = ""; }
+      if (k.win && k.win.__lpTick) { try { k.win.__lpTick(now); } catch (e) { (window.__errs = window.__errs || []).push("lp " + c.nm + ": " + e.message); } }
+      // O lange halten im Wartezimmer = aussteigen
+      lpHoldCheck("k" + k.slot, lpBtn(c.pad, 1) && G.state === "lobby", function () { lpDrop(k); toast(c.nm + " ist ausgestiegen"); });
+      // Controller weg mitten im Level: alle anhalten
+      if (!pads[k.pad]) {
+        if (!LP.lostT[k.slot] && (G.state === "play" || G.state === "boss")) { LP.lostT[k.slot] = 1; togglePause(true); toast("Controller von " + c.nm + " getrennt \u2013 neu verbinden und \u2715 dr\u00fccken"); }
+      } else LP.lostT[k.slot] = 0;
+    });
+    // Spieler 1: O lange halten im Wartezimmer = alle hoeren auf
+    var g1 = pads[LP.p1];
+    lpHoldCheck("p1", lpBtn(g1, 1) && G.state === "lobby" && elCustom.hidden, function () { var rl = document.getElementById("roomLeave"); if (rl) rl.click(); });
+    if (++LP.barT % 6 === 0) lpBarSync();
+  }
+  // Spieler 1 drueckt Options im Wartezimmer: los geht's (wenn alle da sind)
+  function lpRoomStart() {
+    if (G.state !== "lobby" || !G._room) return;
+    var ready = LP.kids.filter(function (k) { return k.cfg.ready; }), wait = null;
+    ready.forEach(function (k) { var pe = lpKidPeer(k); if (!pe || pe.ph !== "lobby") wait = k; });
+    if (!ready.length) { toast("Noch allein \u2013 auf einem zweiten Controller \u2715 dr\u00fccken"); return; }
+    if (wait || ready.length < LP.kids.length) { toast("Kurz warten, " + (wait ? wait.cfg.nm : "ein Mitspieler") + " kommt gerade rein \u2026"); return; }
+    roomStart();
+  }
+
+  // ---------- in JEDER Instanz: Bildrand haelt alle zusammen, Verirrte kommen zum Anfuehrer ----------
+  function lpAfterStep() {
+    var H = LP.on ? LP.hub : (LPC ? LPC.hub : null);
+    if (!H || !H.cam || (G.state !== "play" && G.state !== "boss")) return;
+    var c = H.cam, p = G.player;
+    if (!p || !G.level || c.lvl !== G.levelIndex || c.st !== G.state) return;
+    if (p.dead || p.ghost || p.out) { p._lpOff = 0; return; }
+    var lo = c.lo + 34, hi = c.hi - 40 - p.w;   // Platz fuer Kopf, Schwanz und Namensschild
+    var far = p.x < lo - 240 || p.x > hi + 240 || p.y + p.h < c.top - 160 || p.y > c.bot + 80;
+    if (!far) {
+      if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
+      else if (p.x > hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
+      p._lpOff = 0;
+      return;
+    }
+    p._lpOff = (p._lpOff || 0) + 1;
+    var L = c.lead;
+    if (p._lpOff > 80 && L && L.tag !== NET.myTag) {
+      p._lpOff = 0;
+      p.x = L.x; p.y = L.y - 6; p.vx = 0; p.vy = 0; p.invuln = Math.max(p.invuln || 0, 90);
+      try { burst(p.x + p.w / 2, p.y + p.h / 2, "#CDEBB0", 14, 1.4); floatText(p.x + p.w / 2, p.y - 16, "hergeholt!", "#CDEBB0"); } catch (e) { }
+    }
+  }
+
+  // ---------- nur in einer unsichtbaren Mitspieler-Instanz ----------
+  function lpLite() {   // statt zu zeichnen: nur die Kamera mitfuehren (fuer Gegner, die "im Bild" aufwachen)
+    if (!G.level || G.state === "gameIntro") return;
+    try { cxCache = camX(); cyCache = camY(); } catch (e) { }
+  }
+  function lpChildTick() {
+    var H = LPC.hub;
+    if (G._room && G._room !== LPC.rm && G.state === "lobby") { LPC.rm = G._room; G._room.x += (LPC.slot - 1) * 56; }   // nicht alle auf einen Haufen
+    if (H.ps && (G.state === "play" || G.state === "boss")) togglePause(true);
+    else if (!H.ps && G.state === "paused") { G._soloPrompt = false; togglePause(); }
+    // Ergebnis-Bildschirme klickt Spieler 1 – die Mitspieler gehen von selbst mit
+    var adv = null, un = document.getElementById("unlock");
+    if (un && !un.hidden) adv = "unlockNext";
+    else if (G.state === "clear" && elClear && !elClear.hidden) adv = "nextBtn";
+    if (adv) { if (++LPC.clr > 45) { LPC.clr = 0; var b = document.getElementById(adv); if (b && !b.hidden) b.click(); } } else LPC.clr = 0;
+  }
+  function lpChildBoot() {
+    var c = LPC;
+    NET.name = c.nm; NET.colorIdx = c.co; NET.charType = c.ch || "rex"; NET.xmas = false;
+    try { audio.set(false); } catch (e) { }
+    try { if (audio.music) audio.music.setEnabled(false); } catch (e) { }
+    NET.ns = c.ns; NET.ready = true; NET._transport = "local"; NET._host = false; NET.role = "solo"; NET.peers = {};
+    try { c.ns.onPeers(function () { NET._peersDirty = true; }); } catch (e) { }
+    c.tag = NET.myTag; c.clr = 0;
+    resize();
+    window.__lpTick = function (now) {
+      try { padTick(); } catch (e) { }
+      try { lpChildTick(); } catch (e) { }
+      frame(now);
+    };
+    startCoop();
+    c.ready = true;
+  }
+  // Figur wechseln mit L1/R1 im Wartezimmer (nur freigeschaltete)
+  function lpCycleChar(d) {
+    var av = availChars(), list = CHARS.filter(function (c) { return c.locked === false || av[c.id]; });
+    if (list.length < 2) { toast("Noch keine weitere Figur freigeschaltet"); return; }
+    var cur = 0;
+    list.forEach(function (c, i) { if ((c.id === "xmas") ? (NET.xmas && NET.charType === "rex") : (c.id === NET.charType && !NET.xmas)) cur = i; });
+    var n = list[(cur + d + list.length) % list.length];
+    if (n.id === "xmas") { NET.charType = "rex"; NET.xmas = true; savePref("rexi_char", "rex"); savePref("rexi_xmas", "1"); }
+    else { NET.charType = n.id; NET.xmas = false; savePref("rexi_char", n.id); savePref("rexi_xmas", "0"); }
+    try { netPush(); } catch (e) { }
+  }
+
+  // ---------- Spieler-Leiste ----------
+  function lpBarInit() {
+    if (LP.el) return;
+    var st = document.createElement("style");
+    st.textContent =
+      "#lpBar{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:58;display:none;gap:8px;pointer-events:none;font:700 13px/1.15 'Baloo 2',system-ui,sans-serif;color:#F5F7F6}" +
+      "body.lpOn.lpShow #lpBar{display:flex}body.lpOn.lpPlay #lpBar{top:12px;bottom:auto}" +
+      ".lpS{display:flex;align-items:center;gap:8px;padding:5px 14px 5px 5px;border-radius:999px;background:rgba(10,18,22,.68);border:1.5px solid rgba(255,255,255,.12);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);white-space:nowrap}" +
+      ".lpS i{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;color:#0A1216;box-shadow:inset 0 -2px 0 rgba(0,0,0,.2)}" +
+      ".lpS u{text-decoration:none;display:flex;flex-direction:column;gap:1px}.lpS small{font-size:11px;font-weight:700;opacity:.7}" +
+      ".lpS .hp{color:#FF7A66;letter-spacing:1px;opacity:1}" +
+      ".lpS.empty{background:rgba(10,18,22,.4);border-style:dashed;border-color:rgba(255,255,255,.24);color:rgba(245,247,246,.8);padding:5px 14px}" +
+      ".lpS.empty b{color:#C8FF3D}.lpS.wait{opacity:.7}" +
+      "body.lpPlay .lpS{padding:3px 11px 3px 3px;gap:6px;font-size:12px}body.lpPlay .lpS i{width:22px;height:22px;font-size:11px}body.lpPlay .lpS.empty,body.lpPlay .lpS.me{display:none}" +
+      "#lpTip{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:58;display:none;pointer-events:none;padding:5px 13px;border-radius:999px;background:rgba(10,18,22,.5);color:rgba(245,247,246,.88);font:700 12px/1.2 'Baloo 2',system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}" +
+      "#lpTip b{color:#C8FF3D;font-weight:800}" +
+      "body.lpOn.lpShow.lpRoom #lpTip{display:block}";
+    document.head.appendChild(st);
+    LP.el = document.createElement("div"); LP.el.id = "lpBar"; document.body.appendChild(LP.el);
+    LP.tip = document.createElement("div"); LP.tip.id = "lpTip"; document.body.appendChild(LP.tip);
+  }
+  function lpEsc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function lpCharName(ch, xm) { if (xm) return "Xmas-Rexy"; for (var i = 0; i < CHARS.length; i++) if (CHARS[i].id === ch) return CHARS[i].nm; return "Rexy"; }
+  function lpBarSync() {
+    if (!LP.el) return;
+    var st = G.state, b = document.body;
+    var cine = /^(gameIntro|intro|introWait|outro|opening|river)$/.test(st) || (st === "boss" && !!G.bossCine);
+    var show = LP.on && !cine && (st === "lobby" || st === "map" || st === "play" || st === "boss" || st === "paused") && elCustom.hidden;
+    var play = (st === "play" || st === "boss");
+    b.classList.toggle("lpShow", show); b.classList.toggle("lpPlay", play); b.classList.toggle("lpRoom", st === "lobby" || st === "map");
+    if (!show) return;
+    var pads = lpPadMap(), free = 0, asg = {};
+    if (LP.p1 >= 0) asg[LP.p1] = 1; LP.kids.forEach(function (k) { asg[k.pad] = 1; });
+    for (var ix in pads) if (!asg[ix]) free++;
+    var h = "", mc = myColor();
+    h += '<div class="lpS me"><i style="background:linear-gradient(160deg,' + mc.a + ',' + mc.b + ')">1</i><u><b>' + lpEsc(NET.name) + '</b><small>' + lpEsc(lpCharName(NET.charType, NET.xmas)) + '</small></u></div>';
+    var slots = {}; LP.kids.forEach(function (k) { slots[k.slot] = k; });
+    for (var s = 2; s <= 4; s++) {
+      var k = slots[s];
+      if (!k) {
+        if (st === "lobby" || st === "map") h += '<div class="lpS empty"><u><b>' + (free > 0 ? "\u2715 dr\u00fccken" : "Controller verbinden") + '</b><small>Spieler ' + s + '</small></u></div>';
+        continue;
+      }
+      var pe = lpKidPeer(k), c = k.cfg, col = pe ? peerColor(peerColorIdx(pe)) : (DINO_COLORS[c.co] || DINO_COLORS[1]);
+      var sub;
+      if (!c.ready || !pe) sub = "l\u00e4dt \u2026";
+      else if (!pads[k.pad]) sub = "Controller weg";
+      else if (play && pe.d) sub = (pe.d.gh || pe.d.out) ? "\uD83D\uDC7B Geist" : pe.d.dead ? "K.O." : '<span class="hp">' + new Array(Math.max(0, Math.min(5, pe.d.hp | 0)) + 1).join("\u2665") + '</span>';
+      else sub = lpEsc(lpCharName(pe.ch, pe.xm));
+      h += '<div class="lpS' + (c.ready && pe ? "" : " wait") + '"><i style="background:linear-gradient(160deg,' + col.a + ',' + col.b + ')">' + s + '</i><u><b>' + lpEsc(c.nm) + '</b><small>' + sub + '</small></u></div>';
+    }
+    if (h !== LP.sig) { LP.sig = h; LP.el.innerHTML = h; }
+    var tip = (st === "lobby")
+      ? "\u2715 Springen \u00b7 <b>L1/R1</b> Figur \u00b7 \u25B3 Gef\u00fchl \u00b7 \u25CB halten: Aussteigen \u00b7 Spieler 1: <b>Options</b> = Los geht's"
+      : "Spieler 1 w\u00e4hlt das Level";
+    if (LP.tip.innerHTML !== tip) LP.tip.innerHTML = tip;
+  }
   function render() {
     LV.act = false; LV.hp = false;
     if (G.state === "gameIntro") { drawGameIntro(); return; }
@@ -18481,12 +18830,13 @@ if (!(LV.act && lvBouncerBody())) {
       if (!pe.d || pe.role === "screen" || pe.lvl !== G.levelIndex) continue;
       if (peerGone(pe)) { delete _rInterp[k]; continue; }        // left / lost -> dino is gone
       // (solo/co-op) guard against drawing our own echo on top of ourselves
-      if (!G._spectator && me && Math.abs(pe.d.x - me.x) < 6 && Math.abs(pe.d.y - me.y) < 6) continue;
+      if (!G._spectator && NET._transport !== "local" && me && Math.abs(pe.d.x - me.x) < 6 && Math.abs(pe.d.y - me.y) < 6) continue;
       var ri = _rInterp[k] || (_rInterp[k] = { x: pe.d.x, y: pe.d.y });
       // light client-side prediction so 15 Hz updates don't stutter at 60 fps
       var aimX = pe.d.x + (pe.d.vx || 0) * 2;
-      ri.x += (aimX - ri.x) * 0.32;
-      ri.y += (pe.d.y - ri.y) * 0.34;
+      var _rk = (NET._transport === "local") ? 0.6 : 0;
+      ri.x += (aimX - ri.x) * (_rk || 0.32);
+      ri.y += (pe.d.y - ri.y) * (_rk || 0.34);
       var _fk0 = pe._fk || (pe._fk = {}), _en = pe.d.en | 0;   // Fress-Zaehler des Partners: jedes Mal, wenn er steigt, kaut er einmal (auch ausserhalb des Bildes mitgezaehlt)
       if (_fk0._enSeen == null || _en < _fk0._enSeen || _en - _fk0._enSeen > 4) _fk0._enSeen = _en;
       else if (_en > _fk0._enSeen) { _fk0._enSeen = _en; _fk0._rxEat = 56; }
@@ -21393,6 +21743,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     var dt = now - last; last = now;
     if (dt > 200) dt = 200;
     acc += dt;
+    if (LP.on) { try { lpMainTick(now); } catch (e) { (window.__errs = window.__errs || []).push("lp " + e.message); } }
     menuT++;
     if (menuT % 6 === 0) tickMusic();
     document.body.classList.toggle("screenrole", NET.role === "screen");
@@ -21444,6 +21795,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       } else {
         fx();
       }
+      if (LP.on || LPC) lpAfterStep();
     }
     var inDialogue = _dlgOn;
     var inRoom = (G.state === "lobby" && !!G._room);
@@ -21496,12 +21848,14 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       // rebuild the peer table only when something changed (coalesced), plus a slow safety poll
       var inLvl = (G.state === "play" || G.state === "boss" || G.state === "outro" || G.state === "opening" || G.state === "river" || G.state === "introWait");
       var scanEvery = (NET.role === "screen") ? (inLvl ? 3 : 6) : 3;
+      if (NET._transport === "local") scanEvery = 1;
       if ((NET._peersDirty && NET._fn % scanEvery === 0) || NET._fn % 45 === 0) { NET._peersDirty = false; netScanPeers(); }
       netMergeWorld();
       // the party screen is the hit authority -> it must push fast while a level is running
       var pushEvery = (NET.role === "screen" ? (inLvl ? 6 : 18) : 4);
       if (NET._transport === "ably") pushEvery = (NET.role === "screen" ? 16 : (inLvl ? 7 : 16));   // easier on the free Ably quota
       if (G.state === "lobby" && G._room && NET.role !== "screen") pushEvery = (G._room.idle > 40) ? (NET._transport === "ably" ? 24 : 12) : (NET._transport === "ably" ? 8 : 4);   // im Wartezimmer fluessig, wenn man sich bewegt
+      if (NET._transport === "local") pushEvery = 2;
       if (NET._fn % pushEvery === 0) netPush();
       netSkipSync();
       netLevelSync();
@@ -21550,15 +21904,15 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       if (NET._rAvg > 24 && (menuT & 1)) { /* skip this paint */ }
       else render();
     }
+    else if (LPC) lpLite();
     else render();
-    layoutDialogueBubble();
-    requestAnimationFrame(frame);
+    if (!LPC) { layoutDialogueBubble(); requestAnimationFrame(frame); }
   }
 
   resize();
   drawHearts();
   if (typeof refreshLobby === "function") refreshLobby();   // sync the "Weiterspielen" button + MP availability on boot
-  requestAnimationFrame(frame);
+  if (LPC) lpChildBoot(); else requestAnimationFrame(frame);
 })();
 </script>
 
