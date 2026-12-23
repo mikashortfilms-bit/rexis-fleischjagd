@@ -10,25 +10,28 @@
 <style id="roomCss">
 #roomUI{position:absolute;inset:0;z-index:5;pointer-events:none}
 #roomUI[hidden]{display:none}
-#roomCard{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:min(250px,60vw);padding:11px 13px 13px;border-radius:18px;background:rgba(24,28,30,.64);border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#F4EFE3;font-family:var(--font-display);pointer-events:auto}
-#roomCard .rk{font-size:.7rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#C8FF3D}
-#roomCard .rc{margin-top:2px;font-size:1.25rem;font-weight:800;letter-spacing:.12em}
-#roomList{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px}
-#roomList li{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.88rem;line-height:1.15}
-#roomList li i{flex:0 0 12px;height:12px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
-#roomList li b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#roomList li span{flex:0 0 auto;font-size:.72rem;font-weight:700;opacity:.7}
-#roomInfo{margin-top:9px;font-size:.78rem;font-weight:600;line-height:1.3;opacity:.82}
-#roomStart{display:block;width:100%;margin-top:10px;padding:11px 8px 13px;font-size:.95rem;white-space:nowrap;background:#C8FF3D;color:#0A1208;box-shadow:0 5px 0 #7da318}
+#roomCard{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:min(212px,52vw);padding:10px 12px 12px;border-radius:16px;background:rgba(22,26,28,.58);border:1px solid rgba(255,255,255,.15);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#F4EFE3;font-family:var(--font-display);pointer-events:auto}
+#roomCard .rh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#roomCard .rk{font-size:.68rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#C8FF3D}
+#roomCnt{flex:0 0 auto;font-size:.74rem;font-weight:800;line-height:1;padding:4px 9px;border-radius:999px;background:rgba(200,255,61,.16);color:#C8FF3D;font-variant-numeric:tabular-nums}
+#roomCard .rc{margin-top:7px;font-size:.8rem;font-weight:800;letter-spacing:.14em;padding:5px 9px;border-radius:9px;background:rgba(255,255,255,.09);text-align:center}
+#roomList{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}
+#roomList li{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.86rem;line-height:1.2;padding:3px 0}
+#roomList li i{flex:0 0 11px;height:11px;border-radius:50%;box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+#roomList li b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+#roomList li span{display:none}
+#roomInfo{margin-top:8px;font-size:.76rem;font-weight:600;line-height:1.3;opacity:.78}
+#roomInfo:empty{display:none}
+#roomStart{display:block;width:100%;margin-top:10px;padding:10px 8px 12px;font-size:.92rem;white-space:nowrap;background:#C8FF3D;color:#0A1208;box-shadow:0 4px 0 #7da318}
 #roomStart[hidden]{display:none}
-#roomStart:disabled{opacity:.5;box-shadow:none;cursor:default}
+#roomStart:disabled{opacity:.45;box-shadow:none;cursor:default}
 #roomG{margin-top:7px;font-size:.76rem;font-weight:800;color:#FFD36B}
 #roomG[hidden]{display:none}
-#roomEmo{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 48px);display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#roomEmo{position:absolute;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 46px);display:flex;flex-direction:column;gap:6px;pointer-events:auto}
 #roomEmo[hidden]{display:none}
-#roomEmo button{appearance:none;width:42px;height:42px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(24,28,30,.6);font-size:1.3rem;line-height:1;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-#roomEmo button:active{transform:scale(.88);background:rgba(60,66,70,.8)}
-#roomLeave{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));pointer-events:auto;appearance:none;border:1px solid rgba(255,255,255,.3);background:rgba(24,28,30,.6);color:#F4EFE3;font-family:var(--font-display);font-weight:800;font-size:.82rem;padding:8px 14px;border-radius:999px;cursor:pointer}
+#roomEmo button{appearance:none;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.15);background:rgba(22,26,28,.58);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);font-size:1.2rem;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s}
+#roomEmo button:active{transform:scale(.86);background:rgba(70,78,82,.85)}
+#roomLeave{position:absolute;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));pointer-events:auto;appearance:none;border:1px solid rgba(255,255,255,.15);background:rgba(22,26,28,.58);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#F4EFE3;font-family:var(--font-display);font-weight:800;font-size:.8rem;padding:8px 14px;border-radius:999px;cursor:pointer}
 </style>
 </head><body>
 <title>Rexys Fleischjagd</title>
@@ -1208,7 +1211,7 @@
   <!-- Wartezimmer-Oberflaeche (die Figuren laufen im Canvas) -->
   <div id="roomUI" hidden>
     <div id="roomCard">
-      <div class="rk">Wartezimmer</div>
+      <div class="rh"><div class="rk">Wartezimmer</div><div id="roomCnt"></div></div>
       <div class="rc" id="roomCode" hidden></div>
       <ul id="roomList"></ul>
       <div id="roomInfo"></div>
@@ -8800,7 +8803,6 @@
     if (elRoom) elRoom.hidden = false;
     roomUiTick(true);
     netPush();
-    if ((NET._gTip = (NET._gTip || 0) + 1) <= 2) setTimeout(function () { if (G.state === "lobby" && G._room) toast("Tipp: Ganz rechts geht\u2019s in den Garten \u2013 mit Baumhaus, Teich und Schatz!"); }, 3000);
   }
   function roomLeaveToMap() {
     G._room = null; _customReturn = null;
@@ -9146,7 +9148,7 @@
       ctx.fillStyle = "#E8C07A"; ctx.beginPath(); ctx.arc(wx0 + sd * 58, wy0 + 20, 5, 0, 7); ctx.fill();
     });
     // Fossil-Bild ueber dem Kamin
-    var px0 = 505, py0 = G0 - 352;
+    var px0 = 520, py0 = G0 - 402;
     ctx.fillStyle = "#3a2618"; nmRR(ctx, px0 - 5, py0 - 5, 120, 86, 4); ctx.fill();
     ctx.fillStyle = "#E4D3A8"; ctx.fillRect(px0, py0, 110, 76);
     ctx.strokeStyle = "#6b5a44"; ctx.lineWidth = 2; ctx.lineCap = "round";
@@ -9503,14 +9505,31 @@
   }
 
   // ---- Sprechblase ueber dem Kopf (Gefuehle: Herz, Lachen, Winken, Stern)
+  var EMO_SPR = {};
+  function emoSpr(k) {
+    if (EMO_SPR[k]) return EMO_SPR[k];
+    var S = 72, c = document.createElement("canvas"); c.width = c.height = S;
+    var g = c.getContext("2d"), r = { c: c, bx: 0, by: 0, bw: S, bh: S }, ok = false;
+    g.font = "44px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(EMO_CH[k] || EMO_CH[0], S / 2, S / 2 + 2);
+    try {
+      var d = g.getImageData(0, 0, S, S).data, x0 = S, y0 = S, x1 = -1, y1 = -1, x, y;
+      for (y = 0; y < S; y++) for (x = 0; x < S; x++) if (d[(y * S + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      if (x1 >= 0) { r.bx = x0; r.by = y0; r.bw = x1 - x0 + 1; r.bh = y1 - y0 + 1; ok = true; }
+    } catch (e) { }
+    if (ok) EMO_SPR[k] = r;
+    return r;
+  }
   function roomEmote0(x, y0, kind, et) {
-    var age = 150 - et, sc = Math.min(1, age / 10); sc = 1 + 2.2 * Math.pow(sc - 1, 3) + 1.2 * Math.pow(sc - 1, 2); if (age >= 10) sc = 1;
-    var al = Math.min(1, et / 18), by = y0 - 40 - Math.min(10, age * 0.25) + Math.sin(G.time * 5) * 1.2;
-    ctx.save(); ctx.globalAlpha = al; ctx.translate(x, by); ctx.scale(Math.max(0.01, sc), Math.max(0.01, sc));
-    ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.moveTo(-6, 15); ctx.lineTo(0, 27); ctx.lineTo(6, 15); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 19, 0, 7); ctx.stroke();
-    ctx.font = "22px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = "#222";
-    ctx.fillText(EMO_CH[kind] || EMO_CH[0], 0, 1);
+    var age = 150 - et, p = Math.min(1, age / 9), sc = p < 1 ? (1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2)) : 1;
+    sc = Math.max(0.05, Math.min(1.12, sc));
+    var al = Math.min(1, et / 22), R0 = 21, tip = y0 - 21;
+    ctx.save(); ctx.globalAlpha = al; ctx.translate(x, tip); ctx.scale(sc, sc);
+    var cy = -(R0 + 9);
+    ctx.fillStyle = "rgba(0,0,0,.2)"; ctx.beginPath(); ctx.arc(1.5, cy + 2.5, R0, 0, 7); ctx.moveTo(-6, cy + R0 - 3); ctx.lineTo(1.5, 2.5); ctx.lineTo(8, cy + R0 - 3); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#FFFFFF"; ctx.beginPath(); ctx.arc(0, cy, R0, 0, 7); ctx.moveTo(-6.5, cy + R0 - 3); ctx.lineTo(0, 0); ctx.lineTo(6.5, cy + R0 - 3); ctx.closePath(); ctx.fill();
+    var sp = emoSpr(kind), f = 26 / Math.max(sp.bw, sp.bh);
+    ctx.drawImage(sp.c, sp.bx, sp.by, sp.bw, sp.bh, -sp.bw * f / 2, cy - sp.bh * f / 2, sp.bw * f, sp.bh * f);
     ctx.restore();
   }
 
@@ -10757,27 +10776,28 @@
       dot.style.background = (peerColor(p.me ? NET.colorIdx : p.co) || { a: "#888" }).a;
       nm.textContent = (p === host ? "\u2605 " : "") + p.nm + (p.me ? " (du)" : "");
       lv.textContent = "Level " + p.cp;
-      li.appendChild(dot); li.appendChild(nm); li.appendChild(lv); ul.appendChild(li);
+      li.appendChild(dot); li.appendChild(nm); ul.appendChild(li);
     });
+    var cnt = document.getElementById("roomCnt"); if (cnt) cnt.textContent = pl.length + " / " + COOP_MAX;
     var code = document.getElementById("roomCode");
     if (code) { code.hidden = !NET.room; code.textContent = NET.room ? ("Code " + NET.room) : ""; }
     var btn = document.getElementById("roomStart"), info = document.getElementById("roomInfo");
-    var rkEl = document.querySelector("#roomCard .rk"); if (rkEl) rkEl.textContent = aft >= 0 ? "Wartezimmer \u00b7 Pause" : "Wartezimmer";
-    var prog = aft >= 0 ? ((aft >= LEVEL_COUNT - 1 ? "Finale geschafft" : "Level " + (aft + 1) + " geschafft") + " \u00b7 erst umziehen, dann weiter.") : (top <= 1 ? "Start mit Level 1." : ("Gemeinsam bis Level " + top + "."));
+    var rkEl = document.querySelector("#roomCard .rk"); if (rkEl) rkEl.textContent = aft >= 0 ? "Pause" : "Wartezimmer";
+    var prog = aft >= 0 ? (aft >= LEVEL_COUNT - 1 ? "Finale geschafft" : "Level " + (aft + 1) + " geschafft") : "";
     var goTxt = aft >= 0 ? "Zur Levelauswahl" : "Runde starten";
     if (btn) btn.hidden = !host.me;
     if (host.me) {
       if (pl.length < 2) {
-        if (btn) { btn.disabled = true; btn.textContent = "Warte auf Mitspieler \u2026"; }
-        if (info) info.textContent = (NET._transport === "ably") ? "Freunde geben den Code ein." : "2. Ger\u00e4t: \u201eZu Freund\u2019s Spiel\u201c tippen.";
+        if (btn) { btn.disabled = true; btn.textContent = "Warte auf Mitspieler"; }
+        if (info) info.textContent = prog;
       } else if (pl.length > COOP_MAX) {
         if (btn) { btn.disabled = true; btn.textContent = "Zu viele Spieler"; }
-        if (info) info.textContent = "Maximal " + COOP_MAX + " Spieler pro Runde.";
+        if (info) info.textContent = "Maximal " + COOP_MAX + " Spieler.";
       } else {
         if (btn) { btn.disabled = false; btn.textContent = goTxt; }
-        if (info) info.textContent = pl.length + " da \u00b7 " + prog;
+        if (info) info.textContent = prog;
       }
-    } else if (info) info.textContent = spec ? (host.nm ? (host.nm + " w\u00e4hlt gleich weiter \u00b7 " + prog) : "Warte auf die Spieler \u2026") : ("Warte auf " + host.nm + " \u00b7 " + prog);
+    } else if (info) info.textContent = spec ? (host.nm ? (host.nm + " w\u00e4hlt gleich weiter") : "Warte auf die Spieler") : (host.nm + " startet die Runde");
   }
   // ---------------------------------------------------------------- ZUSCHAUER-BILDSCHIRM: Wartezimmer als Film
   // Der Bildschirm hat keine eigene Figur. Er zeigt das Zimmer mit allen, die gerade drin sind (Kamera folgt der Gruppe, zoomt bei Bedarf heraus).
@@ -10935,7 +10955,7 @@
   function coopClicked() {
     if (NET._transport === "ably") {
       if (NET._connecting) return;
-      NET._connecting = true; toast("Verbinde …");
+      NET._connecting = true;
       ablyJoinRoom(genRoomCode()).then(function () {
         NET._connecting = false; NET._host = true; refreshLobby(); startCoop();
       }).catch(function () { NET._connecting = false; toast("Verbindung fehlgeschlagen — Ably-Key / Internet prüfen"); });
@@ -10949,7 +10969,7 @@
     var code = cleanCode(el && el.value);
     if (!code) { toast("Code eingeben"); return; }
     if (NET._connecting) return;
-    NET._connecting = true; toast("Verbinde …");
+    NET._connecting = true;
     ablyJoinRoom(code).then(function () {
       NET._connecting = false; NET._host = false; refreshLobby();
       if (asScreen) startScreen(); else startCoop();
