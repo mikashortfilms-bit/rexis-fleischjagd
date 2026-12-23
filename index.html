@@ -14934,7 +14934,7 @@
   // ======================= Wasserspiegelung (nur Teiche/Lava): ferne Berge und Huegel spiegeln sich weich, mit Wellen. Figuren werden nicht neu gezeichnet. =======================
   function lvReflect(pd, top, PW) {
     var q = LV.bgq;
-    if (LVX.noref || LV.q >= 1 || !q.length) return;
+    if (LVX.noref || LV.q >= 2 || !q.length) return;
     var li = G.levelIndex, t = REDUCED ? 0 : (G.time || 0), D = 84, sx = pd.x - cxCache, sy = top - cyCache, i;
     var W = Math.max(8, Math.round(pd.w * 0.5)), H = Math.round(D * 0.5);
     var rf = LV.rf; if (!rf) { rf = LV.rf = document.createElement("canvas"); rf.width = 400; rf.height = 48; }
@@ -14951,12 +14951,12 @@
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-in";
     var mg = g.createLinearGradient(0, 0, 0, H); mg.addColorStop(0, "rgba(0,0,0,1)"); mg.addColorStop(0.55, "rgba(0,0,0,.35)"); mg.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = mg; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
-    var al = (li === 5 ? 0.24 : li === 2 ? 0.34 : 0.5) * LV.qk;
+    var al = (li === 5 ? 0.24 : li === 2 ? 0.34 : 0.5) * (LV.q >= 1 ? 0.8 : LV.qk), st = LV.q >= 1 ? 6 : 2;
     ctx.save(); ctx.beginPath(); ctx.rect(pd.x, top + 2, pd.w, D); ctx.clip(); ctx.imageSmoothingEnabled = true;
-    for (var r = 0; r < H; r += 2) {
+    for (var r = 0; r < H; r += st) {
       var off = Math.sin(t * 2.4 + r * 0.55 + pd.x * 0.01) * (1 + r * 0.05);
       ctx.globalAlpha = al * (1 - r / H * 0.2);
-      ctx.drawImage(rf, 0, r, W, 2, pd.x + off, top + r * 2, W * 2, 4);
+      ctx.drawImage(rf, 0, r, W, st, pd.x + off, top + r * 2, W * 2, st * 2);
     }
     ctx.restore();
   }
@@ -15047,24 +15047,37 @@
   function lvCaveTile(k) {
     var li = G.levelIndex;
     return lvB("bgc" + li + "_" + k, LVCV_TW, LVCV_TH, function (g, W, H) {
-      var rc = lvCvRock(), gc = lvCvGlow(), rng = lvRng(900 + li * 7 + k * 13), dark = [4, 3, 8], lit = [255, 226, 190], i, cb = lvMixA(rc, dark, [0.1, 0.28, 0.46][k]);
-      for (i = 0; i < 11 - k; i++) {   // grosse Felsbrocken mit Licht von rechts oben
-        var bx = rng() * W, by = rng() * H, rx = 70 + rng() * 120, ry = 46 + rng() * 80, pts = [], j, n = 9;
-        for (j = 0; j < n; j++) { var a = j / n * 6.2832, rr = 0.78 + rng() * 0.3; pts.push([Math.cos(a) * rx * rr, Math.sin(a) * ry * rr]); }
-        lvWrap2(W, H, bx, by, Math.max(rx, ry) * 1.3, function (xx, yy) {
-          g.save(); g.translate(xx, yy); g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var q = 1; q < n; q++) g.lineTo(pts[q][0], pts[q][1]); g.closePath();
-          var gr = g.createRadialGradient(rx * 0.35, -ry * 0.45, 4, 0, 0, Math.max(rx, ry) * 1.15); gr.addColorStop(0, lvCS(lvMixA(cb, lit, 0.2))); gr.addColorStop(0.55, lvCS(cb)); gr.addColorStop(1, lvCS(lvMixA(cb, dark, 0.55)));
-          g.fillStyle = gr; g.fill(); g.strokeStyle = "rgba(0,0,0,.28)"; g.lineWidth = 1.4; g.stroke(); g.restore();
+      var rc = lvCvRock(), gc = lvCvGlow(), rng = lvRng(900 + li * 7 + k * 13), dark = [4, 3, 8], lit = [255, 226, 190], i, j, cb = lvMixA(rc, dark, [0.02, 0.18, 0.34][k]);
+      g.fillStyle = lvCS(lvMixA(cb, dark, 0.35)); g.fillRect(0, 0, W, H);
+      var nb = 16 - k * 2;
+      for (i = 0; i < nb; i++) {   // plastische Felsbrocken: Licht von rechts oben, Kontaktschatten, Kantenlicht, Risse
+        var bx = rng() * W, by = rng() * H, rx = 80 + rng() * 130, ry = 52 + rng() * 80, pts = [], n = 11, ang = rng() * 6.2832;
+        for (j = 0; j < n; j++) { var a = j / n * 6.2832, rr = 0.8 + rng() * 0.26; pts.push([Math.cos(a) * rx * rr, Math.sin(a) * ry * rr]); }
+        var cr = [rng(), rng(), rng(), rng()];
+        lvWrap2(W, H, bx, by, Math.max(rx, ry) * 1.4, function (xx, yy) {
+          g.save(); g.translate(xx, yy);
+          g.fillStyle = "rgba(0,0,0,.34)"; g.beginPath(); g.ellipse(-rx * 0.1, ry * 0.95, rx * 0.95, ry * 0.3, 0, 0, 7); g.fill();   // Kontaktschatten unten
+          g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var q = 1; q < n; q++) g.lineTo(pts[q][0], pts[q][1]); g.closePath();
+          var gr = g.createRadialGradient(rx * 0.4, -ry * 0.5, 3, rx * 0.1, -ry * 0.1, Math.max(rx, ry) * 1.2);
+          gr.addColorStop(0, lvCS(lvMixA(cb, lit, 0.34))); gr.addColorStop(0.35, lvCS(lvMixA(cb, lit, 0.1))); gr.addColorStop(0.7, lvCS(cb)); gr.addColorStop(1, lvCS(lvMixA(cb, dark, 0.72)));
+          g.fillStyle = gr; g.fill();
+          g.save(); g.clip();
+          g.strokeStyle = "rgba(0,0,0,.34)"; g.lineWidth = 1.6; g.lineCap = "round";
+          for (var c = 0; c < 3; c++) { var x0 = (cr[c] - 0.5) * rx * 1.2, y0 = (cr[(c + 1) % 4] - 0.5) * ry; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x0 + (cr[3] - 0.5) * 50, y0 + 26 + c * 9); g.lineTo(x0 + (cr[c] - 0.5) * 36, y0 + 52 + c * 12); g.stroke(); }
+          g.strokeStyle = "rgba(255,226,190,.2)"; g.lineWidth = 2.2; g.beginPath(); for (var q2 = 0; q2 < 5; q2++) { var pp = pts[(q2 + 8) % n]; if (q2) g.lineTo(pp[0] * 0.96, pp[1] * 0.96); else g.moveTo(pp[0] * 0.96, pp[1] * 0.96); } g.stroke();   // Kantenlicht
+          g.restore();
+          g.strokeStyle = "rgba(0,0,0,.4)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var q3 = 1; q3 < n; q3++) g.lineTo(pts[q3][0], pts[q3][1]); g.closePath(); g.stroke();
+          g.restore();
         });
       }
       g.strokeStyle = "rgba(0,0,0,.16)"; g.lineWidth = 2;   // Gesteinsschichten (nahtlos: ganze Schwingungen)
-      for (i = 0; i < 7; i++) { var sy = (i + 0.5) / 7 * H, ph = rng() * 6.2832, am = 5 + rng() * 9, fr = 1 + Math.floor(rng() * 3); g.beginPath(); for (var x = 0; x <= W; x += 20) { var yy2 = sy + Math.sin(x / W * 6.2832 * fr + ph) * am; if (x === 0) g.moveTo(x, yy2); else g.lineTo(x, yy2); } g.stroke(); }
-      var ns = 7 - k * 2, sw;
-      for (i = 0; i < ns; i++) { var sx0 = rng() * W, wd = 14 + rng() * 30, ln = 50 + rng() * 110 * (1 + k * 0.2); lvWrap(W, sx0, wd, function (xx) { lvSpike(g, xx, 0, wd, ln, 1, cb, lit); }); }
-      for (i = 0; i < ns - 1; i++) { var sx1 = rng() * W, wd1 = 16 + rng() * 34, ln1 = 40 + rng() * 90; lvWrap(W, sx1, wd1, function (xx) { lvSpike(g, xx, H, wd1, ln1, -1, cb, lit); }); }
+      for (i = 0; i < 6; i++) { var sy = (i + 0.5) / 6 * H, ph = rng() * 6.2832, am = 5 + rng() * 9, fr = 1 + Math.floor(rng() * 3); g.beginPath(); for (var x = 0; x <= W; x += 20) { var yy2 = sy + Math.sin(x / W * 6.2832 * fr + ph) * am; if (x === 0) g.moveTo(x, yy2); else g.lineTo(x, yy2); } g.stroke(); }
+      for (i = 0; i < 260; i++) { var fx = rng() * W, fy = rng() * H; g.fillStyle = rng() < 0.5 ? "rgba(255,230,200,.10)" : "rgba(0,0,0,.14)"; g.fillRect(fx, fy, 1 + rng() * 2, 1 + rng() * 2); }   // Koernung
+      var ns = [2, 1, 1][k], sw;   // wenige, stumpfe Tropfsteine
+      for (i = 0; i < ns; i++) { var sx0 = rng() * W, wd = 20 + rng() * 24, ln = 36 + rng() * 54; lvWrap(W, sx0, wd, function (xx) { lvSpike(g, xx, 0, wd, ln, 1, cb, lit); }); }
+      if (k === 0) for (i = 0; i < 2; i++) { var sx1 = rng() * W, wd1 = 22 + rng() * 22, ln1 = 30 + rng() * 40; lvWrap(W, sx1, wd1, function (xx) { lvSpike(g, xx, H, wd1, ln1, -1, cb, lit); }); }
       var nc = [3, 3, 4][k];
       for (i = 0; i < nc; i++) { var cxx = rng() * W, cyy = rng() * H, cs = 9 + rng() * 9 + k * 3; lvWrap2(W, H, cxx, cyy, cs * 4, function (xx, yy) { lvCrystal(g, xx, yy, cs, gc); }); }
-      g.globalCompositeOperation = "source-atop"; g.fillStyle = "rgba(6,4,12," + (0.1 - k * 0.02) + ")"; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
     }, 1);
   }
   function lvBand(spr, f, cx, cy, y0, h, alpha) {
@@ -15076,6 +15089,29 @@
       sy0 += hh; if (sy0 >= LVCV_TH - 0.01) sy0 = 0; yy += hh; rem -= hh;
     }
   }
+  function lvRoomFeather(cq, cx, cy, tl, F) {   // offene Seiten (Tunnelmuendungen) laufen weich in die Oberwelt aus: kein harter Schnitt
+    if (LVX.nofeather) return false;
+    var oL = lvJambOpen(cq, -1), oR = lvJambOpen(cq, 1); if (!oL && !oR) return false;
+    var s = 0.5, x0 = Math.max(cq.x, cx - 4), x1 = Math.min(cq.x + cq.w, cx + VIEW_W + 4), y0 = Math.max(cq.y, cy - 4), y1 = Math.min(cq.y + cq.h, cy + VIEW_H + 4);
+    var w = Math.ceil(x1 - x0), h = Math.ceil(y1 - y0); if (w < 6 || h < 6) return true;
+    var oc = LV.fe; if (!oc) oc = LV.fe = document.createElement("canvas");
+    var cw = Math.ceil(w * s), ch = Math.ceil(h * s); if (oc.width < cw) oc.width = cw; if (oc.height < ch) oc.height = ch;
+    var g = oc.getContext("2d"), sv = ctx, k, y;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, oc.width, oc.height);
+    g.setTransform(s, 0, 0, s, -(x0 - cx) * s, -(y0 - cy) * s);
+    g.fillStyle = lvCS(lvMixA(lvCvRock(), [4, 3, 8], 0.55)); g.fillRect(x0 - cx, y0 - cy, w, h);
+    ctx = g;
+    try { for (k = 0; k < 3; k++) { if (LV.q >= 1 && k === 1) continue; for (y = y0 - cy; y < y1 - cy; y += 60) lvBand(tl[k], F[k], cx, cy, y, Math.min(60, y1 - cy - y), 1); } } finally { ctx = sv; }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-in";
+    var FW = Math.min(150, cq.w * 0.4) / cq.w, fx0 = (cq.x - x0) * s, fx1 = (cq.x + cq.w - x0) * s, st, pts = [];
+    var stops = [0, 0.08, 0.3, 0.62, 0.88, 1], al = [0, 0.05, 0.3, 0.7, 0.95, 1], m = g.createLinearGradient(fx0, 0, fx1, 0);
+    if (oL) for (st = 0; st < 6; st++) pts.push([FW * stops[st], al[st]]); else pts.push([0, 1]);
+    if (oR) for (st = 5; st >= 0; st--) pts.push([1 - FW * stops[st], al[st]]); else pts.push([1, 1]);
+    for (st = 0; st < pts.length; st++) m.addColorStop(Math.min(1, Math.max(0, pts[st][0])), "rgba(0,0,0," + pts[st][1] + ")");
+    g.fillStyle = m; g.fillRect(0, 0, cw, ch); g.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = true; ctx.drawImage(oc, 0, 0, cw, ch, x0 - cx, y0 - cy, cw / s, ch / s);
+    return true;
+  }
   function lvCaveParallax(cx, cy) {
     if (LVX.nocave) return false;
     var t0 = lvCaveTile(0), t1 = lvCaveTile(1), t2 = lvCaveTile(2); if (!t0 || !t1 || !t2) return false;
@@ -15083,38 +15119,150 @@
     var rc = lvMixA(lvCvRock(), [6, 4, 12], 0.5), bk, bg = ctx.createLinearGradient(0, 0, 0, VIEW_H);
     for (bk = 0; bk <= 8; bk++) bg.addColorStop(bk / 8, lvCS(lvMixA(rc, [4, 3, 8], bk / 8 * 0.5), 0.97 * fadeA(bk / 8 * VIEW_H)));
     ctx.fillStyle = bg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    var yS = Math.max(0, GROUND_Y + 10 - cy); if (yS >= VIEW_H) return true;
+    var yS = Math.max(0, GROUND_Y + 10 - cy);
     var tl = [t0, t1, t2], F = [0.16, 0.32, 0.55], k, y;
-    for (k = 0; k < 3; k++) {
+    if (yS < VIEW_H) for (k = 0; k < 3; k++) {
       if (LV.q >= 1 && k === 1) continue;
       for (y = yS; y < Math.min(VIEW_H, yS + 300); y += 20) lvBand(tl[k], F[k], cx, cy, y, Math.min(20, VIEW_H - y), fadeA(y + 10));
       if (yS + 300 < VIEW_H) lvBand(tl[k], F[k], cx, cy, yS + 300, VIEW_H - yS - 300, 1);
+    }
+    var cbl = G.level.caveBgs || [], ci2;
+    for (ci2 = 0; ci2 < cbl.length; ci2++) {   // Tunnel und Schaechte oberhalb der Erdoberflaeche: durchgehend Felswand statt Himmel
+      var cq = cbl[ci2]; if (cq.k !== "cave" || cq.y >= GROUND_Y - 30) continue;
+      var rx0 = cq.x - cx, ry0 = cq.y - cy; if (rx0 > VIEW_W + 10 || rx0 + cq.w < -10 || ry0 > VIEW_H + 10 || ry0 + cq.h < -10) continue;
+      if (lvRoomFeather(cq, cx, cy, tl, F)) continue;
+      ctx.save(); ctx.beginPath(); ctx.rect(rx0, ry0, cq.w, cq.h); ctx.clip();
+      ctx.fillStyle = lvCS(lvMixA(lvCvRock(), [4, 3, 8], 0.55)); ctx.fillRect(rx0, ry0, cq.w, cq.h);
+      var ya = Math.max(0, ry0), yb = Math.min(VIEW_H, ry0 + cq.h);
+      for (k = 0; k < 3; k++) { if (LV.q >= 1 && k === 1) continue; for (y = ya; y < yb; y += 60) lvBand(tl[k], F[k], cx, cy, y, Math.min(60, yb - y), 1); }
+      ctx.globalAlpha = 1; ctx.restore();
+    }
+    var dep = Math.max(0, Math.min(1, (cy + VIEW_H * 0.5 - GROUND_Y) / 900)), la = (1 - dep) * 0.9, tt = REDUCED ? 0 : (G.time || 0), lit = lvCvGlow();
+    if (LV.q < 1 && !LVX.nocvl && yS < VIEW_H) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, yS, VIEW_W, VIEW_H - yS); ctx.clip(); ctx.globalCompositeOperation = "lighter";
+      if (la > 0.03) for (k = 0; k < 3; k++) {
+        var x0 = lvM(k * 560 + 140 - cx * 0.3, 1680) - 300, h0 = yS + 520, sg = ctx.createLinearGradient(0, yS, 0, h0);
+        sg.addColorStop(0, "rgba(255,226,170," + (0.11 * la) + ")"); sg.addColorStop(1, "rgba(255,226,170,0)");
+        ctx.fillStyle = sg; ctx.beginPath(); ctx.moveTo(x0, yS); ctx.lineTo(x0 + 70 + k * 18, yS); ctx.lineTo(x0 + 270 + k * 40, h0); ctx.lineTo(x0 + 80, h0); ctx.closePath(); ctx.fill();
+      }
+      for (k = 0; k < 16; k++) {
+        var mx = lvM(k * 173 + tt * (5 + k % 3) - cx * 0.45, VIEW_W + 60) - 30, my = yS + lvM(k * 97 - tt * (3 + k % 4) - cy * 0.3, Math.max(60, VIEW_H - yS)), tw = 0.5 + 0.5 * Math.sin(tt * 1.6 + k * 2.1);
+        ctx.fillStyle = k % 4 === 0 ? lvCS(lit, 0.5 * tw) : "rgba(255,236,200," + (0.32 * tw) + ")"; ctx.beginPath(); ctx.arc(mx, my, k % 4 === 0 ? 2.2 : 1.4, 0, 7); ctx.fill();
+      }
+      ctx.restore();
     }
     ctx.globalAlpha = 1; return true;
   }
   function lvFringeSpr() {
     var li = G.levelIndex;
-    return lvB("bgcf" + li, 480, 120, function (g, W, H) {
-      var rc = lvMixA(lvCvRock(), [4, 3, 8], 0.62), lit = [255, 226, 190], rng = lvRng(1300 + li), i;
-      g.fillStyle = lvCS(lvMixA(rc, [3, 2, 6], 0.3)); g.fillRect(0, 0, W, 8);
-      for (i = 0; i < 16; i++) { var x = (i + 0.2 + rng() * 0.6) / 16 * W, w = 10 + rng() * 22, ln = 24 + rng() * 80; lvWrap(W, x, w, function (xx) { lvSpike(g, xx, 4, w, ln, 1, rc, lit); }); }
+    return lvB("bgcf" + li, 480, 90, function (g, W, H) {
+      var rc = lvMixA(lvCvRock(), [4, 3, 8], 0.5), lit = [255, 226, 190], rng = lvRng(1300 + li), i;
+      var sg = g.createLinearGradient(0, 0, 0, 22); sg.addColorStop(0, lvCS(lvMixA(rc, [2, 1, 4], 0.4))); sg.addColorStop(1, lvCS(lvMixA(rc, [2, 1, 4], 0.4), 0)); g.fillStyle = sg; g.fillRect(0, 0, W, 22);
+      for (i = 0; i < 5; i++) { var x = (i + 0.2 + rng() * 0.6) / 5 * W, w = 14 + rng() * 16, ln = 16 + rng() * 38; lvWrap(W, x, w, function (xx) { lvSpike(g, xx, 3, w, ln, 1, rc, lit); }); }
     }, 1.5);
+  }
+  function lvLipSpr() {
+    var li = G.levelIndex;
+    return lvB("bgcl" + li, 512, 120, function (g, W, H) {
+      var rc = lvCvRock(), rng = lvRng(2100 + li), i, x, lit = [255, 226, 190], soil = lvMixA(rc, [60, 40, 30], 0.35);
+      var bot = function (xx) { return 34 + Math.sin(xx / W * 6.2832 * 3) * 7 + Math.sin(xx / W * 6.2832 * 7 + 1.3) * 5 + Math.sin(xx / W * 6.2832 * 13 + 0.4) * 3; };
+      g.beginPath(); g.moveTo(0, 0); for (x = 0; x <= W; x += 8) g.lineTo(x, bot(x)); g.lineTo(W, 0); g.closePath();
+      var gr = g.createLinearGradient(0, 0, 0, 50); gr.addColorStop(0, lvCS(lvMixA(soil, lit, 0.18))); gr.addColorStop(0.5, lvCS(soil)); gr.addColorStop(1, lvCS(lvMixA(soil, [2, 1, 4], 0.6))); g.fillStyle = gr; g.fill();
+      g.save(); g.clip();
+      g.strokeStyle = "rgba(0,0,0,.22)"; g.lineWidth = 1.6; for (i = 0; i < 4; i++) { var sy = 8 + i * 8; g.beginPath(); for (x = 0; x <= W; x += 16) { var yy = sy + Math.sin(x / W * 6.2832 * 2 + i) * 2; if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy); } g.stroke(); }
+      for (i = 0; i < 36; i++) { var px = rng() * W, py = 5 + rng() * 28, pr = 1.5 + rng() * 3.5; g.fillStyle = "rgba(0,0,0,.25)"; g.beginPath(); g.ellipse(px + 1, py + 1, pr, pr * 0.75, 0, 0, 7); g.fill(); g.fillStyle = lvCS(lvMixA(soil, lit, 0.28), 0.9); g.beginPath(); g.ellipse(px, py, pr, pr * 0.75, 0, 0, 7); g.fill(); }
+      g.fillStyle = "rgba(255,236,200,.45)"; g.fillRect(0, 0, W, 2.5);
+      g.restore();
+      g.lineCap = "round";   // Wurzeln und Tropfsteine am Rand
+      for (i = 0; i < 9; i++) { var rx = (i + 0.3 + rng() * 0.4) / 9 * W, ry = bot(rx) - 2, ln = 16 + rng() * 42, bend = (rng() - 0.5) * 16;
+        lvWrap(W, rx, 24, function (xx) { g.strokeStyle = "rgba(34,20,12,.85)"; g.lineWidth = 2.6; g.beginPath(); g.moveTo(xx, ry); g.quadraticCurveTo(xx + bend, ry + ln * 0.5, xx + bend * 0.6, ry + ln); g.stroke(); g.strokeStyle = "rgba(120,84,50,.55)"; g.lineWidth = 1; g.beginPath(); g.moveTo(xx - 0.8, ry); g.quadraticCurveTo(xx + bend - 0.8, ry + ln * 0.5, xx + bend * 0.6 - 0.8, ry + ln); g.stroke(); }); }
+      for (i = 0; i < 3; i++) { var sx = rng() * W, sw = 12 + rng() * 10, sl = 18 + rng() * 22; lvWrap(W, sx, sw, function (xx) { lvSpike(g, xx, bot(xx) - 2, sw, sl, 1, soil, lit); }); }
+      var sh = g.createLinearGradient(0, 30, 0, 120); sh.addColorStop(0, "rgba(0,0,0,.35)"); sh.addColorStop(1, "rgba(0,0,0,0)"); g.globalCompositeOperation = "destination-over"; g.fillStyle = sh; g.fillRect(0, 30, W, 90); g.globalCompositeOperation = "source-over";
+    }, 1.5);
+  }
+  function lvOpenRuns(cb) {   // Stellen, an denen die Hoehle oben an die Oberwelt grenzt (kein fester Boden darueber)
+    if (cb._lr) return cb._lr;
+    var runs = [], pls = G.level.plats, x, st = -1, y = cb.y - 6;
+    if (Math.abs(cb.y - GROUND_Y) > 40) return (cb._lr = runs);
+    for (x = cb.x; x <= cb.x + cb.w; x += 24) {
+      var cov = false;
+      for (var i = 0; i < pls.length; i++) { var q = pls[i]; if (!q.solid || q.gate || q.invis) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y - 2 && y <= q.y + q.h) { cov = true; break; } }
+      if (!cov && st < 0) st = x; if (cov && st >= 0) { runs.push([st, x]); st = -1; }
+    }
+    if (st >= 0) runs.push([st, cb.x + cb.w]);
+    return (cb._lr = runs.filter(function (r) { return r[1] - r[0] >= 120; }));
+  }
+  function lvCaveLip(cb) {
+    var rs = lvOpenRuns(cb); if (!rs.length) return false;
+    var sp = lvLipSpr(); if (!sp) return false;
+    var hz = lvPal().hz, i, x;
+    for (i = 0; i < rs.length; i++) {
+      var r = rs[i]; if (r[1] < cxCache - 40 || r[0] > cxCache + VIEW_W + 40) continue;
+      ctx.save(); ctx.beginPath(); ctx.rect(r[0], cb.y, r[1] - r[0], 340); ctx.clip();
+      var lg = ctx.createLinearGradient(0, cb.y + 10, 0, cb.y + 340); lg.addColorStop(0, lvC(hz, 0.3)); lg.addColorStop(0.5, lvC(hz, 0.1)); lg.addColorStop(1, lvC(hz, 0)); ctx.fillStyle = lg; ctx.fillRect(r[0], cb.y, r[1] - r[0], 340);   // Licht faellt von oben herein
+      var x0 = Math.max(r[0], cxCache - 520), x1 = Math.min(r[1], cxCache + VIEW_W + 520);
+      for (x = r[0] + Math.floor((x0 - r[0]) / 512) * 512; x < x1; x += 512) ctx.drawImage(sp, x, cb.y - 2, 512, 120);
+      ctx.restore();
+    }
+    return true;
+  }
+  function lvJambSpr() {
+    var li = G.levelIndex;
+    return lvB("bgj" + li, 56, 128, function (g, W, H) {
+      var rc = lvCvRock(), lit = [255, 226, 190], rng = lvRng(2600 + li), y, i, cb = lvMixA(rc, [4, 3, 8], 0.2);
+      var ed = function (yy) { var a = yy / H * 6.2832; return 30 + Math.sin(a * 2) * 7 + Math.sin(a * 5 + 1) * 4 + Math.sin(a * 9 + 2) * 2; };
+      g.beginPath(); g.moveTo(0, 0); for (y = 0; y <= H; y += 4) g.lineTo(ed(y), y); g.lineTo(0, H); g.closePath();
+      var gr = g.createLinearGradient(0, 0, 40, 0); gr.addColorStop(0, lvCS(lvMixA(cb, [2, 1, 4], 0.4))); gr.addColorStop(0.7, lvCS(lvMixA(cb, lit, 0.1))); gr.addColorStop(1, lvCS(lvMixA(cb, lit, 0.26))); g.fillStyle = gr; g.fill();
+      g.save(); g.clip(); g.strokeStyle = "rgba(0,0,0,.3)"; g.lineWidth = 1.4;
+      for (i = 0; i < 5; i++) { var sy = rng() * H, sx = 4 + rng() * 18; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 8 + rng() * 10, sy + 14 + rng() * 20); g.stroke(); }
+      for (i = 0; i < 14; i++) { g.fillStyle = "rgba(255,230,200,.09)"; g.fillRect(rng() * 30, rng() * H, 2 + rng() * 3, 2); }
+      g.restore();
+      g.strokeStyle = "rgba(255,226,190,.34)"; g.lineWidth = 2; g.beginPath(); for (y = 0; y <= H; y += 4) { if (y) g.lineTo(ed(y) - 1, y); else g.moveTo(ed(y) - 1, y); } g.stroke();
+      var sh = g.createLinearGradient(30, 0, W, 0); sh.addColorStop(0, "rgba(0,0,0,.4)"); sh.addColorStop(1, "rgba(0,0,0,0)"); g.globalCompositeOperation = "destination-over"; g.fillStyle = sh; g.fillRect(0, 0, W, H); g.globalCompositeOperation = "source-over";
+    }, 1.5);
+  }
+  function lvJambOpen(cb, side) {
+    var key = side < 0 ? "_jl" : "_jr"; if (cb[key] !== undefined) return cb[key];
+    var x = side < 0 ? cb.x - 6 : cb.x + cb.w + 6, pls = G.level.plats, ys = [cb.y + 20, cb.y + cb.h * 0.5, cb.y + cb.h - 20], i, j, open = true;
+    for (i = 0; i < pls.length && open; i++) { var q = pls[i]; if (!q.solid || q.gate || q.invis || q._gone) continue; for (j = 0; j < 3; j++) if (x >= q.x && x <= q.x + q.w && ys[j] >= q.y && ys[j] <= q.y + q.h) { open = false; break; } }
+    return (cb[key] = open);
+  }
+  function lvJamb(cb) {
+    var sp = lvJambSpr(); if (!sp) return;
+    var y0 = Math.max(cb.y, cyCache - 128), y1 = Math.min(cb.y + cb.h, cyCache + VIEW_H + 128), y, s;
+    for (s = -1; s <= 1; s += 2) {
+      if (!lvJambOpen(cb, s)) continue;
+      if ((s < 0 ? cb.x : cb.x + cb.w) < cxCache - 80 || (s < 0 ? cb.x : cb.x + cb.w) > cxCache + VIEW_W + 80) continue;
+      ctx.save(); ctx.translate(s < 0 ? cb.x : cb.x + cb.w, 0); if (s > 0) ctx.scale(-1, 1);
+      for (y = cb.y + Math.floor((y0 - cb.y) / 128) * 128; y < y1; y += 128) { var hh = Math.min(128, cb.y + cb.h - y); if (hh <= 0) continue; ctx.drawImage(sp, 0, 0, sp.width, sp.height * hh / 128, 0, y, 56, hh); }
+      ctx.restore();
+    }
   }
   function lvCaveRim(cvs) {
     var fs = lvFringeSpr(), i;
+    if (!LVX.nodeep) {   // langsamer Uebergang ins Dunkle: je tiefer unter der Oberflaeche, desto dunkler (ueber ca. 600 Pixel)
+      var dg = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 640);
+      dg.addColorStop(0, "rgba(6,3,10,0)"); dg.addColorStop(0.35, "rgba(6,3,10,.14)"); dg.addColorStop(0.7, "rgba(6,3,10,.27)"); dg.addColorStop(1, "rgba(6,3,10,.34)");
+      ctx.fillStyle = dg; ctx.fillRect(cxCache - 60, GROUND_Y, VIEW_W + 120, 640);
+      ctx.fillStyle = "rgba(6,3,10,.34)"; ctx.fillRect(cxCache - 60, GROUND_Y + 640, VIEW_W + 120, 4000);
+    }
     for (i = 0; i < cvs.length; i++) {
-      var cb = cvs[i]; if (cb.w < 150 || cb.h < 130) continue;
+      var cb = cvs[i];
+      if (cb.w < 150 || cb.h < 130) continue;
       var e = 64, g1;
-      g1 = ctx.createLinearGradient(cb.x, 0, cb.x + e, 0); g1.addColorStop(0, "rgba(4,2,8,.62)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y, e, cb.h);
-      g1 = ctx.createLinearGradient(cb.x + cb.w, 0, cb.x + cb.w - e, 0); g1.addColorStop(0, "rgba(4,2,8,.62)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x + cb.w - e, cb.y, e, cb.h);
+      var _ab = cb.y < GROUND_Y - 30;
+      if (!(_ab && lvJambOpen(cb, -1))) { g1 = ctx.createLinearGradient(cb.x, 0, cb.x + e, 0); g1.addColorStop(0, "rgba(4,2,8,.62)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y, e, cb.h); }
+      if (!(_ab && lvJambOpen(cb, 1))) { g1 = ctx.createLinearGradient(cb.x + cb.w, 0, cb.x + cb.w - e, 0); g1.addColorStop(0, "rgba(4,2,8,.62)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x + cb.w - e, cb.y, e, cb.h); }
       g1 = ctx.createLinearGradient(0, cb.y, 0, cb.y + 96); g1.addColorStop(0, "rgba(4,2,8,.7)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y, cb.w, 96);
       g1 = ctx.createLinearGradient(0, cb.y + cb.h, 0, cb.y + cb.h - 56); g1.addColorStop(0, "rgba(4,2,8,.55)"); g1.addColorStop(1, "rgba(4,2,8,0)"); ctx.fillStyle = g1; ctx.fillRect(cb.x, cb.y + cb.h - 56, cb.w, 56);
+      cb._lipOn = lvCaveLip(cb);
       if (fs) {
+        ctx.save(); if (cb._lipOn) { ctx.beginPath(); ctx.rect(cb.x, cb.y, cb.w, 100); var _rs = cb._lr; for (var _q = 0; _q < _rs.length; _q++) ctx.rect(_rs[_q][0], cb.y, _rs[_q][1] - _rs[_q][0], 100); ctx.clip("evenodd"); }
         var x0 = Math.max(cb.x, cxCache - 480), x1 = Math.min(cb.x + cb.w, cxCache + VIEW_W + 480);
         for (var x = cb.x + Math.floor((x0 - cb.x) / 480) * 480; x < x1; x += 480) {
-          ctx.drawImage(fs, x, cb.y, 480, 120);
-          ctx.save(); ctx.translate(0, cb.y + cb.h); ctx.scale(1, -0.7); ctx.drawImage(fs, x, 0, 480, 120); ctx.restore();
+          ctx.drawImage(fs, x, cb.y, 480, 90);
         }
+        ctx.restore();
       }
     }
   }
@@ -15136,6 +15284,138 @@
     var x0 = Math.floor(Math.max(cb.x, cxCache) / 512) * 512, x1 = Math.min(cb.x + cb.w, cxCache + VIEW_W), y0 = Math.floor(Math.max(cb.y, cyCache) / 384) * 384, y1 = Math.min(cb.y + cb.h, cyCache + VIEW_H);
     for (var x = x0; x < x1; x += 512) for (var y = y0; y < y1; y += 384) ctx.drawImage(spr, x, y, 512.6, 384.6);
     ctx.restore(); return true;
+  }
+
+  // ======================= Lava am Boden: Kruste mit gluehenden Adern, helle Oberflaeche, Blasen =======================
+  function lvLavaTile() {
+    return lvB("lavaT", 256, 160, function (g, W, H) {
+      var rng = lvRng(4242), i, j;
+      for (i = 0; i < 15; i++) {
+        var bx = rng() * W, by = rng() * H * 0.9, rx = 18 + rng() * 26, ry = 10 + rng() * 14, n = 8, pts = [];
+        for (j = 0; j < n; j++) { var a = j / n * 6.2832, rr = 0.7 + rng() * 0.4; pts.push([Math.cos(a) * rx * rr, Math.sin(a) * ry * rr]); }
+        lvWrap(W, bx, rx * 1.4, function (xx) {
+          g.save(); g.translate(xx, by); g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (var q = 1; q < n; q++) g.lineTo(pts[q][0], pts[q][1]); g.closePath();
+          g.strokeStyle = "rgba(255,170,60,.85)"; g.lineWidth = 3.4; g.stroke();
+          var gr = g.createLinearGradient(0, -ry, 0, ry); gr.addColorStop(0, "rgba(58,22,16,.92)"); gr.addColorStop(1, "rgba(22,8,6,.92)"); g.fillStyle = gr; g.fill();
+          g.strokeStyle = "rgba(255,150,80,.22)"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(pts[5][0], pts[5][1]); g.lineTo(pts[6][0], pts[6][1]); g.lineTo(pts[7][0], pts[7][1]); g.stroke();
+          g.restore();
+        });
+      }
+      g.globalCompositeOperation = "destination-in"; var mg = g.createLinearGradient(0, 0, 0, H); mg.addColorStop(0, "rgba(0,0,0,1)"); mg.addColorStop(0.6, "rgba(0,0,0,.5)"); mg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = mg; g.fillRect(0, 0, W, H);
+    }, 1);
+  }
+  function lvPitSpr() {
+    return lvB("pitS", 16, 192, function (g, W, H) {
+      var gr = g.createLinearGradient(0, 0, 0, H);
+      gr.addColorStop(0, "rgba(8,3,3,.55)"); gr.addColorStop(0.45, "rgba(8,3,3,.62)"); gr.addColorStop(0.8, "rgba(40,10,6,.72)"); gr.addColorStop(1, "rgba(130,40,12,.72)");
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    }, 1);
+  }
+  function lvLavaSurf(x0, x1, cy, tt) {
+    if (LVX.nolava) return;
+    var tile = lvLavaTile(), xx, ps = lvPitSpr();
+    ctx.save();
+    if (!LVX.nopit && GROUND_Y - cy < VIEW_H + 40) {   // Gruben = Schaechte: gleiche bewegte Felswand wie in den Hoehlen, nach unten dunkler, am Grund Lavaglut
+      var run = null, runs = [], r, k2;
+      for (xx = x0; xx < x1; xx += 32) {
+        var xp = xx + 16, Tp = pondAtX(xp) ? 0 : lavaTopAt(xp);
+        if (Tp - GROUND_Y > 8) { if (run && run.b === xx) { run.b = xx + 33; if (Tp > run.T) run.T = Tp; } else { run = { a: xx, b: xx + 33, T: Tp }; runs.push(run); } }
+      }
+      var pt0 = lvBgOn() ? lvCaveTile(0) : null, pt1 = pt0 ? lvCaveTile(1) : null, pt2 = pt0 ? lvCaveTile(2) : null, ptl = [pt0, pt1, pt2], PF = [0.16, 0.32, 0.55];
+      for (r = 0; r < runs.length; r++) {
+        var ru = runs[r], hh = ru.T - GROUND_Y;
+        ctx.save(); ctx.beginPath(); ctx.rect(ru.a, GROUND_Y - 1, ru.b - ru.a, hh + 1); ctx.clip();
+        if (pt0 && pt1 && pt2) {
+          ctx.setTransform(SX, 0, 0, SY, 0, 0);
+          var sy0 = GROUND_Y - cy, sh = Math.min(hh, VIEW_H - sy0 + 20);
+          ctx.fillStyle = lvCS(lvMixA(lvCvRock(), [4, 3, 8], 0.6)); ctx.fillRect(0, sy0 - 1, VIEW_W, sh + 2);
+          for (k2 = 0; k2 < 3; k2++) { if (LV.q >= 1 && k2 === 1) continue; for (var yy = 0; yy < sh; yy += 24) { var a2 = Math.min(1, yy / 120); a2 = a2 * a2 * (3 - 2 * a2); lvBand(ptl[k2], PF[k2], cxCache, cy, sy0 + yy, Math.min(24, sh - yy), a2); } }
+          ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+        if (ps) ctx.drawImage(ps, 0, 0, ps.width, ps.height, ru.a, GROUND_Y - 1, ru.b - ru.a, hh + 1);
+      }
+    }
+    for (xx = x0; xx < x1; xx += 32) {
+      var xc = xx + 16; if (pondAtX(xc)) continue;
+      var T = lavaTopAt(xc); if (T - cy > VIEW_H + 40) continue;
+      var wv = Math.sin(xx * 0.04 + tt * 2) * 5, y0 = T + wv;
+      if (tile) {
+        var sx = lvM(xx + tt * 5, 256); ctx.globalAlpha = 0.62;
+        if (sx + 33 <= 256) ctx.drawImage(tile, sx * (tile.width / 256), 0, 33 * (tile.width / 256), tile.height, xx, y0 + 5, 33, 150);
+        else { var w1 = 256 - sx; ctx.drawImage(tile, sx * (tile.width / 256), 0, w1 * (tile.width / 256), tile.height, xx, y0 + 5, w1, 150); ctx.drawImage(tile, 0, 0, (33 - w1) * (tile.width / 256), tile.height, xx + w1, y0 + 5, 33 - w1, 150); }
+      }
+      ctx.globalAlpha = 1; ctx.fillStyle = "rgba(255,236,150,.95)"; ctx.fillRect(xx, y0 - 1, 33, 3.5);
+      ctx.fillStyle = "rgba(255,150,50,.55)"; ctx.fillRect(xx, y0 + 2.5, 33, 5);
+    }
+    if (LV.q < 1) {
+      ctx.globalCompositeOperation = "lighter";
+      for (var b = 0; b < 7; b++) {
+        var bxw = x0 + lvM(b * 277 + 40, Math.max(64, x1 - x0)), bT = lavaTopAt(bxw); if (pondAtX(bxw) || bT - cy > VIEW_H) continue;
+        var ph = lvM(tt * 0.45 + b * 0.37, 1), by = bT + 4 - ph * 46;
+        ctx.globalAlpha = (1 - ph) * 0.8; ctx.fillStyle = "rgba(255,190,80,1)"; ctx.beginPath(); ctx.arc(bxw + Math.sin(tt * 2 + b) * 6, by, 2.2 * (1 - ph * 0.5), 0, 7); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  // ======================= Floss / Baumstamm: Rinde, Jahresringe, Seile, Wasserlinie =======================
+  function lvLogShade(x, y, w) {
+    if (LVX.nolog) return;
+    var li = G.levelIndex, lava = li === 2 || li === 8, tt = REDUCED ? 0 : (G.time || 0), i;
+    ctx.save();
+    var sh = ctx.createLinearGradient(0, y, 0, y + 28); sh.addColorStop(0, "rgba(255,230,190,.28)"); sh.addColorStop(0.28, "rgba(255,230,190,0)"); sh.addColorStop(0.7, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,.42)");
+    ctx.fillStyle = sh; rr(x, y, w, 28, 14); ctx.fill();
+    ctx.save(); rr(x, y, w, 28, 14); ctx.clip();
+    ctx.strokeStyle = "rgba(40,22,10,.4)"; ctx.lineWidth = 1.4; ctx.lineCap = "round";
+    for (i = 0; i < Math.floor(w / 18); i++) { var rx = x + 14 + i * 18 + (i % 3) * 3, ry = y + 5 + (i * 7 % 15); ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + 8 + (i % 2) * 6, ry + 1 + (i % 3)); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(255,225,180,.3)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x + 18, y + 5); ctx.lineTo(x + w - 26, y + 5); ctx.stroke();
+    ctx.restore();
+    for (i = 0; i < 2; i++) {   // Seilbindung
+      var bx = x + w * (i ? 0.7 : 0.3);
+      ctx.fillStyle = "#B8935A"; ctx.fillRect(bx - 5, y - 1, 10, 30);
+      ctx.strokeStyle = "rgba(60,36,14,.7)"; ctx.lineWidth = 1.2; ctx.strokeRect(bx - 5, y - 1, 10, 30);
+      ctx.strokeStyle = "rgba(60,36,14,.55)"; ctx.beginPath(); for (var s = 0; s < 5; s++) { ctx.moveTo(bx - 5, y + 2 + s * 6); ctx.lineTo(bx + 5, y + 6 + s * 6); } ctx.stroke();
+      ctx.fillStyle = "rgba(255,235,190,.35)"; ctx.fillRect(bx - 4, y, 2.5, 28);
+    }
+    var ex = x + w - 9; ctx.strokeStyle = "rgba(110,70,36,.55)"; ctx.lineWidth = 1.2;   // Jahresringe am Schnitt
+    for (i = 1; i < 4; i++) { ctx.beginPath(); ctx.ellipse(ex, y + 14, 1.8 + i * 1.6, 3 + i * 2.8, 0, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = "rgba(255,255,255,.55)";
+    var fa = 0.5 + 0.5 * Math.sin(tt * 3 + x * 0.01);   // Gischt an den Enden
+    for (i = 0; i < 4; i++) { ctx.globalAlpha = 0.45 * (0.6 + fa * 0.4); ctx.beginPath(); ctx.ellipse(x + 2 + i * 6 * (i % 2 ? -1 : 1) - 4, y + 27 + (i % 2), 5, 1.8, 0, 0, 7); ctx.ellipse(x + w - 2 - i * 6 * (i % 2 ? -1 : 1) + 4, y + 27 + (i % 2), 5, 1.8, 0, 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
+    if (lava) { ctx.globalCompositeOperation = "lighter"; var lg = ctx.createLinearGradient(0, y + 12, 0, y + 46); lg.addColorStop(0, "rgba(255,120,40,.45)"); lg.addColorStop(1, "rgba(255,120,40,0)"); ctx.fillStyle = lg; ctx.fillRect(x - 6, y + 12, w + 12, 34); }
+    else { var wg = ctx.createLinearGradient(0, y + 26, 0, y + 44); wg.addColorStop(0, "rgba(0,0,0,.22)"); wg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = wg; ctx.fillRect(x - 4, y + 26, w + 8, 18); }
+    ctx.restore();
+  }
+  // ======================= Dino-Zimmer: Tapete, Holzvertaefelung, Parkett, Glanz, Raumschatten =======================
+  function lvPartyWall(X0, Y0, W, H, fl, pal, par) {
+    if (LVX.noparty) return;
+    var x, i, ph = fl - 74;
+    ctx.save();
+    ctx.fillStyle = "rgba(255,255,255,.028)";
+    for (x = X0 - ((par % 70) + 70) % 70; x < X0 + W; x += 70) ctx.fillRect(x, Y0, 26, ph - Y0);   // Streifentapete
+    ctx.fillStyle = "rgba(0,0,0,.12)"; for (x = X0 - ((par % 70) + 70) % 70 + 26; x < X0 + W; x += 70) ctx.fillRect(x, Y0, 2, ph - Y0);
+    var wg = ctx.createLinearGradient(0, ph, 0, fl); wg.addColorStop(0, "#2C1F40"); wg.addColorStop(1, "#1A1128"); ctx.fillStyle = wg; ctx.fillRect(X0, ph, W, fl - ph);   // Vertaefelung
+    ctx.fillStyle = "#4A3866"; ctx.fillRect(X0, ph - 3, W, 5); ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(X0, ph - 3, W, 1.5);
+    ctx.strokeStyle = "rgba(255,255,255,.1)"; ctx.lineWidth = 1.5;
+    for (x = X0 - ((par % 120) + 120) % 120 + 14; x < X0 + W; x += 120) { ctx.strokeRect(x, ph + 9, 92, fl - ph - 26); ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.strokeRect(x + 1.5, ph + 10.5, 92, fl - ph - 26); ctx.strokeStyle = "rgba(255,255,255,.1)"; }
+    ctx.fillStyle = "#3A2A54"; ctx.fillRect(X0, fl - 12, W, 12); ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.fillRect(X0, fl - 12, W, 2);   // Fussleiste
+    var fg = ctx.createLinearGradient(0, fl, 0, fl + 200); fg.addColorStop(0, "#241638"); fg.addColorStop(1, "#0A0614"); ctx.fillStyle = fg; ctx.fillRect(X0, fl, W, 200);   // Parkett
+    ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = 1.5;
+    for (i = 1; i < 9; i++) { ctx.beginPath(); ctx.moveTo(X0, fl + i * i * 2.6); ctx.lineTo(X0 + W, fl + i * i * 2.6); ctx.stroke(); }
+    ctx.globalCompositeOperation = "lighter";   // Glanz: das Discolicht spiegelt sich im Boden
+    ctx.globalAlpha = 0.13;
+    for (i = 0; i < 4; i++) { var gx = X0 + ((i * 0.27 + (G.time || 0) * 0.02 * (i % 2 ? 1 : -1)) % 1 + 1) % 1 * W, gg = ctx.createRadialGradient(gx, fl + 6, 0, gx, fl + 6, 150); gg.addColorStop(0, pal[i % 4]); gg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = gg; ctx.fillRect(gx - 150, fl - 20, 300, 80); }
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+  function lvPartyFin(X0, Y0, W, H, fl, pal) {
+    if (LVX.noparty) return;
+    ctx.save();
+    var vg = ctx.createLinearGradient(0, Y0, 0, Y0 + 90); vg.addColorStop(0, "rgba(0,0,0,.5)"); vg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = vg; ctx.fillRect(X0, Y0, W, 90);
+    var lg = ctx.createLinearGradient(X0, 0, X0 + 120, 0); lg.addColorStop(0, "rgba(0,0,0,.5)"); lg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = lg; ctx.fillRect(X0, Y0, 120, H);
+    var rg = ctx.createLinearGradient(X0 + W, 0, X0 + W - 120, 0); rg.addColorStop(0, "rgba(0,0,0,.5)"); rg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = rg; ctx.fillRect(X0 + W - 120, Y0, 120, H);
+    ctx.restore();
   }
   function render() {
     LV.act = false; LV.hp = false;
@@ -15952,6 +16232,7 @@ if (!(LV.hp && lvBgOn() && lvVolcano(vx, gy, idx))) {
     g = ctx.createLinearGradient(0, Y0, 0, fl + 200);
     g.addColorStop(0, "#1A0F33"); g.addColorStop(0.6, "#120A24"); g.addColorStop(1, "#08050F");
     ctx.fillStyle = g; ctx.fillRect(X0, Y0, W, H);
+    if (LV.act && lvBgOn()) lvPartyWall(X0, Y0, W, H, fl, pal, par);
     // Regale an der Rueckwand (bewegen sich langsamer als der Vordergrund) mit Dino-Figuren
     ctx.globalAlpha = 0.62;
     for (r = 0; r < 3; r++) {
@@ -16013,13 +16294,14 @@ if (!(LV.hp && lvBgOn() && lvVolcano(vx, gy, idx))) {
     var sx = X0 + 300 + (cx - X0) * 0.12, fs = Math.min(46, Math.max(26, (fl - Y0) * 0.1), VIEW_W * 0.09), sY = Y0 + (fl - Y0) * 0.36;
     var fa = REDUCED ? 1 : (Math.sin(t * 0.7 + (cb.pal || 0)) > 0.985 ? 0.4 : 0.92 + 0.08 * Math.sin(t * 9));
     ctx.save(); ctx.globalAlpha = fa; ctx.textAlign = "center"; ctx.font = "800 " + fs + "px 'Baloo 2', sans-serif";
-    var tw = Math.max(ctx.measureText("Dino-Zimmer").width, ctx.measureText("Florians").width) + 40, th = fs * 2.15 + 16;
-    ctx.fillStyle = "rgba(10,5,25,.88)"; ctx.fillRect(sx - tw / 2, sY - fs - 12, tw, th);
+    var tw = Math.max(ctx.measureText("Dino-Zimmer").width, ctx.measureText("Florians").width) + 40, th = fs * 2.03 + 28;
+    ctx.fillStyle = "rgba(10,5,25,.88)"; ctx.fillRect(sx - tw / 2, sY - fs * 0.78 - 14, tw, th);
     ctx.shadowColor = pal[0]; ctx.shadowBlur = 24; ctx.lineWidth = 4; ctx.strokeStyle = pal[0];
     ctx.strokeText("Florians", sx, sY); ctx.strokeText("Dino-Zimmer", sx, sY + fs * 1.05);
     ctx.shadowBlur = 8; ctx.fillStyle = "#FFFFFF"; ctx.fillText("Florians", sx, sY); ctx.fillText("Dino-Zimmer", sx, sY + fs * 1.05);
-    ctx.shadowColor = pal[1]; ctx.shadowBlur = 14; ctx.strokeStyle = pal[1]; ctx.lineWidth = 3; ctx.strokeRect(sx - tw / 2, sY - fs - 12, tw, th);
+    ctx.shadowColor = pal[1]; ctx.shadowBlur = 14; ctx.strokeStyle = pal[1]; ctx.lineWidth = 3; ctx.strokeRect(sx - tw / 2, sY - fs * 0.78 - 14, tw, th);
     ctx.restore();
+    if (LV.act && lvBgOn()) lvPartyFin(X0, Y0, W, H, fl, pal);
     ctx.restore();
   }
   function drawPartyFloor(cx, cy) {   // Tanzflaeche: leuchtende Kacheln auf dem Boden des Geheimraums
@@ -16072,11 +16354,14 @@ if (!(LV.act && lvBgOn() && lvEarthFill(cb))) {
       ctx.beginPath(); for (var ci = 0; ci < cvs.length; ci++) ctx.rect(cvs[ci].x, cvs[ci].y, cvs[ci].w, cvs[ci].h);
       ctx.clip();
       ctx.setTransform(SX, 0, 0, SY, 0, 0);
-      var _L = LEVELS[G.levelIndex]; drawSky(_L.sky); drawParallax(cx, _L);
+      var _L = LEVELS[G.levelIndex], _hq = (LV.act && lvBgOn());
+      ctx.save(); ctx.beginPath(); for (var _ci = 0; _ci < cvs.length; _ci++) { if (_hq && cvs[_ci].k === "cave" && cvs[_ci].y < GROUND_Y - 30) continue; ctx.rect(cvs[_ci].x, cvs[_ci].y, cvs[_ci].w, cvs[_ci].h); } ctx.clip();
+      drawSky(_L.sky); if (_hq) lvSky(_L.sky); LV.hp = _hq; drawParallax(cx, _L); LV.hp = false; if (_hq) lvHaze(cx, _L);
+      ctx.restore();
       drawCaveParallax(cx, cy); ctx.globalAlpha = 1;
       ctx.setTransform(wm);
       var tg = ctx.createLinearGradient(0, GROUND_Y - 20, 0, GROUND_Y + 1250);
-      var _cl = (LV.act && lvBgOn()); tg.addColorStop(0, "rgba(10,7,16,.05)"); tg.addColorStop(0.3, "rgba(10,7,16," + (_cl ? .2 : .32) + ")"); tg.addColorStop(0.7, "rgba(8,6,14," + (_cl ? .34 : .58) + ")"); tg.addColorStop(1, "rgba(6,4,10," + (_cl ? .44 : .74) + ")");
+      var _cl = (LV.act && lvBgOn()); tg.addColorStop(0, "rgba(10,7,16," + (_cl ? 0 : .05) + ")"); tg.addColorStop(0.3, "rgba(10,7,16," + (_cl ? .1 : .32) + ")"); tg.addColorStop(0.7, "rgba(8,6,14," + (_cl ? .2 : .58) + ")"); tg.addColorStop(1, "rgba(6,4,10," + (_cl ? .3 : .74) + ")");
       ctx.fillStyle = tg; ctx.fillRect(cx - 60, cy - 60, VIEW_W + 120, VIEW_H + 120);
       if (LV.act && lvBgOn()) lvCaveRim(cvs);
       ctx.restore();
@@ -17427,6 +17712,7 @@ if (!(LV.act && lvBgOn() && lvEarthFill(cb))) {
     ctx.fillStyle = "#D9A86C"; ctx.beginPath(); ctx.ellipse(x + w - 9, y + 14, 8, 13, 0, 0, 7); ctx.fill(); ctx.strokeStyle = "#8A5A34"; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.ellipse(x + w - 9, y + 14, 4, 7, 0, 0, 7); ctx.stroke();
     ctx.fillStyle = "#5FA05A"; ctx.beginPath(); ctx.ellipse(x + 24, y + 2, 9, 4, -0.2, 0, 7); ctx.fill();
+    if (LV.act) lvLogShade(x, y, w);
     ctx.restore();
   }
   function drawEggShape(x, y, s, fake) {
@@ -17652,6 +17938,7 @@ if (!(LV.act && lvBouncerBody())) {
       ctx.fillStyle = lavaGrad(T); ctx.fillRect(xx, T + wv, stp + 1, bot - T - wv);
       if (((xx / 32) | 0) % 3 === 0) { ctx.fillStyle = "rgba(255,235,160,.75)"; ctx.beginPath(); ctx.arc(xx + 16 + Math.sin(tt * 2 + xx) * 6, T + 14 + ((xx / 32) % 4) * 14, 2.5, 0, 7); ctx.fill(); }
     }
+    if (LV.act && !front && lvBgOn()) lvLavaSurf(x0, x1, cy, tt);
     ctx.restore();
   }
   function drawCollectibles() {
