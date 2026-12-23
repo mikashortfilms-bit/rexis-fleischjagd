@@ -2387,6 +2387,15 @@
         if (!on) return; ensure(); if (!ac) return;
         try { var t0 = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(500, t0); o.frequency.exponentialRampToValueAtTime(1700, t0 + 0.55); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.07, t0 + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6); o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + 0.65); } catch (e) { }
       },
+      klick: function (up) {
+        if (!on) return; ensure(); if (!ac) return;
+        try {
+          var t0 = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+          o.type = "square"; o.frequency.setValueAtTime(up ? 1500 : 1000, t0); o.frequency.exponentialRampToValueAtTime(up ? 700 : 420, t0 + 0.05);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.1, t0 + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+          o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + 0.08);
+        } catch (e) { }
+      },
       thunder: function (k) {
         if (!on) return; ensure(); if (!ac) return;
         try {
@@ -8725,6 +8734,9 @@
     if (onB) R.bpr = 1;
     if (onB && !S.bt && mine) { R.pn = (R.pn || 0) + 1; roomParty(R, true); }
     S.bt = onB;
+    var swh = !(p.x + 42 < 1092 || p.x > 1120 || p.y + 48 < GROUND_Y - 168 || p.y > GROUND_Y - 120);
+    if (swh && !S.sw && mine) { R.lamp = R.lamp === 0 ? 1 : 0; R.ln = (R.ln || 0) + 1; R._lampLocal = 1; try { audio.klick(R.lamp === 1); } catch (e) { } }
+    S.sw = swh;
     var g = ROOM_GONG, nx = Math.max(p.x, Math.min(p.x + 42, g.x)), ny = Math.max(p.y, Math.min(p.y + 48, g.y));
     var hit = Math.sqrt((nx - g.x) * (nx - g.x) + (ny - g.y) * (ny - g.y)) < g.r && (Math.abs(p.vy) > 2.5 || Math.abs(p.vx) > 1.5);
     if (hit && !S.gh) { R.gw = 1; R.gr = R.gr || []; R.gr.push({ r: 0, a: 0.7 }); if (mine) { try { audio.gong(); } catch (e) { } } }
@@ -8965,7 +8977,7 @@
     ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.fillRect(ax0 + 6, ay0 + 4, 22, ah - 12);
     ctx.fillStyle = "#6b4528"; nmRR(ctx, ax0 - 10, ay0 + ah + 6, aw + 20, 8, 3); ctx.fill();
     // Farne
-    [1112, 1678].forEach(function (fx2, q) {
+    [1100].forEach(function (fx2, q) {
       ctx.fillStyle = "#7a4a2a"; ctx.beginPath(); ctx.moveTo(fx2 - 13, G0 - 22); ctx.lineTo(fx2 + 13, G0 - 22); ctx.lineTo(fx2 + 9, G0); ctx.lineTo(fx2 - 9, G0); ctx.closePath(); ctx.fill();
       ctx.strokeStyle = "#4FA25A"; ctx.lineWidth = 4; ctx.lineCap = "round";
       for (var lf = -3; lf <= 3; lf++) { ctx.beginPath(); ctx.moveTo(fx2, G0 - 22); ctx.quadraticCurveTo(fx2 + lf * 9 + Math.sin(t * 1.4 + q + lf) * 2, G0 - 52, fx2 + lf * 16, G0 - 40 - Math.abs(lf) * 3); ctx.stroke(); }
@@ -9033,7 +9045,7 @@
   // die Daten, die die anderen von meiner Figur im Zimmer brauchen
   function roomPresence() {
     var R = G._room;
-    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0, fw: R.fwn || 0, em: R.em || 0, en: R.en || 0, cr: (R.cr && R.cr.length) ? R.cr.map(function (e) { return [e[0], Math.round(roomTsec() - e[1])]; }) : 0 };
+    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0, fw: R.fwn || 0, ln: R.ln || 0, lv: R.lamp === 0 ? 0 : 1, em: R.em || 0, en: R.en || 0, cr: (R.cr && R.cr.length) ? R.cr.map(function (e) { return [e[0], Math.round(roomTsec() - e[1])]; }) : 0 };
   }
 
   // wie weit die Figur ueber ihre Hitbox (48 px) hinausragt: darueber muss das Namensschild sitzen
@@ -9572,6 +9584,8 @@
   function roomPeerSync(R, S, m, snd) {
     if (S.fw == null) S.fw = m.fw || 0; else if ((m.fw || 0) > S.fw) { S.fw = m.fw; roomFire(R, snd); }
     if (S.en == null) S.en = m.en || 0; else if ((m.en || 0) > S.en) { S.en = m.en; S.ek = m.em || 0; S.et = 150; }
+    if (S.ln == null) { S.ln = m.ln || 0; if (S.ln > 0 && !R._lampLocal) R.lamp = m.lv ? 1 : 0; }
+    else if ((m.ln || 0) > S.ln) { S.ln = m.ln; R.lamp = m.lv ? 1 : 0; R._lampLocal = 1; if (snd) { try { audio.klick(!!m.lv); } catch (e) { } } }
     if (S.et > 0) S.et--;
   }
   // wer ist gerade im Zimmer (ich + Mitspieler), mit allem, was fuer die gemeinsamen Spiele gebraucht wird
@@ -9846,7 +9860,8 @@
     var dusk = Math.max(0, 1 - Math.abs(2 * dl - 1)), oc = 1 - 0.22 * w, i;
     var gd = cMix([80, 96, 150], [255, 255, 255], dl);
     gd = [gd[0], gd[1] * (1 - 0.07 * dusk), gd[2] * (1 - 0.22 * dusk)];
-    var hs = cMix([98, 92, 122], [196, 184, 172], dl * (1 - 0.5 * w));
+    var hs = cMix([98, 92, 122], [196, 184, 172], dl * (1 - 0.5 * w)), lkk = R.lk == null ? 1 : R.lk;
+    hs = [hs[0] * (0.76 + 0.24 * lkk), hs[1] * (0.76 + 0.24 * lkk), hs[2] * (0.78 + 0.22 * lkk)];
     for (i = 0; i < 3; i++) { gd[i] = Math.min(255, gd[i] * oc + 190 * fl); hs[i] = Math.min(255, hs[i] + 120 * fl); }
     return { g: gd, h: hs };
   }
@@ -9984,18 +9999,18 @@
       var wrap = W + 2 * ex + 200;
       ctx.fillStyle = "#fff";
       for (i = 0; i < 80; i++) {
-        var sx = ((((i * 173.7 - cam * 0.03) % wrap) + wrap) % wrap) - ex - 100, sy = (i * 61.3) % Math.max(60, hz - 80) - 40;
-        ctx.globalAlpha = night * (0.3 + 0.7 * Math.abs(Math.sin(t * 1.7 + i * 2.3)));
+        var sx = ((((i * 173.7 - cam * 0.03) % wrap) + wrap) % wrap) - ex - 100, sy = ((i * 61.3) % 400) - 60 - cy * 0.04, hf = Math.max(0, Math.min(1, (hz - 70 - sy) / 90));
+        ctx.globalAlpha = night * hf * (0.3 + 0.7 * Math.abs(Math.sin(t * 1.7 + i * 2.3)));
         ctx.fillRect(sx, sy, i % 5 === 0 ? 3 : 2, i % 5 === 0 ? 3 : 2);
       }
       // Milchstrasse
-      ctx.save(); ctx.translate(W * 0.55 - cam * 0.02, hz * 0.3); ctx.rotate(-0.42);
+      ctx.save(); ctx.translate(W * 0.55 - cam * 0.02, 170 - cy * 0.04); ctx.rotate(-0.42);
       var mg = ctx.createLinearGradient(0, -50, 0, 50); mg.addColorStop(0, "rgba(170,180,255,0)"); mg.addColorStop(0.5, "rgba(190,196,255," + (0.09 * night) + ")"); mg.addColorStop(1, "rgba(170,180,255,0)");
       ctx.fillStyle = mg; ctx.fillRect(-W, -50, W * 2, 100); ctx.restore();
       // Sternschnuppe
       var sn = Math.floor(T / 23), sd = T - sn * 23 - rtR(sn * 1.7) * 18;
       if (sd >= 0 && sd < 0.9) {
-        var sx0 = W * (0.15 + 0.6 * rtR(sn * 2.3)), sy0 = hz * (0.05 + 0.25 * rtR(sn * 4.1)), p = sd / 0.9;
+        var sx0 = W * (0.15 + 0.6 * rtR(sn * 2.3)), sy0 = 40 + 130 * rtR(sn * 4.1) - cy * 0.04, p = sd / 0.9;
         ctx.globalAlpha = night * (1 - p);
         var sg0 = ctx.createLinearGradient(sx0 + p * 160, sy0 + p * 70, sx0 + p * 160 - 70, sy0 + p * 70 - 30); sg0.addColorStop(0, "rgba(255,255,255,.95)"); sg0.addColorStop(1, "rgba(255,255,255,0)");
         ctx.strokeStyle = sg0; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx0 + p * 160, sy0 + p * 70); ctx.lineTo(sx0 + p * 160 - 70, sy0 + p * 70 - 30); ctx.stroke();
@@ -10193,7 +10208,48 @@
     if (v(1801, 1801)) roomGroundShadow(R, 1804, 10, 74, 0.4);
     [2200, 3092].forEach(function (zx) { if (v(zx, zx)) roomGroundShadow(R, zx, 24, 52, 0.4); });
     if (v(CH_X, CH_X)) roomGroundShadow(R, CH_X, 62, 36, 0.4);
+    roomGardenRays(R, vx0, vx1, dl);
+    roomGardenAir(R, vx0, vx1, dl);
     if (v(2230, 2230)) roomGroundShadow(R, 2230, 40, 50, 0.3);
+  }
+  // Blaetter segeln vom Baum, Pollen schweben im warmen Licht (tags)
+  function roomGardenAir(R, vx0, vx1, dl) {
+    if ((R._q || 0) >= 1 || RTX.noair || dl < 0.45) return;
+    var G0 = GROUND_Y, t = G.time, w = R.wx || 0, i, k;
+    if (vx1 > TREE_X - 260 && vx0 < TREE_X + 300) {
+      for (i = 0; i < 7; i++) {
+        var per = 9 + i * 1.7, ph = ((t + i * 5.3) % per) / per, id = Math.floor((t + i * 5.3) / per);
+        var x0 = TREE_X - 150 + rtR(i * 3.1 + id * 7.7) * 300, y = G0 - 380 + ph * 372, x = x0 + Math.sin(ph * 14 + i) * 26 + ph * (30 + 40 * w), rot = ph * 9 + i;
+        var al = Math.min(1, ph * 8) * Math.min(1, (1 - ph) * 6);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(1, 0.55 + 0.45 * Math.cos(ph * 17 + i)); ctx.globalAlpha = al * 0.9;
+        ctx.fillStyle = i % 3 === 0 ? "#C9A63A" : (i % 2 ? "#5FA24A" : "#4a9040"); ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 3.2, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = "rgba(30,60,20,.5)"; ctx.lineWidth = 0.8; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(6, 0); ctx.stroke(); ctx.restore();
+      }
+    }
+    if (w < 0.5) {
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      var span = vx1 - vx0 + 200;
+      for (i = 0; i < 16; i++) {
+        var px = vx0 - 100 + (((rtR(i * 5.3) * span) + t * (14 + 10 * rtR(i * 2.2))) % span), py = G0 - 40 - rtR(i * 8.1) * 300 + Math.sin(t * 0.8 + i * 2) * 14;
+        ctx.fillStyle = "rgba(255,248,210," + (0.16 + 0.2 * Math.abs(Math.sin(t * 1.1 + i * 1.9))) * (1 - w * 2) + ")"; ctx.beginPath(); ctx.arc(px, py, 1.3 + (i % 3) * 0.4, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  // Sonnenstrahlen, die durch die Baumkrone fallen (nur bei Sonne)
+  function roomGardenRays(R, vx0, vx1, dl) {
+    if ((R._q || 0) >= 1 || RTX.noray) return;
+    var w = R.wx || 0, s = roomSunDir(R), amt = rtSm(0.4, 0.85, dl) * (1 - 1.6 * w) * Math.min(1, s.el * 2.2 + 0.25);
+    if (amt < 0.03 || vx1 < TREE_X - 330 || vx0 > TREE_X + 330) return;
+    var G0 = GROUND_Y, t = G.time, dirX = -s.sx * 0.62, y0 = G0 - 400, dy = G0 - y0, i;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    for (i = 0; i < 6; i++) {
+      var bx = TREE_X - 150 + i * 62 + Math.sin(t * 0.25 + i * 1.7) * 14, bw = 9 + (i % 3) * 7, k = 0.55 + 0.45 * Math.sin(t * 0.7 + i * 2.3), a = 0.1 * amt * k;
+      var ex0 = bx + dirX * dy, gr = ctx.createLinearGradient(0, y0, 0, G0);
+      gr.addColorStop(0, "rgba(255,236,170," + a + ")"); gr.addColorStop(0.7, "rgba(255,230,160," + (a * 0.6) + ")"); gr.addColorStop(1, "rgba(255,226,150,0)");
+      ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(bx - bw, y0); ctx.lineTo(bx + bw, y0); ctx.lineTo(ex0 + bw * 2.6, G0); ctx.lineTo(ex0 - bw * 2.6, G0); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
   }
   // Lichtquellen draussen: Laternen (nachts), Licht aus der Tuer, Baumhaus-Fenster, Wasser, Truhe, Disco
   function roomGardenLights(R, dl) {
@@ -10258,13 +10314,17 @@
     ctx.beginPath(); ctx.arc(lx, ly - 22, 2.5, 0, 7); ctx.fill();
     var gg = ctx.createLinearGradient(0, ly - 11, 0, ly + 13); gg.addColorStop(0, "rgba(255,226,150,.95)"); gg.addColorStop(1, "rgba(255,168,70,.9)");
     ctx.fillStyle = gg; nmRR(ctx, lx - 8, ly - 11, 16, 24, 3); ctx.fill();
-    roomFlame(lx, ly + 9, 0.22, t, k);
+    var lk = R.lk == null ? 1 : R.lk;
+    if (lk > 0.04) roomFlame(lx, ly + 9, 0.22 * (0.4 + 0.6 * lk), t, k);
     ctx.fillStyle = "#2b2326"; ctx.fillRect(lx - 9, ly - 11, 2, 24); ctx.fillRect(lx + 7, ly - 11, 2, 24); ctx.fillRect(lx - 10, ly + 12, 20, 4);
     ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(lx - 5, ly - 8, 2, 14);
-    roomLight(R, lx, ly, 175, [255, 178, 88], 0.62 * fl);
-    ctx.save(); ctx.globalCompositeOperation = "lighter";
-    var lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 80 * fl); lg.addColorStop(0, "rgba(255,190,100,.3)"); lg.addColorStop(1, "rgba(255,160,70,0)"); ctx.fillStyle = lg; ctx.fillRect(lx - 85, ly - 85, 170, 170);
-    ctx.restore();
+    if (lk < 0.98) { ctx.fillStyle = "rgba(26,18,18," + (0.62 * (1 - lk)) + ")"; nmRR(ctx, lx - 8, ly - 11, 16, 24, 3); ctx.fill(); }
+    if (lk > 0.02) {
+      roomLight(R, lx, ly, 175, [255, 178, 88], 0.62 * fl * lk);
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      var lg = ctx.createRadialGradient(lx, ly, 2, lx, ly, 80 * fl); lg.addColorStop(0, "rgba(255,190,100," + (0.3 * lk) + ")"); lg.addColorStop(1, "rgba(255,160,70,0)"); ctx.fillStyle = lg; ctx.fillRect(lx - 85, ly - 85, 170, 170);
+      ctx.restore();
+    }
   }
   function roomDrawTorch(R, tx, k, t) {
     var ty = GROUND_Y - 210, fl = 0.9 + 0.1 * Math.sin(t * 9 + k * 2) * Math.sin(t * 4.1 + k);
@@ -10399,7 +10459,7 @@
   }
   // schlafende Katze auf dem Teppich (atmet, Schwanz zuckt, ab und zu Zzz)
   function roomDrawCat(R, t) {
-    var cx = 688, G0 = GROUND_Y, br = Math.sin(t * 1.5) * 0.9, tw = Math.sin(t * 0.7) * 3 + Math.sin(t * 2.3) * 1;
+    var cx = 724, G0 = GROUND_Y, br = Math.sin(t * 1.5) * 0.9, tw = Math.sin(t * 0.7) * 3 + Math.sin(t * 2.3) * 1;
     ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(cx, G0 - 1, 33, 5, 0, 0, 7); ctx.fill();
     // Schwanz
     ctx.strokeStyle = "#b9742f"; ctx.lineWidth = 6; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(cx + 22, G0 - 7); ctx.quadraticCurveTo(cx + 40 + tw, G0 - 6, cx + 34 + tw, G0 - 17); ctx.stroke();
@@ -10451,7 +10511,7 @@
     ctx.fillStyle = "#2a1a10"; ctx.beginPath(); ctx.arc(gx, G0 - 230, 2.2, 0, 7); ctx.fill();
     ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.beginPath(); ctx.ellipse(gx - 8, G0 - 240, 11, 6, -0.5, 0, 7); ctx.fill();
     // --- Garderobe (Hut + Schal) zwischen Schrank und Fackel
-    var rx = 266;
+    var rx = 395;
     ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(rx, G0 + 1, 20, 3.5, 0, 0, 7); ctx.fill();
     ctx.strokeStyle = "#4a2d1c"; ctx.lineWidth = 5; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(rx, G0 - 2); ctx.lineTo(rx, G0 - 168); ctx.moveTo(rx - 18, G0 + 1); ctx.lineTo(rx + 18, G0 + 1); ctx.stroke();
     ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(rx, G0 - 160); ctx.lineTo(rx - 14, G0 - 150); ctx.moveTo(rx, G0 - 160); ctx.lineTo(rx + 14, G0 - 150); ctx.moveTo(rx, G0 - 140); ctx.lineTo(rx - 12, G0 - 132); ctx.stroke(); ctx.lineCap = "butt";
@@ -10460,20 +10520,15 @@
     ctx.fillStyle = "#F4E7CC"; ctx.beginPath(); ctx.arc(rx + 18 + sw, G0 - 167, 3, 0, 7); ctx.fill();
     ctx.fillStyle = "#2E7D5B"; ctx.fillRect(rx - 18 + sw * 0.5, G0 - 150, 8, 44);
     ctx.fillStyle = "rgba(255,255,255,.18)"; for (i = 0; i < 4; i++) ctx.fillRect(rx - 18 + sw * 0.5, G0 - 146 + i * 10, 8, 3);
-    // --- Teetisch (Dampf!) mit Kerze
-    var tx = 910;
-    ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(tx, G0 + 1, 30, 4.5, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = "#4a2d1c"; ctx.beginPath(); ctx.moveTo(tx - 5, G0 - 48); ctx.lineTo(tx + 5, G0 - 48); ctx.lineTo(tx + 12, G0); ctx.lineTo(tx - 12, G0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#6e4a30"; ctx.beginPath(); ctx.ellipse(tx, G0 - 51, 36, 6, 0, 0, 7); ctx.fill();
-    roomGrain(tx - 32, G0 - 53, 64, 4, 0, 6);
-    ctx.fillStyle = "rgba(255,225,180,.3)"; ctx.beginPath(); ctx.ellipse(tx, G0 - 52.5, 34, 4, 0, Math.PI, 0); ctx.fill();
+    // --- Tee (Dampf!) auf dem niedrigen Regalbrett
+    var tx = 775; ctx.save(); ctx.translate(0, -35);
     ctx.fillStyle = "#F4F0E6"; nmRR(ctx, tx - 22, G0 - 68, 20, 14, 5); ctx.fill(); ctx.fillStyle = "#6b9bd2"; ctx.fillRect(tx - 20, G0 - 62, 16, 2);
     ctx.strokeStyle = "#F4F0E6"; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(tx - 24, G0 - 62, 4, -1.4, 1.4); ctx.stroke();
     ctx.fillStyle = "#F4F0E6"; ctx.beginPath(); ctx.ellipse(tx + 12, G0 - 59, 7, 6, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#e3dccd"; ctx.fillRect(tx + 6, G0 - 69, 12, 4);
     ctx.fillStyle = "#6b4528"; ctx.fillRect(tx + 4, G0 - 55, 16, 3);
     ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = 2; ctx.lineCap = "round";
     for (i = 0; i < 3; i++) { var sp = (t * 0.45 + i * 0.33) % 1; ctx.globalAlpha = (1 - sp) * 0.7; ctx.beginPath(); ctx.moveTo(tx - 12 + i * 3, G0 - 70 - sp * 26); ctx.quadraticCurveTo(tx - 12 + i * 3 + Math.sin(t * 2 + i + sp * 5) * 5, G0 - 78 - sp * 28, tx - 12 + i * 3 + Math.sin(t * 2.4 + i * 2) * 7 * sp, G0 - 86 - sp * 30); ctx.stroke(); }
-    ctx.globalAlpha = 1; ctx.lineCap = "butt";
+    ctx.globalAlpha = 1; ctx.lineCap = "butt"; ctx.restore();
     // --- Holzkorb mit Scheiten links vom Kamin, Kaminbesteck rechts
     var bx = 446;
     ctx.fillStyle = "rgba(0,0,0,.3)"; ctx.beginPath(); ctx.ellipse(bx, G0 + 1, 24, 3.5, 0, 0, 7); ctx.fill();
@@ -10482,11 +10537,32 @@
     ctx.strokeStyle = "rgba(60,32,10,.45)"; ctx.lineWidth = 1.5; ctx.beginPath();
     for (i = 0; i < 5; i++) { ctx.moveTo(bx - 22 + i * 10.5, G0 - 33); ctx.lineTo(bx - 17 + i * 8.5, G0 - 1); } for (i = 1; i < 5; i++) { ctx.moveTo(bx - 23 + i * 0.6, G0 - 34 + i * 7); ctx.lineTo(bx + 23 - i * 0.6, G0 - 34 + i * 7); } ctx.stroke();
     ctx.strokeStyle = "#9a6b3c"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(bx, G0 - 34, 24, Math.PI, 0); ctx.stroke();
-    var sx = 674;
+    var sx = 664;
     ctx.fillStyle = "#26201f"; ctx.fillRect(sx - 9, G0 - 3, 18, 3); ctx.fillRect(sx - 1, G0 - 66, 2, 63);
     ctx.strokeStyle = "#26201f"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(sx, G0 - 66); ctx.lineTo(sx - 7, G0 - 56); ctx.moveTo(sx, G0 - 62); ctx.lineTo(sx + 4, G0 - 56); ctx.stroke();
     ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(sx - 5, G0 - 4); ctx.lineTo(sx - 9, G0 - 60); ctx.moveTo(sx + 5, G0 - 4); ctx.lineTo(sx + 9, G0 - 54); ctx.stroke();
     ctx.fillStyle = "#26201f"; ctx.beginPath(); ctx.moveTo(sx + 9, G0 - 54); ctx.lineTo(sx + 17, G0 - 50); ctx.lineTo(sx + 9, G0 - 47); ctx.closePath(); ctx.fill();
+    // --- Aquarium: kuehles Licht und tanzende Wellenmuster an der Wand
+    roomLight(R, 1460, G0 - 285, 200, [96, 200, 232], 0.36);
+    if ((R._q || 0) < 1) {
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineWidth = 1.4; ctx.lineCap = "round";
+      for (i = 0; i < 9; i++) {
+        var cxq = 1405 + i * 15 + Math.sin(t * 0.9 + i * 1.3) * 7, cyq = G0 - 226 + (i % 3) * 22 + Math.sin(t * 0.7 + i) * 4, al = 0.05 + 0.04 * Math.sin(t * 1.4 + i * 2.1);
+        ctx.strokeStyle = "rgba(150,226,255," + al + ")"; ctx.beginPath(); ctx.ellipse(cxq, cyq, 13 + (i % 2) * 5, 4, Math.sin(t * 0.5 + i) * 0.3, 0, 7); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // --- Lichtschalter an der Wand (Kopf dranspringen)
+    var lkq = R.lk == null ? 1 : R.lk, lsx = 1106, lsy = G0 - 165;
+    ctx.fillStyle = "rgba(0,0,0,.28)"; nmRR(ctx, lsx - 12, lsy - 1, 28, 46, 6); ctx.fill();
+    ctx.fillStyle = "#EDE4CF"; nmRR(ctx, lsx - 14, lsy - 3, 28, 46, 6); ctx.fill();
+    ctx.strokeStyle = "rgba(60,40,24,.5)"; ctx.lineWidth = 1.4; nmRR(ctx, lsx - 14, lsy - 3, 28, 46, 6); ctx.stroke();
+    ctx.fillStyle = "#c9bea4"; nmRR(ctx, lsx - 6, lsy + 4, 12, 30, 4); ctx.fill();
+    ctx.fillStyle = lkq > 0.5 ? "#C8FF3D" : "#e1553c"; nmRR(ctx, lsx - 5, lkq > 0.5 ? lsy + 5 : lsy + 19, 10, 14, 3); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fillRect(lsx - 4, lkq > 0.5 ? lsy + 6 : lsy + 20, 3, 8);
+    ctx.fillStyle = lkq > 0.5 ? "#FFE08A" : "rgba(120,110,90,.7)"; ctx.beginPath(); ctx.arc(lsx, lsy + 38, 2.4, 0, 7); ctx.fill();
+    if (lkq < 0.5) { var pu = 0.5 + 0.5 * Math.sin(t * 3); ctx.strokeStyle = "rgba(255,224,138," + (0.25 + 0.35 * pu) + ")"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(lsx, lsy + 20, 20 + pu * 5, 0, 7); ctx.stroke(); }
+    else { roomLight(R, lsx, lsy + 20, 55, [255, 230, 150], 0.22); }
     // --- Kraeuter-/Knoblauchbuendel unter den Balken
     [[440, 0], [880, 1], [1320, 2], [1560, 3]].forEach(function (b) {
       var bx2 = b[0], by = T + 45, sw2 = Math.sin(t * 0.9 + b[1] * 2) * 2.4;
@@ -10656,11 +10732,40 @@
     HB = { c: c, bad: bad }; window.__bakeMs = Math.round(performance.now() - tb0);
     return HB;
   }
+  // Stimmung: Feuer spiegelt sich im Boden, Lichtpfuetzen unter den Lampen, Staub im Lampenlicht
+  var LAMPX = [600, 1010, 150, 1280, 1580];
+  function roomDrawAtmos(R, t, dl) {
+    var G0 = GROUND_Y, lk = R.lk == null ? 1 : R.lk, q = R._q || 0, i, k, fl = 0.88 + 0.12 * Math.sin(t * 8) * Math.sin(t * 3.1);
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    var rg = ctx.createRadialGradient(560, G0 + 16, 4, 560, G0 + 16, 170); rg.addColorStop(0, "rgba(255,138,48," + (0.3 * fl) + ")"); rg.addColorStop(1, "rgba(255,110,30,0)");
+    ctx.save(); ctx.translate(560, G0 + 16); ctx.scale(1, 0.2); ctx.translate(-560, -(G0 + 16)); ctx.fillStyle = rg; ctx.fillRect(380, G0 + 16 - 170, 360, 340); ctx.restore();
+    for (k = 0; k < 7; k++) {
+      var sx = 560 + (k - 3) * 17 + Math.sin(t * 2.2 + k * 1.7) * 3, sl = 20 + 14 * (0.5 + 0.5 * Math.sin(t * 6 + k * 2.4)) * fl, sg = ctx.createLinearGradient(0, G0 + 4, 0, G0 + 4 + sl);
+      sg.addColorStop(0, "rgba(255,170,70," + (0.26 * fl) + ")"); sg.addColorStop(1, "rgba(255,120,40,0)");
+      ctx.fillStyle = sg; ctx.fillRect(sx - 4.5, G0 + 4, 9, sl);
+    }
+    if (lk > 0.03) {
+      for (i = 0; i < LAMPX.length; i++) {
+        var lg = ctx.createRadialGradient(LAMPX[i], G0 + 20, 3, LAMPX[i], G0 + 20, 90); lg.addColorStop(0, "rgba(255,196,120," + (0.14 * lk) + ")"); lg.addColorStop(1, "rgba(255,170,90,0)");
+        ctx.save(); ctx.translate(LAMPX[i], G0 + 20); ctx.scale(1, 0.16); ctx.translate(-LAMPX[i], -(G0 + 20)); ctx.fillStyle = lg; ctx.fillRect(LAMPX[i] - 92, G0 + 20 - 92, 184, 184); ctx.restore();
+      }
+    }
+    if (q < 1) {
+      for (i = 0; i < 28; i++) {
+        var mx = 60 + ((rtR(i * 3.7) * 1600 + t * (3 + 4 * rtR(i * 1.3))) % 1600), my = ROOM_TOP + 110 + rtR(i * 9.1) * 560 + Math.sin(t * 0.5 + i) * 12, a = 0;
+        for (k = 0; k < LAMPX.length; k++) { var ddx = mx - LAMPX[k], ddy = my - (ROOM_TOP + 45 + (k % 2 ? 190 : 230)), dd = Math.sqrt(ddx * ddx + ddy * ddy); if (dd < 190) a += (1 - dd / 190) * lk; }
+        var dxf = mx - 560, dyf = my - (G0 - 60), df = Math.sqrt(dxf * dxf + dyf * dyf); if (df < 230) a += (1 - df / 230) * 0.9;
+        if (a > 0.02) { ctx.fillStyle = "rgba(255,226,170," + Math.min(0.7, a * 0.5 * (0.5 + 0.5 * Math.sin(t * 1.6 + i * 2.7))) + ")"; ctx.beginPath(); ctx.arc(mx, my, 1.2 + (i % 3) * 0.35, 0, 7); ctx.fill(); }
+      }
+    }
+    ctx.restore();
+  }
   function roomDrawBg(R, cam, ex) {
     ex = ex || 0;
     var t = G.time, cy = R.camY || 0, T = ROOM_TOP;
     var vx0 = cam - ex - 80, vx1 = cam + VIEW_W + ex + 80, dl = roomDay(R);
     R._lt = []; R._lp = []; R._q = roomQuality(); roomWx(R);
+    if (R.lk == null) R.lk = 1; R.lk += ((R.lamp === 0 ? 0 : 1) - R.lk) * 0.12; if (Math.abs(R.lk - (R.lamp === 0 ? 0 : 1)) < 0.01) R.lk = R.lamp === 0 ? 0 : 1;
     roomDrawSky(R, cam, cy, ex, dl);
     ctx.save(); ctx.translate(-cam, -cy);
     if (vx1 > DOOR_X - 60) roomDrawGarden(R, t, vx0, vx1, dl);
@@ -10701,6 +10806,7 @@
     roomDrawExtra(R, t);
     roomDrawProps(R, t);
     roomDrawCat(R, t);
+    if (!RTX.noatm) roomDrawAtmos(R, t, dl);
     if (!RTX.nobeam) roomDrawBeams(R, t, dl);
     ctx.fillStyle = "#1a110b"; ctx.fillRect(-18, T - 40, 18, G0 - T + 600);
     roomDrawDoor(R, t, dl);
