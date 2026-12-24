@@ -19966,7 +19966,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     }
     var hz = g.createLinearGradient(0, H * .45, 0, H); hz.addColorStop(0, "rgba(0,0,0,0)"); hz.addColorStop(1, "rgba(40,30,30,.55)"); g.fillStyle = hz; g.fillRect(0, 0, W, H);
     g.restore();
-    var cg = g.createRadialGradient(500, 66, 0, 500, 66, e ? 150 : 70); cg.addColorStop(0, e ? "rgba(255,230,150,.95)" : "rgba(255,160,80,.8)"); cg.addColorStop(.3, e ? "rgba(255,110,30,.6)" : "rgba(255,90,30,.2)"); cg.addColorStop(1, "rgba(255,60,10,0)");
+    var cg = g.createRadialGradient(500, 66, 0, 500, 66, 60); cg.addColorStop(0, e ? "rgba(255,230,150,.95)" : "rgba(255,160,80,.8)"); cg.addColorStop(.3, e ? "rgba(255,110,30,.6)" : "rgba(255,90,30,.2)"); cg.addColorStop(1, "rgba(255,60,10,0)");
     g.globalCompositeOperation = "lighter"; g.fillStyle = cg; g.fillRect(300, 0, 400, 260); g.globalCompositeOperation = "source-over";
     g.fillStyle = e ? "#ffb050" : "#a8462a"; g.beginPath(); g.ellipse(500, 66, 46, 6, 0, 0, 7); g.fill();
     g.globalCompositeOperation = "destination-out"; var bf = g.createLinearGradient(0, H * .62, 0, H); bf.addColorStop(0, "rgba(0,0,0,0)"); bf.addColorStop(1, "rgba(0,0,0,1)"); g.fillStyle = bf; g.fillRect(0, H * .62, W, H * .38); g.globalCompositeOperation = "source-over";
@@ -19985,6 +19985,9 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       var a = e ? (1 - f * .75) * .78 : (1 - f) * .55; var pg = ctx.createRadialGradient(px, py, 0, px, py, rr); pg.addColorStop(0, e ? "rgba(32,22,22," + a + ")" : "rgba(46,40,42," + a + ")"); if (e) pg.addColorStop(.6, "rgba(40,26,24," + a * .7 + ")"); pg.addColorStop(1, "rgba(60,50,50,0)"); ctx.fillStyle = pg; ctx.fillRect(px - rr, py - rr, rr * 2, rr * 2);
       if (e) { var ug = ctx.createRadialGradient(px, py + rr * .4, 0, px, py + rr * .4, rr * .8); ug.addColorStop(0, "rgba(255,90,30," + a * .35 + ")"); ug.addColorStop(1, "rgba(255,60,10,0)"); ctx.fillStyle = ug; ctx.fillRect(px - rr, py - rr * .4, rr * 2, rr * 1.6); } }
     ctx.drawImage(c, sx, y0, 1000 * sc, 470 * sc);
+    // Kraterglut live (nicht im gebackenen Bild, sonst schneidet der Bildrand Glut und Rauch gerade ab)
+    var gR = (e ? 150 : 70) * sc, cgl = ctx.createRadialGradient(ox, oy, 0, ox, oy, gR); cgl.addColorStop(0, e ? "rgba(255,230,150,.7)" : "rgba(255,160,80,.5)"); cgl.addColorStop(.3, e ? "rgba(255,110,30,.4)" : "rgba(255,90,30,.12)"); cgl.addColorStop(1, "rgba(255,60,10,0)");
+    ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = cgl; ctx.fillRect(ox - gR, oy - gR, gR * 2, gR * 2); ctx.globalCompositeOperation = "source-over";
     if (e && !REDUCED) {   // Lava-Fontaene
       ctx.globalCompositeOperation = "lighter";
       if (k > 0) { var kg = ctx.createRadialGradient(ox, oy, 0, ox, oy, 160); kg.addColorStop(0, "rgba(255,220,140," + .55 * k + ")"); kg.addColorStop(1, "rgba(255,120,40,0)"); ctx.fillStyle = kg; ctx.fillRect(ox - 160, oy - 160, 320, 320); }
@@ -22135,38 +22138,51 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
   // cost forward sight distance since it doesn't touch the camera.
   // die Lava ist jetzt wirklich in der Welt zu sehen: eine Wand, die von links heranrueckt, vorn flach und nach hinten immer hoeher -
   // alles, was darunter liegt, bricht erst ein, wenn es ganz bedeckt ist (siehe crumbleBehindLava)
-  // ---- Verfolger-Lava (Level 9/10) im gemalten Stil: erkaltete Krustenschollen mit gluehenden Fugen, die mitfliessen; oben bleibt ein heller fluessiger Saum ----
+  // ---- Verfolger-Lava (Level 9/10) im gemalten Stil: fluessige rot-orange Lava mit fliessenden hellen Schlieren (keine feste Kruste) ----
   var CHL = { tile: null, pat: null };
-  function chlTile() {   // nahtlose Kachel: Worley-Rissnetz (Schollen dunkel, Fugen gluehend)
+  function chlTile() {   // nahtlose Kachel: marmorierte, wellige Schlieren (hell-gelb bis dunkelrot) wie fliessende Lava
     if (CHL.tile) return CHL.tile;
-    var W = 320, c = document.createElement("canvas"); c.width = W; c.height = W;
-    var g = c.getContext("2d"), r = W1E.R(717), P = [], i, j, cols = 7, rows = 6;
-    for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) P.push([(i + .15 + r() * .7) * W / cols, (j + .15 + r() * .7) * W / rows, r()]);
-    var im = g.createImageData(W, W), d = im.data;
-    for (var y = 0; y < W; y++) for (var x = 0; x < W; x++) {
-      var f1 = 1e9, f2 = 1e9, tn = 0;
-      for (var k = 0; k < P.length; k++) { var dx = Math.abs(x - P[k][0]), dy = Math.abs(y - P[k][1]); if (dx > W / 2) dx = W - dx; if (dy > W / 2) dy = W - dy; var dd = Math.sqrt(dx * dx + dy * dy * 1.5); if (dd < f1) { f2 = f1; f1 = dd; tn = P[k][2]; } else if (dd < f2) f2 = dd; }
-      var e = f2 - f1, cr = Math.max(0, 1 - e / 4.2), ha = Math.max(0, 1 - e / 15), ce = Math.min(1, f1 / 30), n = (Math.sin(x * .9 + y * .7) * Math.sin(x * .31 - y * .53)) * 6;
-      var R0 = 50 - ce * 22 + tn * 12 + n, G0 = 24 - ce * 12 + tn * 4 + n * .5, B0 = 18 - ce * 9 + n * .4;
-      R0 += ha * ha * 175; G0 += ha * ha * 52; B0 += ha * ha * 8;
-      var q = cr * cr, o = (y * W + x) * 4;
-      d[o] = Math.min(255, R0 * (1 - q) + 255 * q); d[o + 1] = Math.min(255, G0 * (1 - q) + (150 + cr * 70) * q); d[o + 2] = Math.min(255, B0 * (1 - q) + (50 + cr * 60) * q); d[o + 3] = 255;
+    var W = 512, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
+    var g = c.getContext("2d"), r = W1E.R(733), i, PI2 = Math.PI * 2;
+    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#d83c12"); bg.addColorStop(.5, "#c42e0c"); bg.addColorStop(1, "#d83c12"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    var cols = [["#ff7a1e", .8], ["#ff9a2e", .75], ["#ffbe4a", .7], ["#ffe08a", .8], ["#9e1c08", .6], ["#e8501a", .8]];
+    try { g.filter = "blur(2.6px)"; } catch (e) { }
+    g.lineCap = "round";
+    for (i = 0; i < 34; i++) {
+      var y0 = r() * H, k1 = 1 + Math.floor(r() * 3), k2 = 2 + Math.floor(r() * 4), a1 = 4 + r() * 14, a2 = 2 + r() * 7, p1 = r() * PI2, p2 = r() * PI2, ci = cols[Math.floor(r() * cols.length)];
+      var lw = ci[0] === "#ffe08a" ? 2.5 + r() * 3.5 : 6 + r() * 16;
+      g.strokeStyle = ci[0]; g.globalAlpha = ci[1] * (.55 + r() * .45); g.lineWidth = lw;
+      [-H, 0, H].forEach(function (oy) {
+        g.beginPath();
+        for (var x = 0; x <= W; x += 8) { var y = y0 + oy + a1 * Math.sin(PI2 * k1 * x / W + p1) + a2 * Math.sin(PI2 * k2 * x / W + p2); if (x) g.lineTo(x, y); else g.moveTo(x, y); }
+        g.stroke();
+      });
     }
-    g.putImageData(im, 0, 0);
+    try { g.filter = "none"; } catch (e) { }
+    g.globalAlpha = 1;
     return (CHL.tile = c);
   }
   function chaseCrust(x0, x1, top, t, bottom) {
     var tl = chlTile(); if (!CHL.pat) CHL.pat = ctx.createPattern(tl, "repeat"); if (!CHL.pat) return;
+    var tt = REDUCED ? 0 : t;
     ctx.save();
     ctx.beginPath(); ctx.moveTo(x0, bottom);
-    for (var x = x0; x <= x1 + .1; x += 12) ctx.lineTo(x, top(x) + 18 + Math.sin(x * .07) * 4);
+    for (var x = x0; x <= x1 + .1; x += 12) ctx.lineTo(x, top(x) + 4);
     ctx.lineTo(x1, bottom); ctx.closePath();
-    ctx.save(); ctx.translate((t * 22) % 320, 0); ctx.globalAlpha = .94; ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
-    // weicher Uebergang fluessig -> Kruste, und Pulsieren in den Fugen
-    ctx.lineWidth = 16; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(255,150,50,.5)"; ctx.beginPath();
-    for (var x2 = x0; x2 <= x1 + .1; x2 += 12) { var y2 = top(x2) + 18 + Math.sin(x2 * .07) * 4; if (x2 === x0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2); }
-    ctx.stroke();
-    if (!REDUCED) { ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .1 + .06 * Math.sin(t * 2.3); ctx.fillStyle = "#ff6a1a"; ctx.fill(); }
+    // zwei Schichten Schlieren, die unterschiedlich schnell nach vorne fliessen -> wirkt fluessig
+    ctx.save(); ctx.translate((tt * 46) % 512, 0); ctx.globalAlpha = 1; ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate((tt * 74) % 512, 128 + Math.sin(tt * .7) * 10); ctx.globalAlpha = .3; ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
+    // nach unten tiefer rot, oben heiss und hell
+    var GY = GROUND_Y, dg = ctx.createLinearGradient(0, GY - 520, 0, GY + 160);
+    dg.addColorStop(0, "rgba(255,200,90,.12)"); dg.addColorStop(.4, "rgba(255,120,40,0)"); dg.addColorStop(.75, "rgba(110,14,4,.22)"); dg.addColorStop(1, "rgba(70,6,2,.5)");
+    ctx.fillStyle = dg; ctx.fill();
+    // heisser Saum direkt unter der Oberflaeche
+    ctx.lineJoin = "round"; ctx.lineCap = "round";
+    [[22, "rgba(255,170,60,.45)", 12], [8, "rgba(255,225,140,.7)", 5]].forEach(function (L) {
+      ctx.lineWidth = L[0]; ctx.strokeStyle = L[1]; ctx.beginPath();
+      for (var x2 = x0; x2 <= x1 + .1; x2 += 12) { var y2 = top(x2) + L[2]; if (x2 === x0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2); }
+      ctx.stroke();
+    });
     ctx.restore();
   }
   function drawLavaWorld(cx, cy) {
@@ -22200,14 +22216,14 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     }
     // leuchtende Fliessadern unter der Oberflaeche
     ctx.lineWidth = 3; ctx.lineCap = "round";
-    for (var v = 0; v < (dOn() ? 0 : 3); v++) {
+    for (var v = 0; v < 3; v++) {
       ctx.strokeStyle = "rgba(255," + (170 - v * 20) + "," + (70 - v * 10) + "," + (0.38 - v * 0.08).toFixed(2) + ")"; ctx.beginPath();
       for (var xv = x0; xv <= x1 + 0.1; xv += 14) { var yv = top(xv) + 34 + v * 52 + Math.sin(xv * 0.03 - t * (1.4 + v * 0.3) + v) * 9; if (xv === x0) ctx.moveTo(xv, yv); else ctx.lineTo(xv, yv); }
       ctx.stroke();
     }
     // aufsteigende Blasen
     ctx.fillStyle = "rgba(255,226,140,.8)";
-    for (var bb = 0; bb < 14; bb++) { var bxx = x0 + ((bb * 173 + t * 34) % (x1 - x0 + 1)), byy = top(bxx) + 14 + ((bb * 61 + t * 36) % (dOn() ? 24 : 150)); ctx.beginPath(); ctx.arc(bxx, byy, 2.5 + (bb % 3) * 1.4, 0, 7); ctx.fill(); }
+    for (var bb = 0; bb < 14; bb++) { var bxx = x0 + ((bb * 173 + t * 34) % (x1 - x0 + 1)), byy = top(bxx) + 14 + ((bb * 61 + t * 36) % (dOn() ? 60 : 150)); ctx.beginPath(); ctx.arc(bxx, byy, 2.5 + (bb % 3) * 1.4, 0, 7); ctx.fill(); }
     ctx.restore();
     // glueh-weisse Kante mit Leuchten
     ctx.save();
