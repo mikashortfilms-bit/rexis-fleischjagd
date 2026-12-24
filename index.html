@@ -1504,11 +1504,13 @@
     if (typeof want !== "number") want = base;
     var scr = focusY - want;                              // where the focus sits in view
     var hiEdge = VIEW_H * 0.30, loEdge = VIEW_H * 0.78;
-    if (scr < hiEdge) want = focusY - hiEdge;
+    if (LP.on && LP.gyR) { var _wl = LP.gyR.bot + 100 - VIEW_H, _wh = LP.gyR.top - 64; want = (_wh < _wl) ? _wl : Math.max(_wl, Math.min(_wh, want)); }   // zusammen am Laptop: Kamera bewegt sich nur, wenn sonst jemand oben/unten rausfiele
+    else if (scr < hiEdge) want = focusY - hiEdge;
     else if (scr > loEdge) want = focusY - loEdge;
     // pull gently back toward the ground framing when the player is near ground level
     if (Math.abs(focusY - GROUND_Y) < 90) want += (base - want) * 0.10;
-    if (!G._spectator && G.player && G.player.vy > 8) want += Math.min(170, (G.player.vy - 8) * 22);   // beim Fallen vorausschauen: Boden/Hoehle rechtzeitig sichtbar
+    if (LP.on && LP.gyR) { var _wl2 = LP.gyR.bot + 100 - VIEW_H, _wh2 = LP.gyR.top - 64; want = (_wh2 >= _wl2) ? Math.max(_wl2, Math.min(_wh2, want)) : _wl2; }   // nach dem Zurueckziehen zum Boden: trotzdem alle im Bild
+    if (!G._spectator && !(LP.on && LP.gy != null) && G.player && G.player.vy > 8) want += Math.min(170, (G.player.vy - 8) * 22);   // beim Fallen vorausschauen: Boden/Hoehle rechtzeitig sichtbar
     var camLo = Math.min(base - 300, (G.level.topY != null ? G.level.topY : GROUND_Y) - VIEW_H * 0.3 - 30);
     var camHi = Math.max(base + 230, (G.level.deepY != null ? G.level.deepY : GROUND_Y) + 90 - VIEW_H * 0.8);
     want = Math.max(camLo, Math.min(want, camHi));
@@ -6483,7 +6485,7 @@
     var _gp = G.player, _gl = G.level;
     try { audio.music.poke(); } catch (e) { }
     try { var _g0 = G.player, _l0 = G.level, _in0 = !!(st === "play" && _g0 && _l0 && _l0.secR && _g0.y > _l0.secR.y && _g0.x > _l0.secR.x0 && _g0.x < _l0.secR.x1); if (_in0 && !G._inSecPrev) toast("Florians Dino-Zimmer"); G._inSecPrev = _in0; } catch (e) { }
-    audio.music.theme(_introMus ? "secret" : (((st === "play" || st === "boss") && _gp) ? ((_gl && _gl.secR && _gp.y > _gl.secR.y && _gp.x > _gl.secR.x0 && _gp.x < _gl.secR.x1) ? "secret" : (st === "boss" ? "boss" : (_gp.rage > 0 ? "rage" : null))) : null));
+    audio.music.theme(_introMus ? "secret" : (((st === "play" || st === "boss") && _gp) ? ((_gl && _gl.secR && _gp.y > _gl.secR.y && _gp.x > _gl.secR.x0 && _gp.x < _gl.secR.x1) ? "secret" : (st === "boss" ? "boss" : ((_gp.rage > 0 || lpAnyRage()) ? "rage" : null))) : null));
   }
 
   function skipIntro() {
@@ -7319,7 +7321,7 @@
         rn: Math.round(pl.run * 10) / 10, hp: pl.hearts, ko: (pl.koT > 0 || pl.dead || pl.ghost) ? 1 : 0,
         dead: pl.dead ? 1 : 0, gh: pl.ghost ? 1 : 0, out: pl.out ? 1 : 0, lv: pl.lives,
         bl: pl.blink > 0 ? 1 : 0, rg: pl.rage > 0 ? 1 : 0, sq: Math.round(pl.squash * 100) / 100, sw: pl.swing || 0,
-        og: pl.onGround ? 1 : 0, ea: (pl._rxEat > 0) ? 1 : 0, en: (G._myMeat ? G._myMeat.length : 0) + (G._myBone ? G._myBone.length : 0), sl: (pl.slp > 0.5) ? 1 : 0
+        og: pl.onGround ? 1 : 0, ea: (pl._rxEat > 0) ? 1 : 0, en: (G._myMeat ? G._myMeat.length : 0) + (G._myBone ? G._myBone.length : 0), sl: (pl.slp > 0.5) ? 1 : 0, bb: pl._bub ? 1 : 0
       },
       ck: (G.level && G._myCp) || [],
       bhp: (!G.spino) ? null : G.spino.hp,
@@ -9098,7 +9100,7 @@
   // die Daten, die die anderen von meiner Figur im Zimmer brauchen
   function roomPresence() {
     var R = G._room;
-    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0, wa: Math.round(roomMyAlpha(R) * 10), fw: R.fwn || 0, ln: R.ln || 0, lv: R.lamp === 0 ? 0 : 1, em: R.em || 0, en: R.en || 0, cr: (R.cr && R.cr.length) ? R.cr.map(function (e) { return [e[0], Math.round(roomTsec() - e[1])]; }) : 0 };
+    return { x: Math.round(R.x), y: Math.round(R.y), vx: Math.round(R.vx * 10) / 10, vy: Math.round(R.vy * 10) / 10, f: R.f, rn: Math.round(R.run * 10) / 10, og: R.og ? 1 : 0, sq: Math.round(R.sq * 100) / 100, bl: R.bl > 0 ? 1 : 0, pn: R.pn || 0, hd: (R.go && R.gt > 8) ? 1 : 0, bb: R._bub ? 1 : 0, wa: Math.round(roomMyAlpha(R) * 10), fw: R.fwn || 0, ln: R.ln || 0, lv: R.lamp === 0 ? 0 : 1, em: R.em || 0, en: R.en || 0, cr: (R.cr && R.cr.length) ? R.cr.map(function (e) { return [e[0], Math.round(roomTsec() - e[1])]; }) : 0 };
   }
 
   // wie weit die Figur ueber ihre Hitbox (48 px) hinausragt: darueber muss das Namensschild sitzen
@@ -10980,7 +10982,7 @@
     var tgt = maxCam <= 0 ? maxCam / 2 : Math.max(0, Math.min(maxCam, _rgx - VIEW_W / 2));
     R.cam = (R.cam == null || Math.abs(R.cam - tgt) > 600) ? tgt : R.cam + (tgt - R.cam) * 0.12;
     var cam = R.cam; cxCache = cam;
-    var tgY = Math.max(ROOM_TOP, Math.min(0, ((LP.on && LP.rgy != null) ? LP.rgy : R.y + 24) - VIEW_H * 0.62));
+    var tgY = Math.max(ROOM_TOP, Math.min(0, ((LP.on && LP.rgy != null) ? LP.rgy - VIEW_H * 0.56 : R.y + 24 - VIEW_H * 0.62)));
     R.camY = (R.camY == null) ? tgY : R.camY + (tgY - R.camY) * 0.1;
     roomDrawBg(R, cam);
     roomQBegin();
@@ -11019,9 +11021,11 @@
     roomQFlush();
     roomDrawFront(R);
     roomDrawParty(R);
+    if (LP.on) { try { lpRoomOver(R); } catch (e) { } }
     R.pr = null;
     ctx.restore();
     try { roomDrawRain(R, cam, 0, 1); } catch (e) { window.__rtErr = e; }
+    if (LP.on) { try { lpRoomMarks(R, cam); } catch (e) { } }
   }
   // (Umziehen: einfach in den Schrank hineinlaufen, siehe updateRoom)
 
@@ -11538,7 +11542,8 @@
       }
     }
     var ps = L.pipes || [], on = null, cxp = p.x + p.w / 2;
-    if (p._wLock && (!p.onGround || Math.abs(p.vx) > 1.4)) p._wLock = false;
+    if (p._wHold) { if (Math.abs(p.vx) > 1.4 || p.vy < -3) p._wHold = false; else p._wLock = true; }
+    if (p._wLock && !p._wHold && (!p.onGround || Math.abs(p.vx) > 1.4)) p._wLock = false;
     for (i = 0; i < ps.length; i++) {
       var pp = ps[i];
       if (p.onGround && cxp > pp.x + 8 && cxp < pp.x + pp.w - 8 && Math.abs(p.y + p.h - pp.y) < 3) on = pp;
@@ -13921,7 +13926,7 @@
       try { audio.fanfare(); } catch (e) { }
       var el = document.getElementById("lifeUp"), ch = document.getElementById("heartsBar") || heartsEl;
       if (el && el.parentNode !== document.body) document.body.appendChild(el);
-      if (el) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); }
+      if (el) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); clearTimeout(G._luT); G._luT = setTimeout(function () { try { el.classList.remove("go"); } catch (e) { } }, 2300); }
       if (ch) { ch.classList.remove("pulse"); void ch.offsetWidth; ch.classList.add("pulse"); }
       for (var i = 0; i < 18; i++) burst(p.x + p.w / 2, p.y + p.h / 2, i % 2 ? "#FF5A66" : "#FFD6D0", 3, 1.8);
       floatText(p.x + p.w / 2, p.y - 30, _hFull ? "Herzen voll!" : "+1 Herz!", "#FFB3B8");
@@ -15835,9 +15840,22 @@
         "#map #nmSheet .nm-go{grid-column:3;grid-row:1/span 4;height:58px;border-radius:29px;align-self:center}" +
         "#map #nmSheet{grid-template-columns:minmax(180px,250px) 1fr 200px 34px;column-gap:16px}" +
         "#map #nmSheet .nm-x{position:static;grid-column:4;grid-row:1;align-self:start;justify-self:end;width:32px;height:32px;background:rgba(255,255,255,.1);border:0}" +
-        "html body.nmNoBar #map #nmSheet{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 44px)}" +
+        "html body.nmNoBar #map #nmSheet{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 72px)}" +
       "}" +
-      "body.lpSheet #lpBar,body.lpSheet #lpTip{opacity:0!important;pointer-events:none}";
+      "body.lpSheet #lpBar,body.lpSheet #lpTip{opacity:0!important;pointer-events:none}" +
+      // offenes Level-Fenster: der Boden (Lava, Sumpf ...) wird darunter ruhig und dunkel, das Fenster steht frei
+      "#map::after{content:'';position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(to top,rgba(6,8,10,.86),rgba(6,8,10,.6) 50%,rgba(6,8,10,0));opacity:0;transition:opacity .35s ease;pointer-events:none;z-index:4}" +
+      "#map:has(#nmSheet.on)::after{opacity:1}" +
+      // Level-Titel (nach dem Kameraflug): weiches dunkles Band dahinter, damit er auf jeder Welt gut lesbar ist
+      "html body #intro.cine{padding-top:15vh!important}" +
+      "html body #intro.cine .card{position:relative;isolation:isolate;gap:8px!important;padding:20px 8vw 24px!important;overflow:visible!important;max-width:min(94vw,1100px)!important;width:auto!important;max-height:none!important;animation:introCardIn .9s cubic-bezier(.2,.8,.2,1) both}" +
+      "html body #intro.cine .card::before{content:'';position:absolute;left:-34vw;right:-34vw;top:-18px;bottom:-22px;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(8,11,13,0),rgba(8,11,13,.66) 32%,rgba(8,11,13,.66) 68%,rgba(8,11,13,0));-webkit-mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent);animation:introBandIn 1s cubic-bezier(.2,.8,.2,1) both}" +
+      "html body #intro.cine h2{max-width:none!important;font-size:clamp(2.1rem,3.8vw + 1rem,3.9rem)!important;letter-spacing:-.025em!important;text-shadow:0 2px 22px rgba(0,0,0,.55),0 1px 2px rgba(0,0,0,.6)!important}" +
+      "html body #intro.cine h2::after{width:44px!important;height:3px!important;margin:12px auto 0!important}" +
+      "html body #intro.cine .kicker{font-size:.78rem!important;letter-spacing:.34em!important;text-shadow:0 1px 8px rgba(0,0,0,.6)}" +
+      "@keyframes introBandIn{from{opacity:0;transform:scaleX(.35)}to{opacity:1;transform:none}}" +
+      "@keyframes introCardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}" +
+      "@media (prefers-reduced-motion:reduce){html body #intro.cine .card,html body #intro.cine .card::before{animation:none}}";
     document.head.appendChild(st);
   }
   function fsIs() { var d = document; return !!(d.fullscreenElement || d.webkitFullscreenElement); }
@@ -15909,6 +15927,7 @@
   // Wartezimmer. Sichtbar ist nur dieses Fenster: die Kamera haelt alle im Bild, der Bildrand haelt alle zusammen.
   var LP = { on: false, kids: [], p1: -1, hub: null, save: null, gx: null, gy: null, lead: null, hold: {}, prevB: {}, barT: 0, el: null, tip: null, sig: "", lostT: {} };
   var LP_MAX_KIDS = 3;
+  var LP_FITV = 330;   // so weit duerfen Spieler uebereinander stehen und passen noch gemeinsam ins Bild
   function lpHub() {
     var H = window.__rexLP;
     if (H && H.mem) return H;
@@ -16068,18 +16087,20 @@
   }
   // gemeinsamer Bildausschnitt: Mitte zwischen den aeussersten lebenden Dinos (Spieler 1 = Anfuehrer, wenn's zu hoch/tief auseinandergeht)
   function lpGroup() {
-    if (!G.level || !(G.state === "play" || G.state === "boss" || G.state === "paused")) { LP.gx = LP.gy = null; LP.lead = null; return; }
+    if (!G.level || !(G.state === "play" || G.state === "boss" || G.state === "paused")) { LP.gx = LP.gy = null; LP.lead = null; LP.gyR = null; return; }
     var pts = [], p = G.player;
-    if (p && !p.dead && !p.ghost && !p.out) pts.push({ x: p.x, y: p.y, tag: NET.myTag, s: 1 });
+    if (p && !p.dead && !p.ghost && !p.out) pts.push({ x: p.x, y: p.y, tag: NET.myTag, s: 1, og: !!p.onGround && !p._bub, bb: !!p._bub });
     LP.kids.forEach(function (k) {
       var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex) return;
       if (pe.d.dead || pe.d.gh || pe.d.out) return;
       if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
-      pts.push({ x: pe.d.x, y: pe.d.y, tag: pe.tag, s: k.slot });
+      pts.push({ x: pe.d.x, y: pe.d.y, tag: pe.tag, s: k.slot, og: !!pe.d.og && !pe.d.bb, bb: !!pe.d.bb });
     });
-    if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; LP.ptsX = null; return; }
+    if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; LP.ptsX = null; LP.ptsY = null; LP.va = null; LP.vAnc = null; LP.gyR = null; return; }
     pts.sort(function (a, b) { return a.s - b.s; });
     LP.ptsX = pts.map(function (q) { return { tag: q.tag, x: q.x }; });
+    LP.ptsY = pts.map(function (q) { return { tag: q.tag, y: q.y }; });
+    LP.va = null;
     // Florians Dino-Zimmer (unter dem Level): die Gruppe geht mit dem, der zuletzt rein- oder rausgegangen ist
     var sr = G.level.secR, nIn = 0, ld = pts[0];
     pts.forEach(function (q) {
@@ -16091,11 +16112,23 @@
     LP.split = nIn > 0 && nIn < pts.length;
     if (LP.split && LP.mover) pts.forEach(function (q) { if (q.tag === LP.mover) ld = q; });
     LP.lead = { x: ld.x, y: ld.y, tag: ld.tag };
-    if (LP.split) { LP.gx = ld.x + 21; LP.gy = ld.y + 24; return; }
+    if (LP.split) { LP.gx = ld.x + 21; LP.gy = ld.y + 24; LP.gyR = null; return; }
     var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
-    pts.forEach(function (q) { mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
+    pts.forEach(function (q) { if (q.bb) return; mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
     var tx = (mnx + mxx) / 2 + 21;
-    var ty = (mxy - mny > VIEW_H * 0.55) ? LP.lead.y + 24 : (mny + mxy) / 2 + 24;
+    var ty;
+    if (mxy - mny <= LP_FITV) { ty = (mny + mxy) / 2 + 24; LP.vAnc = null; LP.gyR = { top: mny, bot: mxy }; }
+    else {   // passt nicht mehr uebereinander ins Bild: wer unten steht, nimmt die anderen mit (Fallen wird nie gestoppt)
+      var an = null;
+      pts.forEach(function (q) { if (q.og && (!an || q.y > an.y)) an = q; });
+      if (!an && LP.vAnc) pts.forEach(function (q) { if (q.tag === LP.vAnc) an = q; });
+      if (!an) { an = pts[0]; pts.forEach(function (q) { if (q.y > an.y) an = q; }); }
+      LP.vAnc = an.tag;
+      LP.va = { x: an.x, y: an.y, tag: an.tag, og: !!an.og };
+      LP.lead = { x: an.x, y: an.y, tag: an.tag };
+      ty = an.y - 110;   // der unten Stehende steht unten im Bild, darueber bleibt moeglichst viel sichtbar
+      LP.gyR = { top: an.y - 900, bot: an.y };
+    }
     if (LP.gx == null || Math.abs(tx - LP.gx) > 700) LP.gx = tx; else LP.gx += (tx - LP.gx) * 0.25;
     LP.gy = ty;
   }
@@ -16104,10 +16137,10 @@
     if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
     var H = LP.hub, pads = lpPadMap();
     lpGroup();
-    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split, xs: LP.split ? null : LP.ptsX } : null;
+    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split, xs: LP.split ? null : LP.ptsX, ys: LP.split ? null : LP.ptsY, va: LP.split ? null : LP.va } : null;
     H.ps = (G.state === "paused");
     lpRoomGroup();
-    H.rcam = (G.state === "lobby" && G._room && G._room.cam != null) ? { lo: G._room.cam, hi: G._room.cam + VIEW_W, xs: LP.rxs } : null;
+    H.rcam = (G.state === "lobby" && G._room && G._room.cam != null) ? { lo: G._room.cam, hi: G._room.cam + VIEW_W, top: G._room.camY || 0, bot: (G._room.camY || 0) + VIEW_H, xs: LP.rxs, ys: LP.rys, va: LP.rva } : null;
     if (!LP.guest && LP.wq && LP.wq.length && G.state === "lobby" && elCustom.hidden) lpGuestOpen(LP.wq.shift());
     // X auf einem freien Controller = mitspielen
     var asg = {}; if (LP.p1 >= 0) asg[LP.p1] = 1; LP.kids.forEach(function (k) { asg[k.pad] = 1; });
@@ -16142,13 +16175,20 @@
   function lpRoomGroup() {
     var R = G._room;
     if (G.state !== "lobby" || !R) { LP.rgx = LP.rgy = null; return; }
-    var xs = [], ys = [], tx = [];
-    if (!R.go) { xs.push(R.x); ys.push(R.y); tx.push({ tag: NET.myTag, x: R.x }); }
-    LP.kids.forEach(function (k) { var pe = lpKidPeer(k), m = pe && pe.rm; if (!m || pe.ph !== "lobby" || m.hd) return; xs.push(m.x); ys.push(m.y); tx.push({ tag: pe.tag, x: m.x }); });
-    LP.rxs = tx;
-    if (xs.length < 2) { LP.rgx = LP.rgy = null; return; }
-    var mn = Math.min.apply(null, xs), mx = Math.max.apply(null, xs), sy = 0; ys.forEach(function (y) { sy += y; });
-    LP.rgx = (mn + mx) / 2 + 21; LP.rgy = sy / ys.length + 24;
+    var xs = [], ys = [], tx = [], ty = [], ps = [];
+    if (!R.go) { xs.push(R.x); ys.push(R.y); tx.push({ tag: NET.myTag, x: R.x }); ty.push({ tag: NET.myTag, y: R.y }); ps.push({ tag: NET.myTag, x: R.x, y: R.y, og: !!R.og && !R._bub }); }
+    LP.kids.forEach(function (k) { var pe = lpKidPeer(k), m = pe && pe.rm; if (!m || pe.ph !== "lobby" || m.hd) return; xs.push(m.x); ys.push(m.y); tx.push({ tag: pe.tag, x: m.x }); ty.push({ tag: pe.tag, y: m.y }); ps.push({ tag: pe.tag, x: m.x, y: m.y, og: !!m.og && !m.bb }); });
+    LP.rxs = tx; LP.rys = ty; LP.rva = null;
+    if (xs.length < 2) { LP.rgx = LP.rgy = null; LP.rAnc = null; return; }
+    var mn = Math.min.apply(null, xs), mx = Math.max.apply(null, xs), myy = Math.min.apply(null, ys), mxy = Math.max.apply(null, ys);
+    LP.rgx = (mn + mx) / 2 + 21;
+    if (mxy - myy <= LP_FITV) { LP.rgy = (myy + mxy) / 2 + 24; LP.rAnc = null; return; }
+    var an = null;   // zu weit uebereinander (Baumhaus, Regale): wer unten steht, nimmt die anderen mit
+    ps.forEach(function (q) { if (q.og && (!an || q.y > an.y)) an = q; });
+    if (!an && LP.rAnc) ps.forEach(function (q) { if (q.tag === LP.rAnc) an = q; });
+    if (!an) { an = ps[0]; ps.forEach(function (q) { if (q.y > an.y) an = q; }); }
+    LP.rAnc = an.tag; LP.rva = { x: an.x, y: an.y, tag: an.tag, og: !!an.og };
+    LP.rgy = an.y - 110;
   }
   // Kleiderschrank fuer Spieler 2-4: das Umzieh-Menue erscheint auf dem Bildschirm, bedient mit dem Controller dieses Spielers
   function lpGuestOpen(w) {
@@ -16209,11 +16249,195 @@
     if (!n || mx - mn > span) return null;
     return { lo: mx - span, hi: mn + span };
   }
+  // ---- oben/unten zusammenhalten ----
+  // nach oben: unsichtbare Decke (wie die Bildraender an der Seite) - niemand springt den anderen aus dem Bild davon
+  function lpCeil(o, ys) {
+    if (!ys || o.vy >= 0) return;
+    var mx = -1e9, n = 0;
+    ys.forEach(function (q) { if (q.tag === NET.myTag) return; n++; mx = Math.max(mx, q.y); });
+    if (!n) return;
+    var lim = mx - LP_FITV + 6;
+    if (o.y < lim && o.y - o.vy >= lim - 2) { o.y = lim; o.vy = 0; }
+  }
+  // nach unten kann man nicht stoppen: wer fällt, darf fallen. Wer dann oben oder unten aus dem Bild steht (und Boden unter
+  // den Fuessen hat), schwebt nach kurzer Zeit in einer Seifenblase zu dem, der unten steht
+  function lpVOff(o, c, va, wait) {
+    var og = (o.og != null) ? o.og : o.onGround;
+    var off = o.y + 24 < c.top + 6 || o.y + 24 > c.bot - 6;   // mehr als halb aus dem Bild
+    if (!off) { o._lpV = 0; o._lpV2 = 0; return false; }
+    if (va && va.tag !== NET.myTag && va.og && og) o._lpV = (o._lpV || 0) + 1;
+    else if (!va && og && c.lead && c.lead.tag !== NET.myTag) { o._lpV2 = (o._lpV2 || 0) + 1; if (o._lpV2 > 240) { o._lpV2 = 0; va = { x: c.lead.x, y: c.lead.y, tag: c.lead.tag, og: true }; o._lpV = wait + 1; } }   // Notfall: zu lange weg
+    if (o._lpV > wait && va && va.tag !== NET.myTag && va.og) {
+      o._lpV = 0;
+      o._bub = { fx: o.x, fy: o.y, tx: va.x, ty: va.y - 40, t: 0, sd: (o.x < va.x ? -1 : 1) };
+      try { audio.pop(); } catch (e) { }
+    }
+    return true;
+  }
+  function lpBubStep(o, va, w) {
+    var b = o._bub; b.t++;
+    if (va && va.tag !== NET.myTag) { b.tx = va.x + b.sd * 16; b.ty = va.y - 40; }
+    var u = Math.min(1, b.t / 60), e = u * u * (3 - 2 * u);
+    o.x = b.fx + (b.tx - b.fx) * e; o.y = b.fy + (b.ty - b.fy) * e - Math.sin(u * Math.PI) * 40;
+    o.vx = 0; o.vy = 0;
+    if (o.invuln != null) o.invuln = Math.max(o.invuln || 0, 70);
+    if (u >= 1) {
+      o._bub = null; o._lpV = 0; o._lpOff = 0;
+      if (o.safeX != null) { o.safeX = o.x; o.safeY = o.y; }
+      if (o === G.player) { o._wHold = true; o._pst = 0; }
+      try { audio.pop(); } catch (e) { }
+    }
+  }
+  // ---- Zeichnen (nur Hauptfenster) ----
+  // gemessene Groesse der gezeichneten Figuren (halbe Breite, halbe Hoehe der Blase, halbe Figurenhoehe)
+  var LP_BD = { rex: [76, 46, 34], spino: [64, 43, 32], langhals: [146, 88, 63], anky: [72, 43, 18], jesus: [32, 34, 20] }, LP_POPS = [], LP_BBW = {};
+  function lpBubDim(ch) {   // Blase passend zur Figur: Langi gross, Jesus klein, Anky breit
+    var b = LP_BD[ch || "rex"] || LP_BD.rex;
+    return { r: Math.max(b[0], b[1]), rx: b[0], ry: b[1], dy: 48 - Math.max(b[2], b[1] * 0.82) };
+  }
+  function lpBubble(x, y, t, ch) {   // Seifenblase um eine Figur (x = Mitte, y = Mitte der Hitbox)
+    var d = lpBubDim(ch), cy = y + d.dy - 24, w = Math.sin(t * 5.2) * 0.035;
+    var rx = d.rx * (1 + w), ry = d.ry * (1 - w), r = Math.max(rx, ry);
+    ctx.save();
+    // Koerper: fast durchsichtig, Rand etwas kraeftiger (wie echte Seifenhaut)
+    var g = ctx.createRadialGradient(x - rx * 0.25, cy - ry * 0.3, r * 0.05, x, cy, r);
+    g.addColorStop(0, "rgba(255,255,255,.10)"); g.addColorStop(0.72, "rgba(210,240,255,.05)"); g.addColorStop(0.93, "rgba(200,235,255,.20)"); g.addColorStop(1, "rgba(235,250,255,.42)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+    // schillernder Rand: Farben wandern langsam um die Blase
+    var cols = ["rgba(255,120,200,.55)", "rgba(255,220,120,.5)", "rgba(120,255,200,.5)", "rgba(110,190,255,.55)", "rgba(200,140,255,.5)"];
+    ctx.lineWidth = Math.max(1.6, r * 0.045); ctx.lineCap = "round";
+    for (var k = 0; k < cols.length; k++) {
+      var a0 = t * 0.9 + k * (Math.PI * 2 / cols.length);
+      ctx.strokeStyle = cols[k]; ctx.beginPath(); ctx.ellipse(x, cy, rx - 1, ry - 1, 0, a0, a0 + Math.PI * 2 / cols.length * 0.8); ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2); ctx.stroke();
+    // Lichter: grosses Fenster oben links, kleiner Punkt, Gegenlicht unten rechts
+    ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.beginPath(); ctx.ellipse(x - rx * 0.45, cy - ry * 0.5, rx * 0.17, ry * 0.08, -0.7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.7)"; ctx.beginPath(); ctx.arc(x - rx * 0.2, cy - ry * 0.66, Math.max(1.6, r * 0.035), 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.35)"; ctx.lineWidth = Math.max(1.5, r * 0.04); ctx.beginPath(); ctx.ellipse(x, cy, rx * 0.8, ry * 0.8, 0, 0.15 * Math.PI, 0.38 * Math.PI); ctx.stroke();
+    ctx.restore();
+  }
+  function lpPopAdd(x, y, ch) {   // Blase platzt: Ring + Tropfen + Hautfetzen
+    var d = lpBubDim(ch), dr = [];
+    for (var k = 0; k < 12; k++) { var a = k / 12 * Math.PI * 2 + Math.random() * 0.3, sp = 2.2 + Math.random() * 2.4; dr.push({ a: a, sp: sp, s: 1.6 + Math.random() * 2.2 }); }
+    LP_POPS.push({ x: x, y: y + d.dy - 24, rx: d.rx, ry: d.ry, t: 0, dr: dr });
+    if (LP_POPS.length > 8) LP_POPS.shift();
+  }
+  function lpPopsDraw() {
+    for (var i = LP_POPS.length - 1; i >= 0; i--) {
+      var P = LP_POPS[i]; P.t++;
+      var u = P.t / 26; if (u >= 1) { LP_POPS.splice(i, 1); continue; }
+      ctx.save();
+      // Haut reisst: kurze Bogenstuecke fliegen auseinander
+      var e = 1 - Math.pow(1 - u, 2), sc = 1 + e * 0.35;
+      ctx.globalAlpha = (1 - u) * 0.9; ctx.lineWidth = 2; ctx.lineCap = "round";
+      for (var k = 0; k < 6; k++) {
+        var a0 = k * Math.PI / 3 + 0.2 + e * 0.5;
+        ctx.strokeStyle = k % 2 ? "rgba(255,200,240,.9)" : "rgba(190,240,255,.95)";
+        ctx.beginPath(); ctx.ellipse(P.x, P.y, P.rx * sc, P.ry * sc, 0, a0, a0 + 0.55 * (1 - u)); ctx.stroke();
+      }
+      // Tropfen spritzen nach aussen und fallen
+      ctx.fillStyle = "rgba(225,248,255,.95)";
+      P.dr.forEach(function (q) {
+        var dd = q.sp * P.t, px = P.x + Math.cos(q.a) * (P.rx * 0.9 + dd), py = P.y + Math.sin(q.a) * (P.ry * 0.9 + dd) + 0.09 * P.t * P.t;
+        ctx.beginPath(); ctx.arc(px, py, q.s * (1 - u * 0.6), 0, Math.PI * 2); ctx.fill();
+      });
+      // kurzer heller Blitz in der Mitte
+      if (u < 0.3) { ctx.globalAlpha = (0.3 - u) * 2; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.ellipse(P.x, P.y, P.rx * (0.6 + u), P.ry * (0.6 + u), 0, 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+  }
+  function lpBubTrack(list) {   // merkt, wann eine Blase verschwindet -> Platzen zeigen
+    list.forEach(function (q) {
+      var was = LP_BBW[q.id];
+      if (was && !q.bb && !q.gone) lpPopAdd(was.x, was.y, q.ch);
+      LP_BBW[q.id] = q.bb ? { x: q.x + 21, y: q.y + 24 } : null;
+    });
+  }
+  function lpTagPill(x, y, nm, col) {   // Namensschild wie bei den Mitspielern
+    ctx.save();
+    ctx.font = "700 12px 'Nunito', sans-serif"; ctx.textAlign = "center";
+    var tw = ctx.measureText(nm).width;
+    ctx.fillStyle = "rgba(20,12,8,.6)";
+    if (typeof rr === "function") { rr(x - tw / 2 - 5, y - 12, tw + 10, 16, 5); ctx.fill(); } else ctx.fillRect(x - tw / 2 - 5, y - 12, tw + 10, 16);
+    ctx.fillStyle = col; ctx.fillText(nm, x, y);
+    ctx.restore();
+  }
+  function lpAllPlayers() {   // alle Spieler mit Position (Level)
+    var out = [], p = G.player;
+    if (p) out.push({ id: 'me', me: true, x: p.x, y: p.y, nm: heroName(), col: myColor().a, bb: !!p._bub, ch: p.char, gone: !!(p.dead || p.ghost || p.out) });
+    LP.kids.forEach(function (k) {
+      var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex) return;
+      if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
+      var ip = null; for (var key in NET.peers) if (NET.peers[key] === pe) ip = (typeof _rInterp !== "undefined") ? _rInterp[key] : null;   // dort, wo die Figur gerade gezeichnet wird
+      out.push({ id: 'k' + k.slot, me: false, x: ip ? ip.x : pe.d.x, y: ip ? ip.y : pe.d.y, nm: pe.nm || ("Spieler " + k.slot), col: (DINO_COLORS[pe.co] || DINO_COLORS[1]).a, bb: !!pe.d.bb, ch: pe.ch, gone: !!(pe.d.dead || pe.d.gh || pe.d.out) });
+    });
+    return out;
+  }
+  function lpOver() {   // im Level (Weltkoordinaten): Namensschild fuer Spieler 1 + Blasen
+    if (!LP.on || !LP.kids.length || G.state === "opening" || G.state === "outro" || G.state === "river") return;
+    var p = G.player, all = lpAllPlayers();
+    lpBubTrack(all); all.forEach(function (q) { if (q.bb) lpBubble(q.x + 21, q.y + 24, G.time || 0, q.ch); }); lpPopsDraw();
+    if (p && !p.dead && !p.ghost && !p.out && !(p.koT > 0)) {
+      var tl = tagLift(p.char), ty = p.y - 12 - tl;
+      all.forEach(function (q) { if (!q.me && !q.gone && Math.abs(q.x - p.x) < 70 && Math.abs((q.y - tagLift(q.ch)) - (p.y - tl)) < 20) ty = Math.min(ty, q.y - 12 - tagLift(q.ch) - 19); });   // stehen zwei aufeinander: Schilder uebereinander statt ineinander
+      lpTagPill(p.x + 21, ty, heroName(), myColor().a);
+    }
+  }
+  function lpEdge(list, cx, cy) {   // Bildschirm-Koordinaten: wer oben/unten aus dem Bild ist, zeigt sich am Rand
+    list.forEach(function (q) {
+      if (q.gone) return;
+      var sx = q.x + 21 - cx, top = q.y - cy, up = top + 48 < 0, dn = top > VIEW_H;
+      if (!up && !dn) return;
+      sx = Math.max(46, Math.min(VIEW_W - 46, sx));
+      var y = up ? 58 : VIEW_H - 22;
+      ctx.save();
+      ctx.font = "800 12px 'Nunito', sans-serif"; ctx.textAlign = "center";
+      var t = q.nm, tw = ctx.measureText(t).width + 30, h = 22;
+      ctx.fillStyle = "rgba(14,18,20,.72)";
+      if (typeof rr === "function") { rr(sx - tw / 2, y - h / 2, tw, h, 11); ctx.fill(); } else ctx.fillRect(sx - tw / 2, y - h / 2, tw, h);
+      ctx.strokeStyle = q.col; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = q.col;
+      var ax = sx - tw / 2 + 11, ay = y;   // kleiner Pfeil nach oben/unten
+      ctx.beginPath();
+      if (up) { ctx.moveTo(ax - 5, ay + 3); ctx.lineTo(ax + 5, ay + 3); ctx.lineTo(ax, ay - 4); }
+      else { ctx.moveTo(ax - 5, ay - 3); ctx.lineTo(ax + 5, ay - 3); ctx.lineTo(ax, ay + 4); }
+      ctx.fill();
+      ctx.fillStyle = "#FFF6E6"; ctx.fillText(t, sx + 8, y + 4);
+      ctx.restore();
+    });
+  }
+  function lpMarks(cx, cy) {
+    if (!LP.on || !LP.kids.length || (G.state !== "play" && G.state !== "boss")) return;
+    lpEdge(lpAllPlayers(), cx, cy);
+  }
+  function lpRoomList() {
+    var R = G._room, out = [];
+    if (R && !R.go) out.push({ id: 'me', x: R.x, y: R.y, nm: NET.name || "Rexy", col: myColor().a, bb: !!R._bub, ch: NET.charType });
+    LP.kids.forEach(function (k) { var pe = lpKidPeer(k), m = pe && pe.rm; if (!m || pe.ph !== "lobby" || m.hd) return; var ri = pe._rri || m; out.push({ id: 'k' + k.slot, ch: pe.ch, x: ri.x, y: ri.y, nm: pe.nm || ("Spieler " + k.slot), col: (DINO_COLORS[pe.co] || DINO_COLORS[1]).a, bb: !!m.bb }); });
+    return out;
+  }
+  function lpRoomOver(R) {   // Wartezimmer (Weltkoordinaten): Blasen
+    if (!LP.on || !LP.kids.length) return;
+    var rl = lpRoomList(); lpBubTrack(rl); rl.forEach(function (q) { if (q.bb) lpBubble(q.x + 21, q.y + 24, G.time || (performance.now() / 1000), q.ch); }); lpPopsDraw();
+  }
+  function lpRoomMarks(R, cam) {
+    if (!LP.on || !LP.kids.length) return;
+    lpEdge(lpRoomList(), cam, R.camY || 0);
+  }
+  function lpAnyRage() {   // Wutmusik, sobald irgendein Spieler am Laptop den Wutknochen hat (nur einmal)
+    if (!LP.on) return false;
+    for (var i = 0; i < LP.kids.length; i++) { var pe = lpKidPeer(LP.kids[i]); if (pe && pe.d && pe.d.rg && pe.lvl === G.levelIndex && (pe.ph === "play" || pe.ph === "boss")) return true; }
+    return false;
+  }
   function lpAfterStep() {
     var H = LP.on ? LP.hub : (LPC ? LPC.hub : null);
     if (H && G.state === "lobby" && G._room && H.rcam) {   // Wartezimmer: niemand laeuft aus dem Bild
       var RR = G._room;
+      if (RR._bub) { lpBubStep(RR, H.rcam.va, 42); return; }
       if (!RR.go) {
+        if (lpVOff(RR, H.rcam, H.rcam.va, 90)) return;
+        lpCeil(RR, H.rcam.ys);
         var rsp = lpSpan(H.rcam.xs, VIEW_W - 46 - 64 - 42 - 24);   // wer wegläuft, bleibt am Rand stehen – die anderen werden nicht mitgezogen
         if (rsp) { if (RR.x > rsp.hi) { RR.x = rsp.hi; if (RR.vx > 0) RR.vx = 0; } else if (RR.x < rsp.lo) { RR.x = rsp.lo; if (RR.vx < 0) RR.vx = 0; } }
         var l0 = H.rcam.lo + 46, h0 = H.rcam.hi - 64 - 42;   // Platz fuer Schwanz, Kopf und Namensschild
@@ -16230,12 +16454,19 @@
       var L0 = c.lead;
       if (L0 && L0.tag !== NET.myTag && (Math.abs(p.y - L0.y) > 300 || Math.abs(p.x - L0.x) > 500)) {
         p._lpOff = (p._lpOff || 0) + 1;
-        if (p._lpOff > 30) { p._lpOff = 0; p.x = L0.x; p.y = L0.y - 6; p.vx = 0; p.vy = 0; p.invuln = Math.max(p.invuln || 0, 90); try { burst(p.x + p.w / 2, p.y + p.h / 2, "#CDEBB0", 14, 1.4); } catch (e) { } }
+        if (p._lpOff > 30) { p._lpOff = 0; p.x = L0.x; p.y = L0.y - 6; p.vx = 0; p.vy = 0; p._wHold = true; p._pst = 0; p.invuln = Math.max(p.invuln || 0, 90); try { burst(p.x + p.w / 2, p.y + p.h / 2, "#CDEBB0", 14, 1.4); } catch (e) { } }
         return;
       }
     }
-    var far = p.x < lo - 240 || p.x > hi + 240 || p.y + p.h < c.top - 160 || p.y > c.bot + 80;
+    if (p._bub) { lpBubStep(p, c.va, p.w); return; }
+    var farX = p.x < lo - 240 || p.x > hi + 240;
+    if (!farX && lpVOff(p, c, c.va, 70)) {   // oben/unten aus dem Bild: schwebt gleich in einer Blase zur Gruppe
+      if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; } else if (p.x > hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
+      return;
+    }
+    var far = farX || p.y > c.bot + 700;
     if (!far) {
+      lpCeil(p, c.ys);
       var sp = lpSpan(c.xs, (c.hi - c.lo) - 34 - 40 - p.w - 24);   // wer wegläuft, bleibt am Bildrand stehen – die anderen werden nicht mitgezogen
       if (sp) { if (p.x > sp.hi) { p.x = sp.hi; if (p.vx > 0) p.vx = 0; } else if (p.x < sp.lo) { p.x = sp.lo; if (p.vx < 0) p.vx = 0; } }
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
@@ -16247,7 +16478,7 @@
     var L = c.lead;
     if (p._lpOff > 80 && L && L.tag !== NET.myTag) {
       p._lpOff = 0;
-      p.x = L.x; p.y = L.y - 6; p.vx = 0; p.vy = 0; p.invuln = Math.max(p.invuln || 0, 90);
+      p.x = L.x; p.y = L.y - 6; p.vx = 0; p.vy = 0; p._wHold = true; p._pst = 0; p.invuln = Math.max(p.invuln || 0, 90);
       try { burst(p.x + p.w / 2, p.y + p.h / 2, "#CDEBB0", 14, 1.4); floatText(p.x + p.w / 2, p.y - 16, "hergeholt!", "#CDEBB0"); } catch (e) { }
     }
   }
@@ -16492,10 +16723,12 @@
     drawParticles();
     drawRemoteDinos();
     drawChar();
+    if (LP.on) { try { lpOver(); } catch (e) { } }
     drawFloaties();
     drawPipes();
     drawPitLava(cx, cy, true);
     ctx.restore();
+    if (LP.on) { try { lpMarks(cx, cy); } catch (e) { } }
     var _pw = G.player && G.player.warp;
     if (_pw) { var _wa = _pw.ph === 0 ? Math.min(1, _pw.t / 26) : Math.max(0, 1 - _pw.t / 24); ctx.save(); ctx.setTransform(SX, 0, 0, SY, 0, 0); ctx.fillStyle = "rgba(6,4,10," + _wa.toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore(); }
 
@@ -19148,7 +19381,7 @@ if (!(LV.act && lvBouncerBody())) {
       ri.y += (pe.d.y - ri.y) * (_rk || 0.34);
       var _fk0 = pe._fk || (pe._fk = {}), _en = pe.d.en | 0;   // Fress-Zaehler des Partners: jedes Mal, wenn er steigt, kaut er einmal (auch ausserhalb des Bildes mitgezaehlt)
       if (_fk0._enSeen == null || _en < _fk0._enSeen || _en - _fk0._enSeen > 4) _fk0._enSeen = _en;
-      else if (_en > _fk0._enSeen) { _fk0._enSeen = _en; _fk0._rxEat = 56; }
+      else if (_en > _fk0._enSeen) { _fk0._enSeen = _en; _fk0._rxEat = 56; if (LP.on) { try { audio.eat(1); } catch (e) { } } }
       if (ri.x - cxCache > VIEW_W + 90 || ri.x - cxCache < -90) { _fk0._rxEat = 0; _fk0._rxGPrev = null; continue; }
 
       var faded = peerStale(pe);
@@ -21509,7 +21742,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   }
   function giCaption(txt, a, bar, full) {
     if (!txt || a <= 0.01) return;
-    var fs = Math.max(15, Math.min(30, VIEW_W / 24)), maxW = VIEW_W * 0.9, F = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
+    var fs = Math.max(15, Math.min(22, VIEW_W / 24, VIEW_H / 24)), maxW = Math.min(VIEW_W * 0.86, 760), F = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
     ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
     var ref = full || txt, lines;
     var fit = function (sz) { ctx.font = "700 " + sz + "px " + F; return ctx.measureText(ref).width; };
