@@ -1439,6 +1439,7 @@
     _prefs[k] = v;
     _lsSet(k, v); _ssSet(k, v);
     _nameSet(_prefs);
+    if (SL_KEYS && SL_KEYS.indexOf(k) >= 0) slMirror();   // aktiven Team-Spielstand mitschreiben
     // mirror progress changes to the cloud slot (debounced inside cloudPush)
     if (k.indexOf("rexi_") === 0 && k !== "rexi_pcode" && k !== "rexi_rz" && typeof cloudPush === "function") cloudPush();
   }
@@ -6600,7 +6601,7 @@
   }
 
   document.getElementById("playBtn").addEventListener("click", function () { openMap("sp"); });
-  if (document.getElementById("localBtn")) document.getElementById("localBtn").addEventListener("click", function () { lpStart(PAD.lastIdx); });
+  if (document.getElementById("localBtn")) document.getElementById("localBtn").addEventListener("click", function () { slOpen({ after: function () { lpStart(PAD.lastIdx); } }); });
   // resume the solo adventure straight into your furthest level
   function resumeAdventure() {
     G.mode = "sp"; NET.on = false; NET.role = "solo"; G._spectator = false; NET._mpPanel = false;
@@ -15866,7 +15867,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     return out;
   }
   function padDefault(ts) {
-    var pri = [".nm-go", "#nextBtn", "#resumeBtn", "#retryBtn", "#unlockNext", "#customDone", "#continueBtn", "#playBtn", ".btn.big", ".nm-node.cur", "#roomStart", ".btn"], i, j;
+    var pri = [".slPick.act", ".nm-go", "#nextBtn", "#resumeBtn", "#retryBtn", "#unlockNext", "#customDone", "#continueBtn", "#playBtn", ".btn.big", ".nm-node.cur", "#roomStart", ".btn"], i, j;
     for (i = 0; i < pri.length; i++) for (j = 0; j < ts.length; j++) if (ts[j].matches(pri[i])) return ts[j];
     return ts[0] || null;
   }
@@ -15951,7 +15952,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       var ua = navigator.userActivation;
       if (ua && !ua.hasBeenActive && !PAD.toldSound) { PAD.toldSound = true; sndHintShow(); }
     }
-    var roomPlay = G.state === "lobby" && !!G._room && (LP.on || !!LPC) && elCustom.hidden;
+    var roomPlay = G.state === "lobby" && !!G._room && (LP.on || !!LPC) && elCustom.hidden && !slIsOpen();
     var game = padGameplay() || roomPlay, dir0 = s.ax * s.ax + s.ay * s.ay > 0.25 || s.b[12] || s.b[13] || s.b[14] || s.b[15];
     // --- Spielen: wie Tastatur ---
     var L = game && (s.ax < -0.35 || s.b[PAD_B.LEFT]), R = game && (s.ax > 0.35 || s.b[PAD_B.RIGHT]);
@@ -15964,6 +15965,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
         if (down(PAD_B.R1)) lpCycleChar(1);
         if (down(PAD_B.TRI)) { PAD.emo = ((PAD.emo || 0) + 1) % 4; try { roomEmoteSend(PAD.emo); } catch (e) { } }
         if (down(PAD_B.OPT) && LP.on) lpRoomStart();
+        if (down(PAD_B.SHARE) && LP.on) slOpen({ lobby: true });
       } else {
         if (down(PAD_B.SQ) || down(PAD_B.R1) || down(PAD_B.R2) || down(PAD_B.O)) clubPressed();
         if (down(PAD_B.OPT) || down(PAD_B.PS) || down(PAD_B.SHARE)) { if (LPC) LPC.hub.reqPause(); else togglePause(); }
@@ -16474,7 +16476,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     });
     // Spieler 1: O lange halten im Wartezimmer = alle hoeren auf
     var g1 = pads[LP.p1];
-    lpHoldCheck("p1", lpBtn(g1, 1) && G.state === "lobby" && elCustom.hidden, function () { var rl = document.getElementById("roomLeave"); if (rl) rl.click(); });
+    lpHoldCheck("p1", lpBtn(g1, 1) && G.state === "lobby" && elCustom.hidden && !slIsOpen(), function () { var rl = document.getElementById("roomLeave"); if (rl) rl.click(); });
     if (++LP.barT % 6 === 0) lpBarSync();
   }
   // Wartezimmer: die Kamera zeigt die Mitte zwischen allen (die Figuren bleiben im Bild, siehe lpAfterStep)
@@ -16803,6 +16805,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
   }
   function lpChildTick() {
     var H = LPC.hub;
+    if ((LPC.slT = (LPC.slT || 0) + 1) % 30 === 1) { try { var _W = window.parent; if (_W && _W !== window && _W.__slGet) SL_KEYS.forEach(function (k) { var v = _W.__slGet(k); if (v != null) _prefs[k] = v; }); } catch (e) { } }   // aktiver Team-Spielstand kommt vom Hauptfenster
     if (G._room && G._room !== LPC.rm && G.state === "lobby") { LPC.rm = G._room; G._room.x += (LPC.slot - 1) * 56; }   // nicht alle auf einen Haufen
     if (H.ps && (G.state === "play" || G.state === "boss")) togglePause(true);
     else if (!H.ps && G.state === "paused") { G._soloPrompt = false; togglePause(); }
@@ -16895,6 +16898,13 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       LP.kids.slice().forEach(function (k) { if (k.slot === sl) { var nm = k.cfg && k.cfg.nm; lpDrop(k); toast((nm || ("Spieler " + sl)) + " ist ausgestiegen"); } });
     });
     LP.tip = document.createElement("div"); LP.tip.id = "lpTip"; document.body.appendChild(LP.tip);
+    var rs = document.getElementById("roomStart");   // Wartezimmer: Spielstand-Knopf (Maus) unter "Runde starten"
+    if (rs && !document.getElementById("roomSlot")) {
+      var sb = document.createElement("button"); sb.className = "btn ghost"; sb.id = "roomSlot"; sb.type = "button";
+      sb.addEventListener("click", function () { if (LP.on && G.state === "lobby") slOpen({ lobby: true }); });
+      rs.parentNode.insertBefore(sb, rs.nextSibling);
+      var st2 = document.createElement("style"); st2.textContent = "#roomSlot{display:none;margin-top:8px;width:100%;font-size:14px}body.lpOn #roomSlot{display:block}"; document.head.appendChild(st2);
+    }
   }
   function lpEsc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function lpCharName(ch, xm) { if (xm) return "Xmas-Rexy"; for (var i = 0; i < CHARS.length; i++) if (CHARS[i].id === ch) return CHARS[i].nm; return "Rexy"; }
@@ -16950,12 +16960,146 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       if (low !== b.classList.contains("lpLow")) b.classList.toggle("lpLow", low);
     }
     var tip = (st === "lobby")
-      ? "\u2715 Springen \u00b7 \u25B3 Gef\u00fchl \u00b7 <b>Schrank</b> = umziehen \u00b7 \u25CB halten: Aussteigen \u00b7 Spieler 1: <b>Options</b> = Los geht's"
+      ? "\u2715 Springen \u00b7 \u25B3 Gef\u00fchl \u00b7 <b>Schrank</b> = umziehen \u00b7 \u25CB halten: Aussteigen \u00b7 Spieler 1: <b>Options</b> = Los geht's \u00b7 <b>Create</b> = Spielstand"
       : "Spieler 1 w\u00e4hlt das Level \u00b7 \u25CB halten: Aussteigen";
     if (LP.tip.innerHTML !== tip) LP.tip.innerHTML = tip;
+    var _rsb = document.getElementById("roomSlot"); if (_rsb) { var _rt = "\uD83D\uDCBE Spielstand: " + (slActName() || "\u2013"); if (_rsb.textContent !== _rt) _rsb.textContent = _rt; }
     if (LP.tipK !== st) { LP.tipK = st; LP.tipT0 = Date.now(); }   // Steuerungs-Hinweis nur kurz nach dem Reinkommen, dann weg
     b.classList.toggle("lpTipOff", Date.now() - LP.tipT0 > 9000);
   }
+  // ======================= Spielstaende fuer das Team (Zusammen am Laptop) =======================
+  // Mehrere benannte Koop-Spielstaende im Browser (kein Server): Level, Sterne, freigeschaltete Figuren.
+  // Der aktive Spielstand wird bei jeder Aenderung automatisch mitgeschrieben; "Jetzt speichern" geht zusaetzlich.
+  var SL_KEYS = ["rexi_co", "rexi_co_unlocks", "rexi_stars_co"];
+  var SL = { el: null, open: false, mode: "list", opt: null, delId: null, busy: 0 };
+  function slAll() {
+    var o = null; try { o = JSON.parse(loadPref("rexi_slots", "") || "null"); } catch (e) { o = null; }
+    if (!o || !o.list || !o.list.push) o = { act: null, list: [] };
+    return o;
+  }
+  function slPut(o) { SL.busy++; try { savePref("rexi_slots", JSON.stringify(o)); } finally { SL.busy--; } }
+  function slFind(o, id) { for (var i = 0; i < o.list.length; i++) if (o.list[i].id === id) return o.list[i]; return null; }
+  function slSnap() { return { co: loadPref("rexi_co", "1"), cu: loadPref("rexi_co_unlocks", ""), sc: loadPref("rexi_stars_co", "{}") }; }
+  function slInit() {
+    var o = slAll();
+    if (!o.list.length) { var id = "s" + Date.now(); o.list.push({ id: id, nm: "Unsere Gruppe", t: Date.now(), d: slSnap() }); o.act = id; slPut(o); }
+    else if (!slFind(o, o.act)) { o.act = o.list[0].id; slPut(o); }
+    return o;
+  }
+  function slMirror() {   // aktuellen Koop-Fortschritt in den aktiven Spielstand schreiben
+    if (LPC || SL.busy) return;
+    var o = slAll(), s = slFind(o, o.act); if (!s) return;
+    s.d = slSnap(); s.t = Date.now(); slPut(o);
+  }
+  function slLoad(id) {
+    var o = slAll(), s = slFind(o, id); if (!s) return null;
+    o.act = id; slPut(o);
+    SL.busy++;
+    try {
+      savePref("rexi_co", ""); savePref("rexi_co", String(parseInt(s.d && s.d.co, 10) || 1));   // "" zuerst: der Level-Zaehler darf hier auch kleiner werden
+      savePref("rexi_co_unlocks", (s.d && s.d.cu) || "");
+      savePref("rexi_stars_co", (s.d && s.d.sc) || "{}");
+    } finally { SL.busy--; }
+    try { if (NET.on) netPush(); } catch (e) { }
+    return s;
+  }
+  function slStats(d) {
+    var lv = Math.max(1, Math.min(LEVEL_COUNT, parseInt(d && d.co, 10) || 1)), st = 0, fg = 0, o = {};
+    try { o = JSON.parse((d && d.sc) || "{}") || {}; } catch (e) { }
+    for (var k in o) { var m = o[k] | 0; st += (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1); }
+    ((d && d.cu) || "").split(",").forEach(function (x) { if (x) fg++; });
+    return { lv: lv, st: st, fg: fg };
+  }
+  function slEsc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function slIsOpen() { return !!SL.open; }
+  function slActName() { var o = slAll(), s = slFind(o, o.act); return s ? s.nm : ""; }
+  function slBuild() {
+    if (SL.el) return;
+    var st = document.createElement("style");
+    st.textContent =
+      "#slotBox{position:fixed;inset:0;z-index:2147482990;background:rgba(5,10,13,.9);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:26px;color:#F5F7F6;font-family:'Baloo 2',system-ui,sans-serif}" +
+      "#slotBox[hidden]{display:none}" +
+      "#slotBox h2{margin:0;font-size:28px;font-weight:800;letter-spacing:.01em}#slotBox .slSub{margin:-6px 0 4px;opacity:.75;font-size:14px;font-weight:700;text-align:center;max-width:520px}" +
+      "#slotBox .slList{display:flex;flex-direction:column;gap:10px;width:min(560px,92vw);max-height:52vh;overflow:auto;padding:4px}" +
+      "#slotBox .slRow{display:flex;gap:8px;align-items:stretch}" +
+      "#slotBox .slPick{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 18px;border-radius:18px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#F5F7F6;font:800 19px/1.1 'Baloo 2',system-ui,sans-serif;cursor:pointer}" +
+      "#slotBox .slPick small{font-size:13px;font-weight:700;opacity:.8}#slotBox .slPick.act{border-color:#C8FF3D;background:rgba(200,255,61,.12)}#slotBox .slPick.act b::after{content:'  \\2713 aktiv';font-size:12px;color:#C8FF3D}" +
+      "#slotBox .slDel{width:54px;border-radius:18px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#FFB4A6;font-size:20px;cursor:pointer}#slotBox .slDel:hover{background:#E1553C;color:#fff}" +
+      "#slotBox .slBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}" +
+      "#slotBox input{width:min(420px,86vw);font:800 20px/1.2 'Baloo 2',system-ui,sans-serif;text-align:center;padding:12px 14px;border-radius:16px;border:2px solid #C8FF3D;background:rgba(255,255,255,.08);color:#fff}";
+    document.head.appendChild(st);
+    var d = document.createElement("div"); d.id = "slotBox"; d.className = "confirmrow overlay"; d.hidden = true;
+    document.body.appendChild(d); SL.el = d;
+    d.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest("[data-a]") : null; if (!t) return;
+      var a = t.getAttribute("data-a"), id = t.getAttribute("data-id");
+      if (a === "pick") slChoose(id);
+      else if (a === "del") { SL.delId = id; SL.mode = "del"; slRender(); }
+      else if (a === "delYes") slDelete(SL.delId);
+      else if (a === "new") { SL.mode = "new"; slRender(); setTimeout(function () { var i = document.getElementById("slName"); if (i && !PAD.on) i.focus(); }, 30); }
+      else if (a === "make") slCreate();
+      else if (a === "save") { slMirror(); toast("Gespeichert: " + slActName()); slClose(); }
+      else if (a === "back") { if (SL.mode !== "list") { SL.mode = "list"; slRender(); } else slClose(); }
+    });
+    d.addEventListener("keydown", function (e) { if (e.key === "Enter" && SL.mode === "new") { e.preventDefault(); slCreate(); } });
+  }
+  function slRender() {
+    var o = slInit(), h = "", lobby = SL.opt && SL.opt.lobby;
+    if (SL.mode === "new") {
+      h += '<h2>Neuer Spielstand</h2><div class="slSub">Gib dem Spielstand einen Namen (Tastatur). Ihr fangt bei Level 1 an.</div>';
+      h += '<input type="text" id="slName" maxlength="22" spellcheck="false" autocomplete="off" value="' + slEsc("Gruppe " + (o.list.length + 1)) + '">';
+      h += '<div class="slBtns"><button class="btn big" data-a="make">Erstellen</button><button class="btn ghost" data-a="back" aria-label="Zur\u00fcck">Abbrechen</button></div>';
+    } else if (SL.mode === "del") {
+      var s = slFind(o, SL.delId);
+      h += '<h2>Spielstand l\u00f6schen?</h2><div class="slSub">\u201E' + slEsc(s ? s.nm : "") + '\u201C wird mit allen Leveln, Sternen und Figuren gel\u00f6scht. Das kann man nicht r\u00fcckg\u00e4ngig machen.</div>';
+      h += '<div class="slBtns"><button class="btn danger" data-a="delYes">Ja, l\u00f6schen</button><button class="btn ghost big" data-a="back" aria-label="Zur\u00fcck">Nein</button></div>';
+    } else {
+      h += '<h2>' + (lobby ? "Spielstand" : "Welcher Spielstand?") + '</h2><div class="slSub">' + (lobby ? "Wechseln, neu anlegen oder jetzt speichern. Fortschritt wird au\u00dferdem automatisch gespeichert." : "Mit welchem Team-Spielstand spielt ihr?") + '</div><div class="slList">';
+      o.list.slice().sort(function (a, b) { return (b.t || 0) - (a.t || 0); }).forEach(function (s) {
+        var x = slStats(s.d);
+        h += '<div class="slRow"><button class="slPick' + (s.id === o.act ? " act" : "") + '" data-a="pick" data-id="' + s.id + '"><b>' + slEsc(s.nm) + '</b><small>Level ' + x.lv + ' \u00b7 \u2605 ' + x.st + ' \u00b7 ' + x.fg + ' Figur' + (x.fg === 1 ? "" : "en") + ' freigeschaltet</small></button>' +
+          '<button class="slDel" data-a="del" data-id="' + s.id + '" title="L\u00f6schen" aria-label="Spielstand ' + slEsc(s.nm) + ' l\u00f6schen">\uD83D\uDDD1</button></div>';
+      });
+      h += '</div><div class="slBtns">' + (lobby ? '<button class="btn" data-a="save">\uD83D\uDCBE Jetzt speichern</button>' : '') + '<button class="btn" data-a="new">\uFF0B Neuer Spielstand</button><button class="btn ghost" data-a="back" aria-label="Zur\u00fcck">' + (lobby ? "Schlie\u00dfen" : "Zur\u00fcck") + '</button></div>';
+    }
+    SL.el.innerHTML = h;
+    try { PAD.foc = null; } catch (e) { }
+  }
+  function slOpen(opt) {
+    if (LPC) return;
+    slBuild(); slMirror();
+    SL.opt = opt || {}; SL.mode = "list"; SL.open = true;
+    slRender(); SL.el.hidden = false;
+  }
+  function slClose() { SL.open = false; if (SL.el) SL.el.hidden = true; SL.mode = "list"; try { PAD.foc = null; } catch (e) { } }
+  function slChoose(id) {
+    var o = slAll(), cur = o.act;
+    if (id !== cur) slMirror();
+    var s = slLoad(id), opt = SL.opt || {};
+    slClose();
+    if (opt.after) opt.after();
+    else if (s) { toast("Spielstand: " + s.nm); LP.sig = ""; }
+  }
+  function slCreate() {
+    var i = document.getElementById("slName"), nm = ((i && i.value) || "").replace(/\s+/g, " ").trim().slice(0, 22);
+    var o = slAll(); if (!nm) nm = "Gruppe " + (o.list.length + 1);
+    slMirror(); o = slAll();
+    var id = "s" + Date.now();
+    o.list.push({ id: id, nm: nm, t: Date.now(), d: { co: "1", cu: "", sc: "{}" } }); slPut(o);
+    SL.mode = "list"; slChoose(id);
+  }
+  function slDelete(id) {
+    var o = slAll(), s = slFind(o, id); if (!s) { SL.mode = "list"; slRender(); return; }
+    var wasAct = o.act === id;
+    o.list = o.list.filter(function (x) { return x.id !== id; });
+    if (!o.list.length) o.list.push({ id: "s" + Date.now(), nm: "Unsere Gruppe", t: Date.now(), d: { co: "1", cu: "", sc: "{}" } });
+    if (wasAct) o.act = o.list[0].id;
+    slPut(o);
+    if (wasAct) slLoad(o.act);
+    toast("\u201E" + s.nm + "\u201C gel\u00f6scht");
+    SL.mode = "list"; slRender();
+  }
+  window.__slGet = function (k) { return loadPref(k, null); };   // Mitspieler-Fenster lesen den aktiven Spielstand von hier
   // ======================= Welt 1 "Farnsumpf" im Stil D (Hell-Dunkel): gemalter Wald, Licht mit Bedeutung, Hoehlen mit Leuchtpilzen =======================
   // Nur Zeichnung. Kollision, Hitboxen und Levelaufbau bleiben genau gleich.
   var W1 = { ok: false, jobs: null, ji: 0, c: {}, off: false, ms: 0 };
