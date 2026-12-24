@@ -8935,7 +8935,7 @@
       }
     }
     if (R.y < ROOM_TOP + 40) { R.y = ROOM_TOP + 40; if (R.vy < 0) R.vy = 0; }
-    ROOM_MU.forEach(function (m) { m.sq *= 0.9; });
+    ROOM_MU.forEach(function (m) { m.sq = m.sq > 0.004 ? m.sq * 0.9 : 0; });
     if (!wasG && R.og) R.sq = 0.72;
     R.onGround = R.og; landTick(R);   // Aufkomm-Geraeusch nach langem Fall (nur eigenes Geraet)
     // in den Schrank hineinlaufen: kurz davor stehen -> die Figur geht hinein und das Umzieh-Menue oeffnet sich
@@ -9157,7 +9157,7 @@
   function roomMushDraw(m) {
     var t = G.time, sq = m.sq, cx0 = m.x + 37, by = m.base, capH = 26 * (1 - 0.35 * sq), capW = 44 * (1 + 0.18 * sq);
     var _msp = (typeof lvDecB === "function" && !(typeof LVX !== "undefined" && LVX.nodc)) ? lvDecB("bounce2", 100, 86, 50, 74, function (g, c) { rxPaintAmanita(g, 50, 74, 1, 7, 27); }) : null;
-    if (_msp) { ctx.save(); ctx.translate(cx0, by); ctx.scale(1 + 0.18 * sq, 1 - 0.35 * sq); ctx.drawImage(_msp, -_msp._ox, -_msp._oy, _msp._w, _msp._h); ctx.restore(); }
+    if (_msp) { var _sp2 = rxSpring(sq, 0.9); ctx.save(); ctx.translate(cx0, by); ctx.scale(1 + 0.2 * _sp2, 1 - 0.36 * _sp2); ctx.drawImage(_msp, -_msp._ox, -_msp._oy, _msp._w, _msp._h); ctx.restore(); }
     else {
     ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(cx0, by + 1, 36, 5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = "#F1E4C8"; nmRR(ctx, cx0 - 12, by - 22, 24, 22, 6); ctx.fill();
@@ -10993,7 +10993,7 @@
     var tgt = maxCam <= 0 ? maxCam / 2 : Math.max(0, Math.min(maxCam, _rgx - VIEW_W / 2));
     R.cam = (R.cam == null || Math.abs(R.cam - tgt) > 600) ? tgt : R.cam + (tgt - R.cam) * 0.12;
     var cam = R.cam; cxCache = cam;
-    var tgY = Math.max(ROOM_TOP, Math.min(0, ((LP.on && LP.rgy != null) ? LP.rgy - VIEW_H * 0.56 : R.y + 24 - VIEW_H * 0.62)));
+    var tgY = Math.max(ROOM_TOP, Math.min(GROUND_Y - VIEW_H * 0.77, ((LP.on && LP.rgy != null) ? LP.rgy - VIEW_H * 0.56 : R.y + 24 - VIEW_H * 0.62)));
     R.camY = (R.camY == null) ? tgY : R.camY + (tgY - R.camY) * 0.1;
     roomDrawBg(R, cam);
     roomQBegin();
@@ -11170,7 +11170,7 @@
     if (ROOM_W <= VIEW_W) tgt = (ROOM_W - VIEW_W) / 2;
     R.cam = (R.cam == null || Math.abs(R.cam - tgt) > 600) ? tgt : R.cam + (tgt - R.cam) * 0.07;
     var cyy = vis.length ? sy / vis.length : (R._cy != null ? R._cy : GROUND_Y - 48); R._cy = cyy;
-    var tgY = Math.max(ROOM_TOP, Math.min(0, cyy + 24 - VIEW_H * 0.62));
+    var tgY = Math.max(ROOM_TOP, Math.min(GROUND_Y - VIEW_H * 0.77, cyy + 24 - VIEW_H * 0.62));
     R.camY = (R.camY == null) ? tgY : R.camY + (tgY - R.camY) * 0.06;
     var cam = R.cam; cxCache = cam;
     ctx.fillStyle = "#22160f"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
@@ -11541,7 +11541,7 @@
     var L = G.level, i, bs = L.bouncers || [];
     for (i = 0; i < bs.length; i++) {
       var b = bs[i];
-      if (b.sq > 0.02) b.sq *= 0.86; else b.sq = 0;
+      if (b.sq > 0.004) b.sq *= 0.9; else b.sq = 0;
       if (b.cd > 0) b.cd--;
       if (b.cd > 0 || p.vy < 0 || p.koT > 0) continue;
       var fy = p.y + p.h;
@@ -11651,6 +11651,11 @@
     if (!p || !(p.rage > 0) || p._remote || p.rage % 20 !== 0) return;
     if (p.rage > 70) rxRumble(1, 0.8 + 0.2 * Math.sin(p.rage * 0.15), 420);
     else rxRumble(0.25 + p.rage / 120, 0.2 + p.rage / 160, 420);
+  }
+  function rxSpring(sq, k) {   // aus dem abklingenden Druck-Wert: Feder (1 = ganz eingedrueckt, negativ = gestreckt)
+    if (!(sq > 0.005)) return 0;
+    var t = Math.log(sq) / Math.log(k);
+    return Math.exp(-t / 10) * Math.cos(t * 0.38);
   }
   function hurt(fromPit) {
     var p = G.player;
@@ -19269,7 +19274,7 @@ if (!(LV.act && lvBgOn() && lvEarthFill(cb))) {
     var tt = G.time || 0;
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i]; if (b.x - cxCache > VIEW_W + 100 || b.x - cxCache < -160) continue;
-      var bx = b.x + b.w / 2, base = b.y + 40, sy = 1 - 0.4 * b.sq, sx = 1 + 0.18 * b.sq;
+      var _sp = rxSpring(b.sq, 0.9), bx = b.x + b.w / 2, base = b.y + 40, sy = 1 - 0.36 * _sp, sx = 1 + 0.2 * _sp;
       ctx.save(); ctx.translate(bx, base); ctx.scale(sx, sy);
       var pr = 0.5 + Math.sin(tt * 3 + i) * 0.5; ctx.strokeStyle = "rgba(255,233,176," + (0.25 + pr * 0.25) + ")"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -2, 44 + pr * 8, 8 + pr * 2, 0, 0, 7); ctx.stroke();
 if (!(LV.act && lvBouncerBody())) {
