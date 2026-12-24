@@ -20637,6 +20637,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       ctx.restore();
     }
   };
+  W9E.jobs.push(function () { if (typeof chlTile === "function") chlTile(); });   // Lava-Kachel schon beim Laden backen (kein Ruckler, wenn die Lava zum ersten Mal ins Bild kommt)
   // ======================= Spielsachen im gemalten Stil (alle Welten): Fleisch, Wutknochen, Brot, Wein, Farn, Riesen-Essen, Tuer, Roehren =======================
   var RXI = { s: null, off: false };
   function rxiOn() { return !RXI.off && !LVX.norxi && !!W1E; }
@@ -22138,51 +22139,65 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
   // cost forward sight distance since it doesn't touch the camera.
   // die Lava ist jetzt wirklich in der Welt zu sehen: eine Wand, die von links heranrueckt, vorn flach und nach hinten immer hoeher -
   // alles, was darunter liegt, bricht erst ein, wenn es ganz bedeckt ist (siehe crumbleBehindLava)
-  // ---- Verfolger-Lava (Level 9/10) im gemalten Stil: fluessige rot-orange Lava mit fliessenden hellen Schlieren (keine feste Kruste) ----
+  // ---- Verfolger-Lava (Level 9/10) im gemalten Stil: fluessiges Gestein - verwirbeltes Rauschen (Rot bis Gelb) mit heissen Adern, zwei Schichten fliessen gegeneinander ----
   var CHL = { tile: null, pat: null };
-  function chlTile() {   // nahtlose Kachel: marmorierte, wellige Schlieren (hell-gelb bis dunkelrot) wie fliessende Lava
+  function chlTile() {   // nahtlose Kachel aus periodischem, verwirbeltem Rauschen
     if (CHL.tile) return CHL.tile;
-    var W = 512, H = 256, c = document.createElement("canvas"); c.width = W; c.height = H;
-    var g = c.getContext("2d"), r = W1E.R(733), i, PI2 = Math.PI * 2;
-    var bg = g.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#d83c12"); bg.addColorStop(.5, "#c42e0c"); bg.addColorStop(1, "#d83c12"); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    var cols = [["#ff7a1e", .8], ["#ff9a2e", .75], ["#ffbe4a", .7], ["#ffe08a", .8], ["#9e1c08", .6], ["#e8501a", .8]];
-    try { g.filter = "blur(2.6px)"; } catch (e) { }
-    g.lineCap = "round";
-    for (i = 0; i < 34; i++) {
-      var y0 = r() * H, k1 = 1 + Math.floor(r() * 3), k2 = 2 + Math.floor(r() * 4), a1 = 4 + r() * 14, a2 = 2 + r() * 7, p1 = r() * PI2, p2 = r() * PI2, ci = cols[Math.floor(r() * cols.length)];
-      var lw = ci[0] === "#ffe08a" ? 2.5 + r() * 3.5 : 6 + r() * 16;
-      g.strokeStyle = ci[0]; g.globalAlpha = ci[1] * (.55 + r() * .45); g.lineWidth = lw;
-      [-H, 0, H].forEach(function (oy) {
-        g.beginPath();
-        for (var x = 0; x <= W; x += 8) { var y = y0 + oy + a1 * Math.sin(PI2 * k1 * x / W + p1) + a2 * Math.sin(PI2 * k2 * x / W + p2); if (x) g.lineTo(x, y); else g.moveTo(x, y); }
-        g.stroke();
-      });
+    var W = 320, P = 4, c = document.createElement("canvas"); c.width = W; c.height = W;
+    var g = c.getContext("2d"), im = g.createImageData(W, W), d = im.data;
+    function hs(i, j, s) { var h = (i * 374761393 + j * 668265263 + s * 1442695041) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+    function vn(x, y, p, s) { var xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      var x0 = ((xi % p) + p) % p, y0 = ((yi % p) + p) % p, x1 = (x0 + 1) % p, y1 = (y0 + 1) % p;
+      var a = hs(x0, y0, s), b = hs(x1, y0, s), cc = hs(x0, y1, s), dd = hs(x1, y1, s); return a + (b - a) * fx + (cc - a) * fy + (a - b - cc + dd) * fx * fy; }
+    function fbm(x, y, s, oc) { var v = 0, am = .5, f = 1, n = 0; for (var o = 0; o < oc; o++) { v += am * vn(x * f, y * f, P * f, s + o * 17); n += am; am *= .5; f *= 2; } return v / n; }
+    var stops = [[0, 60, 8, 2], [.28, 140, 22, 4], [.48, 210, 52, 10], [.62, 246, 96, 18], [.78, 255, 150, 40], [.9, 255, 206, 90], [1, 255, 248, 190]];
+    for (var y = 0; y < W; y++) for (var x = 0; x < W; x++) {
+      var u = x / W * P, v = y / W * P;
+      var qx = fbm(u, v, 3, 3), qy = fbm(u + 5.2, v + 1.3, 7, 3);
+      var m = fbm(u + 2.4 * qx, v + 2.4 * qy, 11, 5);
+      var rr = 1 - Math.abs(2 * fbm(u + 1.7 * qy, v + 1.7 * qx, 23, 4) - 1);
+      var t = .44 + 1.45 * (m - .5) + .62 * Math.pow(rr, 9); t = t < 0 ? 0 : t > 1 ? 1 : t;
+      for (var k = 1; k < stops.length && stops[k][0] < t; k++); var A = stops[k - 1], B = stops[Math.min(k, stops.length - 1)], w = B[0] > A[0] ? (t - A[0]) / (B[0] - A[0]) : 0;
+      var o = (y * W + x) * 4; d[o] = A[1] + (B[1] - A[1]) * w; d[o + 1] = A[2] + (B[2] - A[2]) * w; d[o + 2] = A[3] + (B[3] - A[3]) * w; d[o + 3] = 255;
     }
-    try { g.filter = "none"; } catch (e) { }
-    g.globalAlpha = 1;
+    g.putImageData(im, 0, 0);
     return (CHL.tile = c);
   }
   function chaseCrust(x0, x1, top, t, bottom) {
     var tl = chlTile(); if (!CHL.pat) CHL.pat = ctx.createPattern(tl, "repeat"); if (!CHL.pat) return;
-    var tt = REDUCED ? 0 : t;
+    var tt = REDUCED ? 0 : t, S1 = 1.9, S2 = 2.8;
     ctx.save();
     ctx.beginPath(); ctx.moveTo(x0, bottom);
-    for (var x = x0; x <= x1 + .1; x += 12) ctx.lineTo(x, top(x) + 4);
+    for (var x = x0; x <= x1 + .1; x += 12) ctx.lineTo(x, top(x) + 2);
     ctx.lineTo(x1, bottom); ctx.closePath();
-    // zwei Schichten Schlieren, die unterschiedlich schnell nach vorne fliessen -> wirkt fluessig
-    ctx.save(); ctx.translate((tt * 46) % 512, 0); ctx.globalAlpha = 1; ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
-    ctx.save(); ctx.translate((tt * 74) % 512, 128 + Math.sin(tt * .7) * 10); ctx.globalAlpha = .3; ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
-    // nach unten tiefer rot, oben heiss und hell
+    // zwei Schichten fliessen schraeg nach unten-vorne, unterschiedlich schnell -> brodelndes, fliessendes Gestein
+    ctx.save(); ctx.translate((tt * 30) % (320 * S1), (tt * 22) % (320 * S1)); ctx.scale(S1, S1); ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
+    ctx.save(); ctx.translate(137 + (tt * 52) % (320 * S2), 61 + (tt * 9) % (320 * S2)); ctx.scale(S2, S2); ctx.globalAlpha = .3; ctx.fillStyle = CHL.pat; ctx.fill(); ctx.restore();
+    // tiefer = dunkler, oben an der Oberflaeche am heissesten
     var GY = GROUND_Y, dg = ctx.createLinearGradient(0, GY - 520, 0, GY + 160);
-    dg.addColorStop(0, "rgba(255,200,90,.12)"); dg.addColorStop(.4, "rgba(255,120,40,0)"); dg.addColorStop(.75, "rgba(110,14,4,.22)"); dg.addColorStop(1, "rgba(70,6,2,.5)");
+    dg.addColorStop(0, "rgba(255,190,80,.10)"); dg.addColorStop(.35, "rgba(255,120,40,0)"); dg.addColorStop(.75, "rgba(90,10,2,.18)"); dg.addColorStop(1, "rgba(60,6,2,.45)");
     ctx.fillStyle = dg; ctx.fill();
-    // heisser Saum direkt unter der Oberflaeche
+    // heisser, weicher Saum unter der Oberflaeche
     ctx.lineJoin = "round"; ctx.lineCap = "round";
-    [[22, "rgba(255,170,60,.45)", 12], [8, "rgba(255,225,140,.7)", 5]].forEach(function (L) {
+    [[28, "rgba(255,150,50,.28)", 14], [12, "rgba(255,200,110,.38)", 6]].forEach(function (L) {
       ctx.lineWidth = L[0]; ctx.strokeStyle = L[1]; ctx.beginPath();
       for (var x2 = x0; x2 <= x1 + .1; x2 += 12) { var y2 = top(x2) + L[2]; if (x2 === x0) ctx.moveTo(x2, y2); else ctx.lineTo(x2, y2); }
       ctx.stroke();
     });
+    ctx.restore();
+  }
+  function chaseSmoke(fx, x0, x1, top, t) {   // weicher Rauch, der von der Lavaoberflaeche aufsteigt und ausblendet (kein Springen, keine harten Kanten)
+    var N = 12, tt = REDUCED ? 0 : t;
+    ctx.save();
+    for (var i = 0; i < N; i++) {
+      var ph = tt * .22 + i / N, cyc = Math.floor(ph), f = ph - cyc;
+      var bx = fx - 30 - ((i * 173 + cyc * 311) % 1100), x = bx + f * 40 + Math.sin(f * 3 + i) * 8;
+      if (x < x0 - 160 || x > x1 + 160) continue;
+      var y = top(Math.max(x0, Math.min(x1, bx))) - 8 - f * 190, r = 26 + f * 70, a = Math.sin(f * Math.PI) * .32;
+      if (a < .01) continue;
+      var g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, "rgba(52,34,30," + a + ")"); g.addColorStop(.55, "rgba(44,28,26," + (a * .55) + ")"); g.addColorStop(1, "rgba(40,26,24,0)");
+      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    }
     ctx.restore();
   }
   function drawLavaWorld(cx, cy) {
@@ -22200,7 +22215,7 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     ctx.save();
     // dunkler Rauch ueber der Lavakante
     ctx.fillStyle = "rgba(34,14,10,.34)";
-    for (var sm = 0; sm < 7; sm++) { var sx = x0 + ((sm * 211 + t * 26) % (x1 - x0 + 1)); puff(sx, top(sx) - 40 - ((t * 38 + sm * 57) % 150), 34 + (sm % 3) * 12); }
+    if (dOn()) chaseSmoke(fx, x0, x1, top, t); else for (var sm = 0; sm < 7; sm++) { var sx = x0 + ((sm * 211 + t * 26) % (x1 - x0 + 1)); puff(sx, top(sx) - 40 - ((t * 38 + sm * 57) % 150), 34 + (sm % 3) * 12); }
     // Koerper
     ctx.beginPath(); ctx.moveTo(x0, bottom);
     for (var x = x0; x <= x1 + 0.1; x += 12) ctx.lineTo(x, top(x));
@@ -22216,7 +22231,7 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     }
     // leuchtende Fliessadern unter der Oberflaeche
     ctx.lineWidth = 3; ctx.lineCap = "round";
-    for (var v = 0; v < 3; v++) {
+    for (var v = 0; v < (dOn() ? 0 : 3); v++) {
       ctx.strokeStyle = "rgba(255," + (170 - v * 20) + "," + (70 - v * 10) + "," + (0.38 - v * 0.08).toFixed(2) + ")"; ctx.beginPath();
       for (var xv = x0; xv <= x1 + 0.1; xv += 14) { var yv = top(xv) + 34 + v * 52 + Math.sin(xv * 0.03 - t * (1.4 + v * 0.3) + v) * 9; if (xv === x0) ctx.moveTo(xv, yv); else ctx.lineTo(xv, yv); }
       ctx.stroke();
@@ -22227,7 +22242,7 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     ctx.restore();
     // glueh-weisse Kante mit Leuchten
     ctx.save();
-    ctx.lineWidth = 5; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(255,244,190,.95)"; ctx.shadowColor = "#FF8A2A"; ctx.shadowBlur = 22;
+    ctx.lineWidth = dOn() ? 3 : 5; ctx.lineJoin = "round"; ctx.strokeStyle = dOn() ? "rgba(255,214,130,.85)" : "rgba(255,244,190,.95)"; ctx.shadowColor = "#FF8A2A"; ctx.shadowBlur = dOn() ? 16 : 22;
     ctx.beginPath();
     for (var x2 = x0; x2 <= x1 + 0.1; x2 += 12) { var tp = top(x2); if (x2 === x0) ctx.moveTo(x2, tp); else ctx.lineTo(x2, tp); }
     ctx.stroke();
