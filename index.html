@@ -17038,7 +17038,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       "#slotBox .slRow{display:flex;gap:8px;align-items:stretch}" +
       "#slotBox .slPick{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:12px 18px;border-radius:18px;border:2px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#F5F7F6;font:800 19px/1.1 'Baloo 2',system-ui,sans-serif;cursor:pointer}" +
       "#slotBox .slPick small{font-size:13px;font-weight:700;opacity:.8}#slotBox .slPick.act{border-color:#C8FF3D;background:rgba(200,255,61,.12)}#slotBox .slPick.act b::after{content:'  \\2713 aktiv';font-size:12px;color:#C8FF3D}" +
-      "#slotBox .slDel{width:54px;border-radius:18px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#FFB4A6;font-size:20px;cursor:pointer}#slotBox .slDel:hover{background:#E1553C;color:#fff}" +
+      "#slotBox .slDel{width:54px;border-radius:18px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#FFB4A6;font-size:20px;cursor:pointer}#slotBox .slDel:hover{background:#E1553C;color:#fff}#slotBox .slRen{width:54px;border-radius:18px;border:2px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#F5F7F6;font-size:20px;cursor:pointer}#slotBox .slRen:hover{background:rgba(200,255,61,.22)}" +
       "#slotBox .slBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}" +
       "#slotBox input{width:min(420px,86vw);font:800 20px/1.2 'Baloo 2',system-ui,sans-serif;text-align:center;padding:12px 14px;border-radius:16px;border:2px solid #C8FF3D;background:rgba(255,255,255,.08);color:#fff}";
     document.head.appendChild(st);
@@ -17052,10 +17052,12 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       else if (a === "delYes") slDelete(SL.delId);
       else if (a === "new") { SL.mode = "new"; slRender(); setTimeout(function () { var i = document.getElementById("slName"); if (i && !PAD.on) i.focus(); }, 30); }
       else if (a === "make") slCreate();
+      else if (a === "ren") { SL.renId = id; SL.mode = "ren"; slRender(); setTimeout(function () { var i = document.getElementById("slName"); if (i && !PAD.on) { i.focus(); try { i.select(); } catch (er) { } } }, 30); }
+      else if (a === "renOk") slRename();
       else if (a === "save") { slMirror(); toast("Gespeichert: " + slActName()); slClose(); }
       else if (a === "back") { if (SL.mode !== "list") { SL.mode = "list"; slRender(); } else slClose(); }
     });
-    d.addEventListener("keydown", function (e) { if (e.key === "Enter" && SL.mode === "new") { e.preventDefault(); slCreate(); } });
+    d.addEventListener("keydown", function (e) { if (e.key === "Enter" && SL.mode === "new") { e.preventDefault(); slCreate(); } else if (e.key === "Enter" && SL.mode === "ren") { e.preventDefault(); slRename(); } });
   }
   function slRender() {
     var o = slInit(), h = "", lobby = SL.opt && SL.opt.lobby;
@@ -17063,6 +17065,11 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       h += '<h2>Neuer Spielstand</h2><div class="slSub">Gib dem Spielstand einen Namen (Tastatur). Ihr fangt bei Level 1 an.</div>';
       h += '<input type="text" id="slName" maxlength="22" spellcheck="false" autocomplete="off" value="' + slEsc("Gruppe " + (o.list.length + 1)) + '">';
       h += '<div class="slBtns"><button class="btn big" data-a="make">Erstellen</button><button class="btn ghost" data-a="back" aria-label="Zur\u00fcck">Abbrechen</button></div>';
+    } else if (SL.mode === "ren") {
+      var rs = slFind(o, SL.renId);
+      h += '<h2>Spielstand umbenennen</h2><div class="slSub">Neuen Namen mit der Tastatur tippen. Level, Sterne und Figuren bleiben, wie sie sind.</div>';
+      h += '<input type="text" id="slName" maxlength="22" spellcheck="false" autocomplete="off" value="' + slEsc(rs ? rs.nm : "") + '">';
+      h += '<div class="slBtns"><button class="btn big" data-a="renOk">Speichern</button><button class="btn ghost" data-a="back" aria-label="Zur\u00fcck">Abbrechen</button></div>';
     } else if (SL.mode === "del") {
       var s = slFind(o, SL.delId);
       h += '<h2>Spielstand l\u00f6schen?</h2><div class="slSub">\u201E' + slEsc(s ? s.nm : "") + '\u201C wird mit allen Leveln, Sternen und Figuren gel\u00f6scht. Das kann man nicht r\u00fcckg\u00e4ngig machen.</div>';
@@ -17072,6 +17079,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       o.list.slice().sort(function (a, b) { return (b.t || 0) - (a.t || 0); }).forEach(function (s) {
         var x = slStats(s.d);
         h += '<div class="slRow"><button class="slPick' + (s.id === o.act ? " act" : "") + '" data-a="pick" data-id="' + s.id + '"><b>' + slEsc(s.nm) + '</b><small>Level ' + x.lv + ' \u00b7 \u2605 ' + x.st + ' \u00b7 ' + x.fg + ' Figur' + (x.fg === 1 ? "" : "en") + ' freigeschaltet</small></button>' +
+          '<button class="slRen" data-a="ren" data-id="' + s.id + '" title="Umbenennen" aria-label="Spielstand ' + slEsc(s.nm) + ' umbenennen">\u270F\uFE0F</button>' +
           '<button class="slDel" data-a="del" data-id="' + s.id + '" title="L\u00f6schen" aria-label="Spielstand ' + slEsc(s.nm) + ' l\u00f6schen">\uD83D\uDDD1</button></div>';
       });
       h += '</div><div class="slBtns">' + (lobby ? '<button class="btn" data-a="save">\uD83D\uDCBE Jetzt speichern</button>' : '') + '<button class="btn" data-a="new">\uFF0B Neuer Spielstand</button><button class="btn ghost" data-a="back" aria-label="Zur\u00fcck">' + (lobby ? "Schlie\u00dfen" : "Zur\u00fcck") + '</button></div>';
@@ -17102,6 +17110,12 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     var id = "s" + Date.now();
     o.list.push({ id: id, nm: nm, t: Date.now(), d: { co: "1", cu: "", sc: "{}" } }); slPut(o);
     SL.mode = "list"; slChoose(id);
+  }
+  function slRename() {
+    var i = document.getElementById("slName"), nm = ((i && i.value) || "").replace(/\s+/g, " ").trim().slice(0, 22);
+    var o = slAll(), s = slFind(o, SL.renId);
+    if (s && nm && nm !== s.nm) { s.nm = nm; slPut(o); toast("Umbenannt: \u201E" + nm + "\u201C"); try { LP.sig = ""; } catch (e) { } }
+    SL.mode = "list"; slRender();
   }
   function slDelete(id) {
     var o = slAll(), s = slFind(o, id); if (!s) { SL.mode = "list"; slRender(); return; }
