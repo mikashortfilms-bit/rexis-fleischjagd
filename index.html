@@ -8594,6 +8594,7 @@
       sp: loadPref("rexi_sp", "1"), co: loadPref("rexi_co", "1"),
       su: loadPref("rexi_sp_unlocks", ""), cu: loadPref("rexi_co_unlocks", ""),
       u: loadPref("rexi_unlocks", ""),
+      ss: loadPref("rexi_stars_sp", "{}"), sc: loadPref("rexi_stars_co", "{}"),
       nm: NET.name, cl: NET.colorIdx, ch: NET.charType
     };
   }
@@ -8604,6 +8605,9 @@
     if (d.su != null) savePref("rexi_sp_unlocks", String(d.su));
     if (d.cu != null) savePref("rexi_co_unlocks", String(d.cu));
     if (d.u != null) savePref("rexi_unlocks", String(d.u));
+    [["ss", "rexi_stars_sp"], ["sc", "rexi_stars_co"]].forEach(function (q) {   // Sterne: zusammenfuehren, nie verlieren
+      if (!d[q[0]]) return; try { var a = JSON.parse(loadPref(q[1], "{}")) || {}, b = JSON.parse(d[q[0]]) || {}; for (var i in b) a[i] = (a[i] | 0) | (b[i] | 0); savePref(q[1], JSON.stringify(a)); } catch (e) { }
+    });
     if (d.nm) { NET.name = String(d.nm).slice(0, 16); savePref("rexi_name", NET.name); }
     if (typeof d.cl === "number") { NET.colorIdx = Math.max(0, Math.min(5, d.cl | 0)); savePref("rexi_color", String(NET.colorIdx)); }
     if (d.ch) { NET.charType = String(d.ch); savePref("rexi_char", NET.charType); }
@@ -11543,12 +11547,12 @@
     var L = G.level, i, bs = L.bouncers || [];
     for (i = 0; i < bs.length; i++) {
       var b = bs[i];
-      if (b.sq > 0.004) b.sq *= 0.9; else b.sq = 0;
+      if (b.sq > 0.002) b.sq *= 0.93; else b.sq = 0;
       if (b.cd > 0) b.cd--;
       if (b.cd > 0 || p.vy < 0 || p.koT > 0) continue;
       var fy = p.y + p.h;
       if (p.x + 10 < b.x + b.w && p.x + p.w - 10 > b.x && !p.onGround && p.vy >= 1 && fy > b.y + 2 && fy < b.y + 36) {
-        p.vy = -20.4; p.bnc = true; p.onGround = false; b.sq = 1; b.cd = 14; p.squash = 0.75; rxRumble(0.75, 1, 240);
+        p.vy = -20.4; p.bnc = true; p.onGround = false; b.sq = 1; b.cd = 14; lpBouncePush(i); p.squash = 0.75; rxRumble(0.75, 1, 240);
         burst(b.x + b.w / 2, b.y + 10, "#FFE9B0", 10, 1.5); burst(b.x + b.w / 2, b.y + 14, "#E84B3C", 6, 1.2);
         try { audio.bounce(); } catch (e) { }
         floatText(b.x + b.w / 2, b.y - 8, "BOING!", "#FFE07A");
@@ -12502,7 +12506,8 @@
 
       if (G._spectator) continue;             // screen device: foes only animate, no contact
       if (!aabb(p, f)) continue;
-      var stomp = p.vy > 1.2 && prevBottom <= f.y + 10;
+      var stomp = p.vy > 0.6 && prevBottom <= f.y + 16;
+      if (!stomp && !(p.rage > 0) && !aabb(p, { x: f.x + 5, y: f.y + 5, w: f.w - 10, h: f.h - 7 })) continue;   // nur echte Beruehrung tut weh
       if (stomp) {
         f.alive = false; f.squish = 14; f._fx = 1; p.vy = -10; p.onGround = false;
         if (NET.on) G._myFoe.push(i);
@@ -12704,6 +12709,7 @@
     if (ghost) prevBottom = p.y + p.h;
 
     // ---- spino AI:  telegraph -> attack -> GUARANTEED recovery window -> repeat ----
+    lpBossPull(s);
     s.bframe = (s.bframe || 0) + 1;
     var sc = s.x + s.w / 2;
     // Ziel = der naechste LEBENDE Spieler (ich, wenn ich noch stehe, und Mitspieler ohne K.O./Geist/ausgeschieden); ist keiner mehr da, bleibt der Boss stehen
@@ -12890,7 +12896,9 @@
     syncHud();
   }
 
+  window.__lpMainHit = function () { var s = G.spino; if (s && G.state === "boss" && s.phase === "recover") damageSpino(); };
   function damageSpino() {
+    if (lpBossHit()) return;
     var s = G.spino;
     if (s.hitFlash > 8) return;                 // debounce multi-hit inside one contact
     s.hp -= 1;
@@ -16346,6 +16354,35 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       b.x = a.x; b.y = a.y; b.dir = a.dir; b.t = a.t; b.lungeT = a.lungeT; b.lungeCd = 999;   // anspringen entscheidet das Hauptfenster
     }
   }
+  // Mitspieler-Fenster: der Boss steht genau dort, wo das Hauptfenster ihn zeigt (jeder trifft, was er sieht)
+  function lpBossPull(s) {
+    if (!LPC || !LPC.ready || G.state !== "boss") return;
+    var MG = null; try { MG = window.parent && window.parent.__G; } catch (e) { }
+    var m = MG && MG.spino;
+    if (!m || MG.state !== "boss" || MG.levelIndex !== G.levelIndex || (m.round || 0) !== (s.round || 0)) return;
+    s.x = m.x; s.y = m.y; s.vy = m.vy; s.facing = m.facing; s.phase = m.phase; s.timer = m.timer; s.attack = m.attack;
+    s.camo = m.camo; s.bframe = m.bframe; s.hitFlash = m.hitFlash; s.taught = m.taught; s.onGround = m.onGround;
+  }
+  // ein Treffer im Mitspieler-Fenster zaehlt im Hauptfenster (dort laeuft der echte Boss)
+  function lpBossHit() {
+    if (!LPC || !LPC.ready) return false;
+    try { var W = window.parent; if (W && W !== window && W.__lpMainHit && W.__G && W.__G.levelIndex === G.levelIndex && W.__G.spino) { W.__lpMainHit(); return true; } } catch (e) { }
+    return false;
+  }
+  // ein Sprungpilz, der im Mitspieler-Fenster federt, federt auch im Hauptfenster
+  function lpBouncePush(i) {
+    if (!LPC || !LPC.ready) return;
+    try { var MG = window.parent && window.parent.__G; if (MG && MG.levelIndex === G.levelIndex && MG.level && MG.level.bouncers && MG.level.bouncers[i]) MG.level.bouncers[i].sq = 1; } catch (e) { }
+  }
+  // Hauptfenster: Mitspieler genau dort zeichnen, wo sie gerade wirklich sind (ohne Verzoegerung)
+  function lpLiveXY(pe) {
+    if (!LP.on || !pe) return null;
+    for (var i = 0; i < LP.kids.length; i++) {
+      var k = LP.kids[i]; if (!k.cfg || k.cfg.tag !== pe.tag || !k.win) continue;
+      try { var KG = k.win.__G, kp = KG && KG.player; if (kp && KG.levelIndex === G.levelIndex && isFinite(kp.x) && isFinite(kp.y)) return { x: kp.x, y: kp.y }; } catch (e) { }
+    }
+    return null;
+  }
   // gemeinsamer Bildausschnitt: Mitte zwischen den aeussersten lebenden Dinos (Spieler 1 = Anfuehrer, wenn's zu hoch/tief auseinandergeht)
   function lpGroup() {
     if (!G.level || !(G.state === "play" || G.state === "boss" || G.state === "paused")) { LP.gx = LP.gy = null; LP.lead = null; LP.gyR = null; return; }
@@ -16429,7 +16466,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       if (!k.hello) { k.hello = 1; toast(c.nm + " ist dabei!"); LP.sig = ""; }
       if (k.win && k.win.__lpTick) { try { k.win.__lpTick(now); } catch (e) { (window.__errs = window.__errs || []).push("lp " + c.nm + ": " + e.message); } }
       // O lange halten im Wartezimmer = aussteigen
-      lpHoldCheck("k" + k.slot, lpBtn(c.pad, 1) && G.state === "lobby" && !(LP.guest && LP.guest.k === k), function () { lpDrop(k); toast(c.nm + " ist ausgestiegen"); });
+      lpHoldCheck("k" + k.slot, lpBtn(c.pad, 1) && /^(lobby|map|clear)$/.test(G.state) && !(LP.guest && LP.guest.k === k), function () { lpDrop(k); toast(c.nm + " ist ausgestiegen"); });
       // Controller weg mitten im Level: alle anhalten
       if (!pads[k.pad]) {
         if (!LP.lostT[k.slot] && (G.state === "play" || G.state === "boss")) { LP.lostT[k.slot] = 1; togglePause(true); toast("Controller von " + c.nm + " getrennt \u2013 neu verbinden und \u2715 dr\u00fccken"); }
@@ -16848,9 +16885,15 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       "#swatches button.taken{opacity:.22;filter:grayscale(.6);cursor:not-allowed}" +
       "#lpTip{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:58;display:none;pointer-events:none;padding:5px 13px;border-radius:999px;background:rgba(10,18,22,.5);color:rgba(245,247,246,.88);font:700 12px/1.2 'Baloo 2',system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}" +
       "#lpTip b{color:#C8FF3D;font-weight:800}" +
-      "body.lpOn.lpShow.lpRoom #lpTip{display:block;transition:opacity .6s ease}body.lpOn.lpShow.lpRoom.lpTipOff #lpTip{opacity:0}";
+      "body.lpOn.lpShow.lpRoom #lpTip{display:block;transition:opacity .6s ease}body.lpOn.lpShow.lpRoom.lpTipOff #lpTip{opacity:0}" +
+      ".lpS .lpOut{pointer-events:auto;cursor:pointer;font-style:normal;font-weight:800;font-size:12px;width:22px;height:22px;margin-left:2px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#FFD9CC}.lpS .lpOut:hover{background:#E1553C;color:#fff}body.lpPlay .lpS .lpOut{display:none}";
     document.head.appendChild(st);
     LP.el = document.createElement("div"); LP.el.id = "lpBar"; document.body.appendChild(LP.el);
+    LP.el.addEventListener("click", function (e) {   // Maus: Mitspieler im Wartezimmer / auf der Karte rausnehmen
+      var t = e.target && e.target.closest && e.target.closest(".lpOut"); if (!t || !/^(lobby|map)$/.test(G.state)) return;
+      var sl = +t.getAttribute("data-s");
+      LP.kids.slice().forEach(function (k) { if (k.slot === sl) { var nm = k.cfg && k.cfg.nm; lpDrop(k); toast((nm || ("Spieler " + sl)) + " ist ausgestiegen"); } });
+    });
     LP.tip = document.createElement("div"); LP.tip.id = "lpTip"; document.body.appendChild(LP.tip);
   }
   function lpEsc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
@@ -16894,8 +16937,10 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       else if (!pads[k.pad]) sub = "Controller weg";
       else if (play && pe.d) sub = lpLife(pe.d.hp, pe.d.lv, pe.d.gh || pe.d.out, pe.d.dead);
       else sub = lpEsc(lpCharName(pe.ch, pe.xm));
+      var _room = (st === "lobby" || st === "map");
+      if (_room && c.ready && pe) { var _hd = LP.hold["k" + s] || 0; sub = (_hd > 0) ? '<span class="lpX">raus in ' + Math.max(1, Math.ceil((1200 - (Date.now() - _hd)) / 400)) + ' …</span>' : sub + ' · ○ halten = raus'; }
       var dn = play && pe && pe.d && (pe.d.gh || pe.d.out || pe.d.dead);
-      h += '<div class="lpS' + (c.ready && pe ? "" : " wait") + (dn ? " down" : "") + '"><i style="background:linear-gradient(160deg,' + col.a + ',' + col.b + ')">' + s + '</i><u><b>' + lpEsc((pe && pe.nm) || c.nm) + '</b><small>' + sub + '</small></u></div>';
+      h += '<div class="lpS' + (c.ready && pe ? "" : " wait") + (dn ? " down" : "") + '"><i style="background:linear-gradient(160deg,' + col.a + ',' + col.b + ')">' + s + '</i><u><b>' + lpEsc((pe && pe.nm) || c.nm) + '</b><small>' + sub + '</small></u>' + ((st === "lobby" || st === "map") ? '<em class="lpOut" data-s="' + s + '" title="Spieler ' + s + ' aussteigen lassen">✕</em>' : '') + '</div>';
     }
     if (h !== LP.sig) { LP.sig = h; LP.el.innerHTML = h; }
     if (play) {   // passt die Reihe nicht zwischen Level-Anzeige und Pause-Knopf? dann darunter
@@ -16906,7 +16951,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     }
     var tip = (st === "lobby")
       ? "\u2715 Springen \u00b7 \u25B3 Gef\u00fchl \u00b7 <b>Schrank</b> = umziehen \u00b7 \u25CB halten: Aussteigen \u00b7 Spieler 1: <b>Options</b> = Los geht's"
-      : "Spieler 1 w\u00e4hlt das Level";
+      : "Spieler 1 w\u00e4hlt das Level \u00b7 \u25CB halten: Aussteigen";
     if (LP.tip.innerHTML !== tip) LP.tip.innerHTML = tip;
     if (LP.tipK !== st) { LP.tipK = st; LP.tipT0 = Date.now(); }   // Steuerungs-Hinweis nur kurz nach dem Reinkommen, dann weg
     b.classList.toggle("lpTipOff", Date.now() - LP.tipT0 > 9000);
@@ -22798,7 +22843,9 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     var tt = G.time || 0;
     for (var i = 0; i < bs.length; i++) {
       var b = bs[i]; if (b.x - cxCache > VIEW_W + 100 || b.x - cxCache < -160) continue;
-      var _sp = rxSpring(b.sq, 0.9), bx = b.x + b.w / 2, base = b.y + 40, sy = 1 - 0.36 * _sp, sx = 1 + 0.2 * _sp;
+      var _sp = 0;
+      if (b.sq > 0.002) { var _ft = Math.log(b.sq) / Math.log(0.93); _sp = _ft < 3 ? _ft / 3 : Math.exp(-(_ft - 3) / 16) * Math.cos((_ft - 3) * 0.34); }   // erst eindruecken, dann hochschnellen und nachwippen
+      var bx = b.x + b.w / 2, base = b.y + 40, sy = 1 - 0.42 * _sp, sx = 1 + 0.28 * _sp;
       ctx.save(); ctx.translate(bx, base); ctx.scale(sx, sy);
       var pr = 0.5 + Math.sin(tt * 3 + i) * 0.5; ctx.strokeStyle = "rgba(255,233,176," + (0.25 + pr * 0.25) + ")"; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, -2, 44 + pr * 8, 8 + pr * 2, 0, 0, 7); ctx.stroke();
 if (!(LV.act && lvBouncerBody())) {
@@ -23275,6 +23322,7 @@ if (!(rxiOn() && rxiT(function () { rxiPipe(q); }, "pipe"))) {
       var _rk = (NET._transport === "local") ? 0.6 : 0;
       ri.x += (aimX - ri.x) * (_rk || 0.32);
       ri.y += (pe.d.y - ri.y) * (_rk || 0.34);
+      if (NET._transport === "local") { var _lx = lpLiveXY(pe); if (_lx) { ri.x = _lx.x; ri.y = _lx.y; } }
       var _fk0 = pe._fk || (pe._fk = {}), _en = pe.d.en | 0;   // Fress-Zaehler des Partners: jedes Mal, wenn er steigt, kaut er einmal (auch ausserhalb des Bildes mitgezaehlt)
       if (_fk0._enSeen == null || _en < _fk0._enSeen || _en - _fk0._enSeen > 4) _fk0._enSeen = _en;
       else if (_en > _fk0._enSeen) { _fk0._enSeen = _en; _fk0._rxEat = 56; if (LP.on) { try { audio.eat(1); } catch (e) { } } }
