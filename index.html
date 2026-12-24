@@ -6770,7 +6770,6 @@
   // what the current player may pick right now (co-op / party add the others' unlocks — team pool)
   function availChars() {
     var o = ownUnlocks(G.mode || "sp");
-    if (LPC || (typeof LP !== "undefined" && LP && LP.on)) { var o2 = ownUnlocks(G.mode === "co" ? "sp" : "co"); for (var k2 in o2) o[k2] = 1; }
     if (G.mode === "co") netLivePeers().forEach(function (pe) {
       if (pe.role === "screen") return;
       (pe.un || "").split(",").forEach(function (s) { if (s) o[s] = 1; });
@@ -8573,7 +8572,10 @@
     NET.charType = "rex"; savePref("rexi_char", "rex");
   }
   function applyRemoteReset() {
-    wipeProgress();
+    var _so = slAll(), _keep = _so.list.length && _so.act;   // Team-Spielstaende auf diesem Geraet bleiben, wenn ein Partner zuruecksetzt
+    if (_keep) SL.busy++;
+    try { wipeProgress(); } finally { if (_keep) SL.busy--; }
+    if (_keep) slLoad(_so.act);
     savePref("rexi_rz", NET._peerResetSeen || 0);   // remember we've applied this reset (survives refresh)
     toast("Fortschritt zurückgesetzt (Partner)");
     if (G.state === "map") buildMapNodes();
@@ -8583,6 +8585,7 @@
     NET._peerResetSeen = NET._resetN;
     savePref("rexi_rz", NET._resetN);
     wipeProgress();
+    savePref("rexi_stars_sp", "{}"); savePref("rexi_stars_co", "{}");   // ALLES: auch die Sterne
     if (NET.on) { netPush(); }
     if (elMapConfirm) elMapConfirm.hidden = true;
     buildMapNodes();
@@ -8746,7 +8749,7 @@
     G.state = "menu"; hideAllScreens(); elMenu.hidden = false;
     if (typeof refreshLobby === "function") refreshLobby();
   });
-  if (elMapReset) elMapReset.addEventListener("click", function () { if (elMapConfirm) elMapConfirm.hidden = false; });
+  if (elMapReset) elMapReset.addEventListener("click", function () { if (elMapConfirm) { slResetText(); elMapConfirm.hidden = false; } });
   if (document.getElementById("mapResetNo")) document.getElementById("mapResetNo").addEventListener("click", function () { elMapConfirm.hidden = true; });
   if (document.getElementById("mapResetYes")) document.getElementById("mapResetYes").addEventListener("click", doReset);
   var _mapFig = document.getElementById("mapFig");
@@ -16805,7 +16808,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
   }
   function lpChildTick() {
     var H = LPC.hub;
-    if ((LPC.slT = (LPC.slT || 0) + 1) % 30 === 1) { try { var _W = window.parent; if (_W && _W !== window && _W.__slGet) SL_KEYS.forEach(function (k) { var v = _W.__slGet(k); if (v != null) _prefs[k] = v; }); } catch (e) { } }   // aktiver Team-Spielstand kommt vom Hauptfenster
+    if ((LPC.slT = (LPC.slT || 0) + 1) % 30 === 1) { try { var _W = window.parent; if (_W && _W !== window && _W.__slGet) SL_KEYS.forEach(function (k) { var v = _W.__slGet(k); if (v != null) _prefs[k] = v; }); } catch (e) { } if (G.state === "lobby" || G.state === "map") slFixChar(); }   // aktiver Team-Spielstand kommt vom Hauptfenster
     if (G._room && G._room !== LPC.rm && G.state === "lobby") { LPC.rm = G._room; G._room.x += (LPC.slot - 1) * 56; }   // nicht alle auf einen Haufen
     if (H.ps && (G.state === "play" || G.state === "boss")) togglePause(true);
     else if (!H.ps && G.state === "paused") { G._soloPrompt = false; togglePause(); }
@@ -16963,7 +16966,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       ? "\u2715 Springen \u00b7 \u25B3 Gef\u00fchl \u00b7 <b>Schrank</b> = umziehen \u00b7 \u25CB halten: Aussteigen \u00b7 Spieler 1: <b>Options</b> = Los geht's \u00b7 <b>Create</b> = Spielstand"
       : "Spieler 1 w\u00e4hlt das Level \u00b7 \u25CB halten: Aussteigen";
     if (LP.tip.innerHTML !== tip) LP.tip.innerHTML = tip;
-    var _rsb = document.getElementById("roomSlot"); if (_rsb) { var _rt = "\uD83D\uDCBE Spielstand: " + (slActName() || "\u2013"); if (_rsb.textContent !== _rt) _rsb.textContent = _rt; }
+    var _rsb = document.getElementById("roomSlot"); if (_rsb) { var _rt = "Spielstand"; if (_rsb.textContent !== _rt) _rsb.textContent = _rt; }
     if (LP.tipK !== st) { LP.tipK = st; LP.tipT0 = Date.now(); }   // Steuerungs-Hinweis nur kurz nach dem Reinkommen, dann weg
     b.classList.toggle("lpTipOff", Date.now() - LP.tipT0 > 9000);
   }
@@ -17077,6 +17080,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     if (id !== cur) slMirror();
     var s = slLoad(id), opt = SL.opt || {};
     slClose();
+    slFixChar();
     if (opt.after) opt.after();
     else if (s) { toast("Spielstand: " + s.nm); LP.sig = ""; }
   }
@@ -17098,6 +17102,20 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     if (wasAct) slLoad(o.act);
     toast("\u201E" + s.nm + "\u201C gel\u00f6scht");
     SL.mode = "list"; slRender();
+  }
+  function slResetText() {   // "Alles zuruecksetzen": sagen, welcher Team-Spielstand betroffen ist (die anderen bleiben)
+    var sp = document.querySelector("#mapConfirm > span"); if (!sp) return;
+    if (SL.rt0 == null) SL.rt0 = sp.innerHTML;
+    var o = slAll(), s = slFind(o, o.act);
+    sp.innerHTML = s ? "Wirklich zur\u00fccksetzen? Dein Solo-Fortschritt und der aktive Team-Spielstand \u201E" + slEsc(s.nm) + "\u201C (Level, Sterne, Dinos). Andere Team-Spielst\u00e4nde bleiben erhalten." : SL.rt0;
+  }
+  function slFixChar() {   // Figur nicht im Team-Spielstand freigespielt? -> zurueck zu Rexy
+    try {
+      var av = ownUnlocks("co");   // nur was dieses Team freigespielt hat
+      if (NET.xmas && !av.xmas) NET.xmas = false;
+      if (!av[NET.charType]) NET.charType = "rex";
+      if (G.player) { G.player.char = NET.charType; G.player._xm = !!NET.xmas; }
+    } catch (e) { }
   }
   window.__slGet = function (k) { return loadPref(k, null); };   // Mitspieler-Fenster lesen den aktiven Spielstand von hier
   // ======================= Welt 1 "Farnsumpf" im Stil D (Hell-Dunkel): gemalter Wald, Licht mit Bedeutung, Hoehlen mit Leuchtpilzen =======================
