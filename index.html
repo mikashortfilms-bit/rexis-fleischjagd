@@ -15873,7 +15873,7 @@
       "@media (prefers-reduced-motion:reduce){html body #intro.cine h2,html body #intro.cine .kicker,html body #intro.cine h2::after{animation:none!important}}" +
       // kleines Lautsprecher-Zeichen statt Text-Hinweis, solange der Browser den Ton noch sperrt
       "#sndHint{position:fixed;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 62px);z-index:2147482998;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(14,18,20,.6);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;animation:sndPulse 2.4s ease-in-out infinite}" +
-      "#sndHint.on{display:flex}#sndHint svg{width:20px;height:20px}" +
+      "#sndHint.on{display:flex}#sndHint svg{width:20px;height:20px}body.bcine #sndHint,body.cutscene #sndHint{display:none!important}body:has(#hud:not([hidden])) #sndHint{top:calc(max(14px,env(safe-area-inset-top)) + 50px);right:max(12px,env(safe-area-inset-right));width:34px;height:34px}" +
       // Pause: alle Knoepfe gleich breit untereinander (kein kleiner "Level neu"-Knopf mehr)
       "html body #pause .minirow{display:flex!important;flex-direction:column!important;gap:10px!important}html body #pause .minirow[hidden]{display:none!important}html body #pause .minirow > .btn{width:100%!important;flex:none!important}html body #pause .card{width:min(360px,90vw)!important;box-sizing:border-box}" +
       "@keyframes sndPulse{0%,100%{box-shadow:0 0 0 0 rgba(200,255,61,.0)}50%{box-shadow:0 0 0 6px rgba(200,255,61,.18)}}";
@@ -15959,7 +15959,8 @@
   // Wartezimmer. Sichtbar ist nur dieses Fenster: die Kamera haelt alle im Bild, der Bildrand haelt alle zusammen.
   var LP = { on: false, kids: [], p1: -1, hub: null, save: null, gx: null, gy: null, lead: null, hold: {}, prevB: {}, barT: 0, el: null, tip: null, sig: "", lostT: {} };
   var LP_MAX_KIDS = 3;
-  var LP_FITV = 330;   // so weit duerfen Spieler uebereinander stehen und passen noch gemeinsam ins Bild
+  var LP_FITV = 330;   // so weit duerfen Spieler uebereinander stehen und passen noch gemeinsam ins Bild (Wartezimmer)
+  function lpFitV() { return Math.max(330, Math.min(540, VIEW_H - 220)); }   // im Level: so viel, wie wirklich ins Bild passt
   function lpHub() {
     var H = window.__rexLP;
     if (H && H.mem) return H;
@@ -16148,7 +16149,7 @@
     pts.forEach(function (q) { if (q.bb) return; mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
     var tx = (mnx + mxx) / 2 + 21;
     var ty;
-    var spr = mxy - mny, anc = LP.vMode ? spr > LP_FITV - 30 : spr > LP_FITV + 24;   // mit Abstand umschalten, damit die Kamera nicht hin und her springt
+    var FV = lpFitV(), spr = mxy - mny, anc = LP.vMode ? spr > FV - 30 : spr > FV + 24;   // mit Abstand umschalten, damit die Kamera nicht hin und her springt
     if (!anc) { LP.vMode = false; ty = (mny + mxy) / 2 + 24; LP.vAnc = null; LP.vaG = null; LP.gyR = { top: mny, bot: mxy }; }
     else {   // passt nicht mehr uebereinander ins Bild: wer unten steht, nimmt die anderen mit (Fallen wird nie gestoppt)
       LP.vMode = true;
@@ -16175,7 +16176,7 @@
     if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
     var H = LP.hub, pads = lpPadMap();
     lpGroup();
-    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split, xs: LP.split ? null : LP.ptsX, ys: LP.split ? null : LP.ptsY, va: LP.split ? null : LP.va } : null;
+    H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split, xs: LP.split ? null : LP.ptsX, ys: LP.split ? null : LP.ptsY, va: LP.split ? null : LP.va, vh: VIEW_H, fv: lpFitV() } : null;
     H.ps = (G.state === "paused");
     lpRoomGroup();
     H.rcam = (G.state === "lobby" && G._room && G._room.cam != null) ? { lo: G._room.cam, hi: G._room.cam + VIEW_W, top: G._room.camY || 0, bot: (G._room.camY || 0) + VIEW_H, xs: LP.rxs, ys: LP.rys, va: LP.rva } : null;
@@ -16289,22 +16290,24 @@
   }
   // ---- oben/unten zusammenhalten ----
   // nach oben: unsichtbare Decke (wie die Bildraender an der Seite) - niemand springt den anderen aus dem Bild davon
-  function lpCeil(o, ys) {
+  function lpCeil(o, ys, fv) {
     if (!ys || o.vy >= 0) return;
     var mx = -1e9, n = 0;
     ys.forEach(function (q) { if (q.tag === NET.myTag) return; n++; mx = Math.max(mx, q.y); });
     if (!n) return;
-    var lim = mx - LP_FITV + 6;
+    var lim = mx - (fv || LP_FITV) + 6;
     if (o.y < lim && o.y - o.vy >= lim - 2) { o.y = lim; o.vy = 0; }
   }
   // nach unten kann man nicht stoppen: wer fällt, darf fallen. Wer dann oben oder unten aus dem Bild steht (und Boden unter
   // den Fuessen hat), schwebt nach kurzer Zeit in einer Seifenblase zu dem, der unten steht
   function lpVOff(o, c, va, wait) {
     var og = (o.og != null) ? o.og : o.onGround;
-    var off = o.y + 24 < c.top + 6 || o.y + 24 > c.bot - 6;   // mehr als halb aus dem Bild
-    if (!off) { o._lpV = 0; o._lpV2 = 0; return false; }
+    var vt = (va && c.vh) ? va.y + 100 - c.vh : c.top, vb = (va && c.vh) ? va.y + 100 : c.bot;   // dort, wo die Kamera hin will (sie zieht etwas nach)
+    var off = o.y + 24 < vt + 6 || o.y + 24 > vb - 6;   // mehr als halb aus dem Bild
+    if (!off) { o._lpV = 0; o._lpV2 = 0; o._lpVa = null; return false; }
+    if (va && (o._lpVa == null || va.y < o._lpVa - 24)) { o._lpVa = va.y; o._lpV = 0; }   // der andere klettert gerade hinterher: abwarten
     if (va && va.tag !== NET.myTag && va.og && og) o._lpV = (o._lpV || 0) + 1;
-    else if (!va && og && c.lead && c.lead.tag !== NET.myTag) { o._lpV2 = (o._lpV2 || 0) + 1; if (o._lpV2 > 240) { o._lpV2 = 0; va = { x: c.lead.x, y: c.lead.y, tag: c.lead.tag, og: true }; o._lpV = wait + 1; } }   // Notfall: zu lange weg
+    else if (!va && og && c.lead && c.lead.tag !== NET.myTag) { o._lpV2 = (o._lpV2 || 0) + 1; if (o._lpV2 > 420) { o._lpV2 = 0; va = { x: c.lead.x, y: c.lead.y, tag: c.lead.tag, og: true }; o._lpV = wait + 1; } }   // Notfall: zu lange weg
     if (o._lpV > wait && va && va.tag !== NET.myTag && va.og) {
       o._lpV = 0;
       o._bub = { fx: o.x, fy: o.y, tx: va.x, ty: va.y - 40, t: 0, sd: (o.x < va.x ? -1 : 1) };
@@ -16476,7 +16479,7 @@
       var RR = G._room;
       if (RR._bub) { lpBubStep(RR, H.rcam.va, 42); return; }
       if (!RR.go) {
-        if (lpVOff(RR, H.rcam, H.rcam.va, 90)) return;
+        if (lpVOff(RR, H.rcam, H.rcam.va, 150)) return;
         lpCeil(RR, H.rcam.ys);
         var rsp = lpSpan(H.rcam.xs, VIEW_W - 46 - 64 - 42 - 24);   // wer wegläuft, bleibt am Rand stehen – die anderen werden nicht mitgezogen
         if (rsp) { if (RR.x > rsp.hi) { RR.x = rsp.hi; if (RR.vx > 0) RR.vx = 0; } else if (RR.x < rsp.lo) { RR.x = rsp.lo; if (RR.vx < 0) RR.vx = 0; } }
@@ -16500,13 +16503,13 @@
     }
     if (p._bub) { lpBubStep(p, c.va, p.w); return; }
     var farX = p.x < lo - 240 || p.x > hi + 240;
-    if (!farX && lpVOff(p, c, c.va, 70)) {   // oben/unten aus dem Bild: schwebt gleich in einer Blase zur Gruppe
+    if (!farX && lpVOff(p, c, c.va, 150)) {   // oben/unten aus dem Bild: schwebt gleich in einer Blase zur Gruppe
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; } else if (p.x > hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
       return;
     }
     var far = farX || p.y > c.bot + 700;
     if (!far) {
-      lpCeil(p, c.ys);
+      lpCeil(p, c.ys, c.fv);
       var sp = lpSpan(c.xs, (c.hi - c.lo) - 34 - 40 - p.w - 24);   // wer wegläuft, bleibt am Bildrand stehen – die anderen werden nicht mitgezogen
       if (sp) { if (p.x > sp.hi) { p.x = sp.hi; if (p.vx > 0) p.vx = 0; } else if (p.x < sp.lo) { p.x = sp.lo; if (p.vx < 0) p.vx = 0; } }
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
