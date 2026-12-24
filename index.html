@@ -27110,6 +27110,513 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       if (tt > 40) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 40) / 20); ctx.textAlign = "center"; var kf = Math.max(12, Math.min(18, VIEW_W / 28)); ctx.font = "700 " + kf + "px 'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; try { ctx.letterSpacing = (kf * 0.2) + "px"; } catch (e) { } ctx.fillStyle = "#C8FF3D"; ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 10; ctx.fillText("EIN DINO-ABENTEUER", VIEW_W / 2 + kf * 0.1, tcy - fs1 * 0.98 - 6); ctx.restore(); }
     }
   }
+  // ======================= Kino-Intro und -Abspann im gemalten Stil =======================
+  // Die gemalten Welten der Level sind die Kulisse; dazu eine echte Kamera (Fahrt, Kran, Zoom mit Tiefe),
+  // Licht (Sonne, Mond, Feuer, Blitz), Wetter (Regen, Nebel, Asche) und ein Film-Look (Farbstimmung, Glanz, Korn).
+  // Zeitplan, Texte, Stimme und Geraeusche bleiben genau wie vorher; fehlt eine Welt noch, zeichnet der alte Schnitt.
+  function cnErr(m) { var E = window.__errs = window.__errs || []; if (E.length < 30 && E.indexOf(m) < 0) E.push(m); }
+  var CN = { sv: null, fb: {}, gr: null, bl: null, use: {}, sky: null, fly: null };
+  function cnW(n) { return [null, W1, W2, W3, W4, W5, W6, W7, W8, W9, W10][n] || null; }
+  function cnReady(n) { var W = cnW(n); return !!(W && W.ok && !W.off && W.c && W.c.sky); }
+  function cnPump(list, budget) { for (var i = 0; i < list.length; i++) { var W = cnW(list[i]); if (!W || W.ok || W.off || !W.E) continue; try { dPump(W, budget); } catch (e) { } return; } }
+  // im Hauptmenue nebenbei die Welten fuers Intro vorbereiten (ein paar Millisekunden, wenn nichts los ist)
+  // (ein Backschritt kann kurz dauern - deshalb nur, wenn gerade niemand etwas drueckt)
+  CN.inp = 0; ["keydown", "pointerdown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, function () { CN.inp = performance.now(); }, { passive: true, capture: true }); });
+  setTimeout(function cnIdle() { try { if (!LPC && W1.ok && G.state === "menu" && performance.now() - CN.inp > 1500 && !(PAD && PAD.on && performance.now() - (PAD.last || 0) < 1500)) cnPump([2, 5, 9], 1); } catch (e) { } setTimeout(cnIdle, 250); }, 4000);
+  function cnLater(list) { if (CN.pend) return; CN.pend = 1; requestAnimationFrame(function () { setTimeout(function () { CN.pend = 0; cnPump(list, 1); }, 0); }); }   // erst nach dem (schwarzen) Bild backen
+  function cnPick(list) { for (var i = 0; i < list.length; i++) if (cnReady(list[i])) return list[i]; return 0; }
+  function cnE(u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
+  function cnL(a, b, u) { return a + (b - a) * u; }
+  function cnBegin(n) {
+    CN.sv = { wd: WD, cx: cxCache, cy: cyCache, lt: G._lightT, lc: G._lightCd, eb: G._eruptBig, et: G._eruptT, vc: G._volcCalm, vo: volcDraw.off };
+    WD = cnW(n); volcDraw.off = 0;
+  }
+  function cnEnd() { var s = CN.sv; if (!s) return; WD = s.wd; cxCache = s.cx; cyCache = s.cy; G._lightT = s.lt; G._lightCd = s.lc; G._eruptBig = s.eb; G._eruptT = s.et; G._volcCalm = s.vc; volcDraw.off = s.vo; CN.sv = null; }
+  // Kamera: x = Weltpunkt in der Bildmitte, gy = Bodenlinie auf dem Bildschirm, z = Zoom (um ax/ay), bk = wie stark der Hintergrund mitzoomt
+  function cnCam(x, gy, z, ax, ay, bk) { var c = { x: x, gy: gy, z: z || 1, ax: ax == null ? VIEW_W / 2 : ax, ay: ay == null ? gy : ay, bk: bk == null ? .32 : bk }; c.cx = x - VIEW_W / 2; c.cy = GROUND_Y - gy; return c; }
+  function cnIX(c, sx) { return c.cx + c.ax + (sx - c.ax) / c.z; }
+  function cnTopAt(P, x, w) { var y = -1e9; [x - w * .5, x, x + w * .5].forEach(function (q) { for (var i = 1; i < P.length; i++) if (P[i][0] >= q) { var a = P[i - 1], b = P[i], u = (q - a[0]) / Math.max(1, b[0] - a[0]); y = Math.max(y, a[1] + (b[1] - a[1]) * u); return; } }); return y > -1e9 ? y : P[Math.floor(P.length / 2)][1]; }
+  function cnS(c, wx, wy) { return [c.ax + (wx - c.cx - c.ax) * c.z, c.ay + (wy - c.cy - c.ay) * c.z]; }
+  function cnBg(c) {
+    var zb = 1 + (c.z - 1) * c.bk, o = WD.skyx, fn = CN.sky;
+    ctx.save(); ctx.translate(c.ax, c.ay); ctx.scale(zb, zb); ctx.translate(-c.ax, -c.ay);
+    if (fn) WD.skyx = function (cx, cy, ys) { fn(cx, cy, ys, 0); if (o) o(cx, cy, ys); fn(cx, cy, ys, 1); };
+    cxCache = c.cx; cyCache = c.cy;
+    try { w1Bg(c.cx, c.cy); } catch (e) { cnErr("cnBg " + e.message); }
+    WD.skyx = o; ctx.restore();
+  }
+  function cnOn(c) { ctx.save(); ctx.translate(c.ax, c.ay); ctx.scale(c.z, c.z); ctx.translate(-c.ax, -c.ay); ctx.translate(-c.cx, -c.cy); cxCache = c.cx - 260; cyCache = c.cy - 200; }
+  function cnOff() { ctx.restore(); }
+  // Boden der Welt: Erde, Grasnarbe, Pflanzen (gesaet), wie in den Leveln
+  function cnGround(c, seed, dens, skip) {
+    var C = WD.c, K = W1E.K, x0 = c.cx - 300, x1 = c.cx + VIEW_W + 300, tt = G.time || 0, k;
+    ctx.fillStyle = w1Pat(C.pSoil, 0, GROUND_Y, K); ctx.fillRect(x0, GROUND_Y, x1 - x0, 900);
+    var dg = ctx.createLinearGradient(0, GROUND_Y, 0, GROUND_Y + 700); dg.addColorStop(0, "rgba(6,5,4,0)"); dg.addColorStop(.12, "rgba(6,5,4,.12)"); dg.addColorStop(.45, "rgba(6,5,4,.45)"); dg.addColorStop(1, "rgba(6,5,4,.62)");
+    ctx.fillStyle = dg; ctx.fillRect(x0, GROUND_Y, x1 - x0, 900);
+    ctx.fillStyle = w1Pat(C.pGrass, 0, GROUND_Y - C.grassLY, K); ctx.fillRect(x0, GROUND_Y - C.grassLY, x1 - x0, C.grassH);
+    if (dens === 0) return;
+    var sp = 70, d = dens || .5;
+    for (k = Math.floor(x0 / sp); k <= Math.floor(x1 / sp); k++) {
+      var h = W1E.hh(k, 31 + (seed || 0)); if (h > d) continue;
+      var x = k * sp + W1E.hh(k, 7) * 50; if (skip && skip(x)) continue;
+      ctx.save(); ctx.translate(x, GROUND_Y + 3); try { w1Decor(Math.floor(W1E.hh(k, 13) * 1000), Math.sin(tt * 1.2 + k * 1.7) * .6, tt); } catch (e) { } ctx.restore();
+    }
+  }
+  // Felsen im Weltstil (Kuppe, Klippe, Truemmer): Felsmuster, Licht von oben, Kantenlicht, dunkler Fuss
+  function cnRock(x, y, w, h, seed, lit, rim) {
+    var C = WD.c, R = W1E.R(seed || 3), N = 14, P = [], i;
+    for (i = 0; i <= N; i++) { var u = i / N, px = x - w / 2 + u * w, top = Math.sin(u * Math.PI); top = Math.pow(top, .55); var py = y + h - h * top * (.82 + R() * .22); P.push([px + (R() - .5) * w * .03, py]); }
+    ctx.save(); ctx.beginPath(); ctx.moveTo(x - w / 2 - 6, y + h + 2); P.forEach(function (p) { ctx.lineTo(p[0], p[1]); }); ctx.lineTo(x + w / 2 + 6, y + h + 2); ctx.closePath();
+    ctx.fillStyle = "#3a3028"; ctx.fill();
+    if (C.pRock) { ctx.fillStyle = w1Pat(C.pRock, x * .3, y, W1E.K); ctx.globalAlpha = .85; ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.clip();
+    var lg = ctx.createLinearGradient(x - w / 2, y, x + w / 2, y + h); lg.addColorStop(0, lit || "rgba(255,226,190,.22)"); lg.addColorStop(.5, "rgba(0,0,0,0)"); lg.addColorStop(1, "rgba(8,4,2,.4)"); ctx.fillStyle = lg; ctx.fillRect(x - w / 2 - 10, y - 10, w + 20, h + 20);
+    var vg = ctx.createLinearGradient(0, y, 0, y + h); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(.7, "rgba(6,3,2,.2)"); vg.addColorStop(1, "rgba(6,3,2,.6)"); ctx.fillStyle = vg; ctx.fillRect(x - w / 2 - 10, y - 10, w + 20, h + 20);
+    ctx.strokeStyle = "rgba(20,12,8,.5)"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+    for (i = 0; i < 7; i++) { var sx = x - w / 2 + R() * w, sy = y + h * (.25 + R() * .6); ctx.beginPath(); ctx.moveTo(sx, sy); for (var s = 0; s < 3; s++) { sx += (R() - .5) * 22; sy += 8 + R() * 14; ctx.lineTo(sx, sy); } ctx.stroke(); }
+    ctx.restore();
+    ctx.save(); ctx.beginPath(); P.forEach(function (p, j) { if (j) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.strokeStyle = rim || "rgba(255,230,190,.35)"; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    return P;
+  }
+  // Figuren nehmen das Licht der Szene an (eigene Ebene: Grundton, Lichtquelle, Blitz, Lichtsaum von oben)
+  function cnChrEnd(L, P) {
+    if (!L) return; ctx = L.main;
+    var g = L.g, W = L.c.width, H = L.c.height;
+    g.save(); g.setTransform(SX, 0, 0, SY, 0, 0); g.globalCompositeOperation = "source-atop";
+    if (P.air) { g.fillStyle = "rgba(" + P.air.join(",") + ")"; g.fillRect(-50, -50, VIEW_W + 100, VIEW_H + 100); }
+    if (P.pt) { var q = P.pt, pg = g.createRadialGradient(q[0], q[1], 4, q[0], q[1], q[2]); pg.addColorStop(0, "rgba(" + q[3] + "," + q[4] + ")"); pg.addColorStop(1, "rgba(" + q[3] + ",0)"); g.globalCompositeOperation = "source-atop"; g.fillStyle = pg; g.fillRect(-50, -50, VIEW_W + 100, VIEW_H + 100); }
+    if (P.fl > 0) { g.fillStyle = "rgba(" + (P.flc || "230,236,255") + "," + Math.min(.6, P.fl).toFixed(3) + ")"; g.fillRect(-50, -50, VIEW_W + 100, VIEW_H + 100); }
+    g.restore();
+    var rimOn = P.rim && !REDUCED;
+    if (rimOn) {
+      var r = L.r, rg = r.getContext("2d"), off = Math.max(1, Math.round((P.rimOff || 2.4) * SY * (P.z || 1)));
+      rg.setTransform(1, 0, 0, 1, 0, 0); rg.globalAlpha = 1; rg.globalCompositeOperation = "source-over"; rg.clearRect(0, 0, r.width, r.height);
+      rg.drawImage(L.c, 0, 0); rg.globalCompositeOperation = "destination-out"; rg.drawImage(L.c, (P.rimDx || 0) * SX, off);
+      rg.globalCompositeOperation = "source-atop"; rg.fillStyle = "rgba(" + P.rim + "," + (P.rimA || .5) + ")"; rg.fillRect(0, 0, r.width, r.height);
+    }
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over"; ctx.drawImage(L.c, 0, 0);
+    if (rimOn) { ctx.globalCompositeOperation = "screen"; ctx.drawImage(L.r, 0, 0); }
+    ctx.restore();
+  }
+  // ---- Film-Look ----
+  function cnGrade(top, bot, mode, y0, y1) { var g = ctx.createLinearGradient(0, y0 || 0, 0, y1 || VIEW_H); g.addColorStop(0, top); g.addColorStop(1, bot); ctx.save(); ctx.globalCompositeOperation = mode || "source-over"; ctx.fillStyle = g; ctx.fillRect(-30, -30, VIEW_W + 60, VIEW_H + 60); ctx.restore(); }
+  function cnGrain(a) {
+    if (REDUCED || LV.q >= 2) return;
+    if (!CN.gr) { var c = document.createElement("canvas"); c.width = c.height = 160; var g = c.getContext("2d"), d = g.createImageData(160, 160), i; for (i = 0; i < d.data.length; i += 4) { var v = 110 + Math.random() * 40; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); CN.gr = ctx.createPattern(c, "repeat"); }
+    var m = new DOMMatrix(); m.translateSelf(Math.random() * 160, Math.random() * 160); CN.gr.setTransform(m);
+    ctx.save(); ctx.globalCompositeOperation = "overlay"; ctx.globalAlpha = a || .1; ctx.fillStyle = CN.gr; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
+  }
+  function cnBloom(a, th) {   // weicher Glanz: helle Stellen strahlen (kleines, weichgezeichnetes Abbild wird aufgehellt darueber gelegt)
+    if (REDUCED || LV.q >= 2 || !(a > 0)) return;
+    var B = CN.bl; if (!B) { B = CN.bl = { c: document.createElement("canvas"), d: document.createElement("canvas") }; }
+    var w = Math.max(32, Math.round(cv.width / 8)), h = Math.max(18, Math.round(cv.height / 8));
+    if (B.c.width !== w || B.c.height !== h) { B.c.width = w; B.c.height = h; B.d.width = w; B.d.height = h; }
+    var g = B.c.getContext("2d"); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "source-over"; g.filter = "none"; g.clearRect(0, 0, w, h); g.drawImage(cv, 0, 0, w, h);
+    g.globalCompositeOperation = "multiply"; g.drawImage(B.c, 0, 0); g.globalCompositeOperation = "multiply"; g.drawImage(B.c, 0, 0);   // nur das Helle bleibt
+    var d = B.d.getContext("2d"); d.setTransform(1, 0, 0, 1, 0, 0); d.clearRect(0, 0, w, h); d.filter = "blur(" + (th || 3) + "px)"; d.drawImage(B.c, 0, 0); d.filter = "none";
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "screen"; ctx.globalAlpha = a; ctx.drawImage(B.d, 0, 0, cv.width, cv.height); ctx.restore();
+  }
+  function cnVig(a, col) { var vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H * .55, Math.min(VIEW_W, VIEW_H) * .3, VIEW_W / 2, VIEW_H / 2, Math.max(VIEW_W, VIEW_H) * .72); vg.addColorStop(0, "rgba(" + (col || "0,0,0") + ",0)"); vg.addColorStop(1, "rgba(" + (col || "0,0,0") + "," + a + ")"); ctx.fillStyle = vg; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
+  // weiche Leuchtpunkte (Staub im Licht, Gluehwuermchen, Funken)
+  function cnMotes(n, seed, col, a, sz, spd, yA, yB, t, rise, add) {
+    var M = WD.c.mote; if (!M) return; ctx.save(); ctx.globalCompositeOperation = add === false ? "source-over" : "lighter";
+    for (var i = 0; i < n; i++) {
+      var h1 = W1E.hh(i, seed), h2 = W1E.hh(i, seed + 7), h3 = W1E.hh(i, seed + 13), W = VIEW_W + 80;
+      var x = ((h1 * W * 3 + t * spd * (12 + h2 * 18) + Math.sin(t * .7 + i) * 18) % W + W) % W - 40;
+      var yy = yA + (yB - yA) * h2, y = rise ? ((yy - t * rise * (10 + h3 * 16)) % (yB - yA + 40) + (yB - yA + 40)) % (yB - yA + 40) + yA - 20 : yy + Math.sin(t * (.6 + h3) + i * 2) * 14;
+      var s = sz * (.5 + h3 * 1.3), tw = .55 + .45 * Math.sin(t * (1.5 + h1 * 2) + i);
+      ctx.globalAlpha = a * tw; ctx.drawImage(M, x - s, y - s, s * 2, s * 2);
+      if (col) { ctx.globalAlpha = a * tw * .5; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, s * .22, 0, 7); ctx.fill(); }
+    }
+    ctx.restore();
+  }
+  function cnRays(x, y, ang, len, wd, a, n) {   // Lichtstrahlen (gemalte Strahlenbuendel der Welt), weich aufgehellt
+    var B = WD.c.beam; if (!B || REDUCED) return; ctx.save(); ctx.globalCompositeOperation = "screen";
+    for (var i = 0; i < (n || 3); i++) { var u = (i - ((n || 3) - 1) / 2), aa = ang + u * .16, tw = .75 + .25 * Math.sin((G.time || 0) * .5 + i * 2); ctx.save(); ctx.translate(x + u * wd * .3, y); ctx.rotate(aa); ctx.globalAlpha = a * tw; ctx.drawImage(B, -wd / 2, 0, wd, len); ctx.restore(); }
+    ctx.restore();
+  }
+  function cnSun(x, y, r, core, halo, flare) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r * 9); g.addColorStop(0, halo); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.fillRect(x - r * 9, y - r * 9, r * 18, r * 18);
+    var g2 = ctx.createRadialGradient(x, y, 0, x, y, r * 1.6); g2.addColorStop(0, core); g2.addColorStop(.55, core); g2.addColorStop(1, "rgba(255,240,200,0)"); ctx.fillStyle = g2; ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, 7); ctx.fill();
+    if (flare && !REDUCED) {   // Linsenreflexe auf der Linie Sonne -> Bildmitte
+      var dx = VIEW_W / 2 - x, dy = VIEW_H / 2 - y;
+      [[.45, 10, "rgba(255,200,120,.10)"], [.8, 26, "rgba(160,220,255,.07)"], [1.15, 6, "rgba(255,230,180,.16)"], [1.5, 44, "rgba(255,160,90,.06)"]].forEach(function (F) { var fx = x + dx * F[0] * 2 * flare, fy = y + dy * F[0] * 2 * flare; var fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, F[1]); fg.addColorStop(0, F[2]); fg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(fx, fy, F[1], 0, 7); ctx.fill(); });
+      var hg = ctx.createLinearGradient(x - 260, 0, x + 260, 0); hg.addColorStop(0, "rgba(255,200,140,0)"); hg.addColorStop(.5, "rgba(255,210,150,.16)"); hg.addColorStop(1, "rgba(255,200,140,0)"); ctx.fillStyle = hg; ctx.fillRect(x - 260, y - 1.5, 520, 3);
+    }
+    ctx.restore();
+  }
+  function cnFog(y, h, col, a, t, spd) {   // treibende Nebelbank (weiche Ballen, keine Kanten)
+    ctx.save();
+    for (var i = 0; i < 9; i++) { var h1 = W1E.hh(i, 401), W = VIEW_W + 500, x = ((h1 * W * 2 + t * (spd || 6) * (1 + h1)) % W + W) % W - 250, r = h * (1.4 + h1 * 1.2), yy = y + (W1E.hh(i, 409) - .5) * h * .5; var g = ctx.createRadialGradient(x, yy, 0, x, yy, r); g.addColorStop(0, "rgba(" + col + "," + a + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); ctx.save(); ctx.translate(x, yy); ctx.scale(1.8, .42); ctx.translate(-x, -yy); ctx.fillStyle = g; ctx.fillRect(x - r, yy - r, r * 2, r * 2); ctx.restore(); }
+    ctx.restore();
+  }
+  function cnForeBlur(li) {   // grosse Blaetter ganz vorne, unscharf (Schaerfentiefe)
+    var F = CN.fb[li]; if (F) return F; var C = WD.c; if (!C.fore) return null;
+    F = CN.fb[li] = C.fore.map(function (f) { var p = 14, c = document.createElement("canvas"); c.width = Math.round((f.w + p * 2) * 1.2); c.height = Math.round((f.h + p * 2) * 1.2); var g = c.getContext("2d"); g.scale(1.2, 1.2); g.filter = "blur(4px) brightness(.55)"; g.drawImage(f.c, p, p, f.w, f.h); return { c: c, w: f.w + p * 2, h: f.h + p * 2 }; });
+    return F;
+  }
+  function cnFore(c, k, side) {   // k = Groesse, side: -1 links unten, 1 rechts unten, 0 beide; Parallaxe staerker als die Welt
+    var F = cnForeBlur(WD.li); if (!F) return;
+    var px = -(c.x * .5) % 2400;
+    [[-1, 0], [1, 1]].forEach(function (S) {
+      if (side && side !== S[0]) return; var f = F[S[1]], s = k * (1 + (c.z - 1) * .6), w = f.w * s, h = f.h * s;
+      var x = S[0] < 0 ? -w * .28 + px * .05 : VIEW_W - w * .72 + px * .05, y = VIEW_H - h * .78;
+      ctx.drawImage(f.c, x, y, w, h);
+    });
+  }
+  function cnRain(t, n, wind, gyS, a, col) {   // Regen in drei Tiefen + Spritzer am Boden
+    if (REDUCED) n = Math.round(n * .3);
+    ctx.save(); ctx.lineCap = "round";
+    [[.45, 1, 520, .5], [.8, 1.4, 780, .75], [1.2, 2, 1100, 1]].forEach(function (D, li) {
+      ctx.strokeStyle = "rgba(" + (col || "200,212,240") + "," + (a * D[3] * .55).toFixed(3) + ")"; ctx.lineWidth = D[1]; ctx.beginPath();
+      var N = Math.round(n * (li === 2 ? .35 : .5)), L = 14 + D[0] * 16;
+      for (var i = 0; i < N; i++) { var h1 = W1E.hh(i, 600 + li), h2 = W1E.hh(i, 640 + li), W = VIEW_W + 120, x = ((h1 * W + t * D[2] * wind * .25) % W + W) % W - 60, y = ((h2 * (VIEW_H + 60) + t * D[2]) % (VIEW_H + 60)) - 30; ctx.moveTo(x, y); ctx.lineTo(x - wind * L * .35, y + L); }
+      ctx.stroke();
+    });
+    if (gyS != null && gyS < VIEW_H) { ctx.strokeStyle = "rgba(" + (col || "200,212,240") + "," + (a * .5).toFixed(3) + ")"; ctx.lineWidth = 1; for (var s = 0; s < 26; s++) { var u = ((t * 2.2 + W1E.hh(s, 700)) % 1), sx = W1E.hh(s, 710 + Math.floor(t * 2.2 + W1E.hh(s, 700))) * VIEW_W, r = 2 + u * 9; ctx.globalAlpha = 1 - u; ctx.beginPath(); ctx.ellipse(sx, gyS + 2, r, r * .3, 0, Math.PI, 0); ctx.stroke(); } }
+    ctx.restore();
+  }
+  function cnMeat(x, y, s, t, kind) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+    try {
+      if (kind === "bread") drawBread(t); else if (kind === "leaf") drawFrond(t);
+      else { ctx.rotate(-.45 + Math.sin(t * 1.3) * .1); if (!(rxiOn() && rxiT(function () { rxiMeat(t); }, "meat"))) giMeat(0, 0, 11, 0); }
+    } catch (e) { giMeat(0, 0, 11, 0); }
+    ctx.restore();
+  }
+  function cnSmoke(x, y, n, sz, t, col, a, rise, drift) {   // weiche Rauchschwaden (steigen, wachsen, verblassen)
+    ctx.save();
+    for (var i = 0; i < n; i++) { var u = ((t * (rise || .08) + i / n) % 1), px = x + Math.sin(i * 2.3 + t * .4) * sz * .4 + u * (drift || 30), py = y - u * sz * 6, r = sz * (.4 + u * 1.6), al = a * Math.sin(u * Math.PI); var g = ctx.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, "rgba(" + col + "," + al.toFixed(3) + ")"); g.addColorStop(1, "rgba(" + col + ",0)"); ctx.fillStyle = g; ctx.fillRect(px - r, py - r, r * 2, r * 2); }
+    ctx.restore();
+  }
+  function cnFire(x, y, s, t, lvl) {   // Lagerfeuer: Steinkreis, Glutbett, gekreuzte Scheite, echtes Partikelfeuer mit Funken
+    var i, R = W1E.R(17);
+    ctx.save();
+    var gl = ctx.createRadialGradient(x, y, 0, x, y, 150 * s); gl.addColorStop(0, "rgba(255,150,60," + (.45 * lvl).toFixed(3) + ")"); gl.addColorStop(1, "rgba(255,110,40,0)"); ctx.globalCompositeOperation = "lighter"; ctx.save(); ctx.translate(x, y); ctx.scale(1, .26); ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(0, 0, 150 * s, 0, 7); ctx.fill(); ctx.restore(); ctx.globalCompositeOperation = "source-over";
+    for (i = 0; i < 11; i++) { var a = Math.PI * (i / 10), rx = x + Math.cos(a + Math.PI) * 38 * s, ry = y + 3 * s - Math.sin(a) * 2 * s, rr = (6 + R() * 3) * s; var sg = ctx.createLinearGradient(rx, ry - rr, rx, ry + rr); sg.addColorStop(0, "rgba(" + (120 + 100 * lvl | 0) + "," + (90 + 40 * lvl | 0) + ",70,1)"); sg.addColorStop(1, "#1e1a18"); ctx.fillStyle = sg; ctx.beginPath(); ctx.ellipse(rx, ry, rr * 1.2, rr * .8, 0, 0, 7); ctx.fill(); }
+    var eg = ctx.createRadialGradient(x, y, 0, x, y, 30 * s); eg.addColorStop(0, "rgba(255,220,130," + (.95 * lvl).toFixed(3) + ")"); eg.addColorStop(.45, "rgba(255,90,20," + (.75 * lvl).toFixed(3) + ")"); eg.addColorStop(1, "rgba(60,10,0,.0)"); ctx.save(); ctx.translate(x, y); ctx.scale(1, .32); ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(0, 0, 30 * s, 0, 7); ctx.fill(); ctx.restore();
+    ctx.lineCap = "round";
+    [[-30, 2, 22, -40], [30, 2, -22, -40], [-14, 4, 6, -46], [16, 4, -4, -44], [-36, 0, 36, -8], [34, 1, -34, -10]].forEach(function (L, k) {
+      var x0 = x + L[0] * s, y0 = y + L[1] * s, x1 = x + L[2] * s * .55, y1 = y + L[3] * s * .55 + (k > 3 ? 4 * s : 0);
+      ctx.strokeStyle = k > 3 ? "#3a2a1e" : "#4a3524"; ctx.lineWidth = (k > 3 ? 8 : 6) * s; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      var lg = ctx.createLinearGradient(x0, y0, x1, y1); lg.addColorStop(0, "rgba(20,10,5,.5)"); lg.addColorStop(.7, "rgba(255,110,40," + (.6 * lvl).toFixed(3) + ")"); lg.addColorStop(1, "rgba(255,200,110," + (.8 * lvl).toFixed(3) + ")");
+      ctx.strokeStyle = lg; ctx.lineWidth = (k > 3 ? 3 : 2.2) * s; ctx.beginPath(); ctx.moveTo(x0, y0 - 1.5 * s); ctx.lineTo(x1, y1 - 1.5 * s); ctx.stroke();
+    });
+    try { ctx.globalAlpha = .8; chlFire(x, y - 4 * s, 50 * s * (.55 + .45 * lvl), 30 * s, t, .22 + .2 * lvl); ctx.globalAlpha = 1; if (typeof chlEmbers === "function") chlEmbers(x, y - 6 * s, 56 * s, 30 * s, t, .6 * lvl); } catch (e) { }
+    ctx.restore();
+  }
+  function cnHero(g, x, gy, s, face, walk, lift) { var h = g.hero || "rex"; giDino(giDinoOf(g, h, true), x, gy, s * (h === "langhals" ? .62 : h === "anky" ? .9 : 1), face, walk, lift || 0); }
+  function cnDino(g, sp, x, gy, s, face, walk, lift) { giDino(giDinoOf(g, sp, sp === "rex"), x, gy, s, face, walk, lift || 0); }
+  function cnBubbleAt(c, txt, wx, wy, a, col) { var p = cnS(c, wx, wy); giBubble(txt, p[0], Math.max(VIEW_H * .1 + Math.max(13, Math.min(22, VIEW_W / 34)) + 30, p[1]), a, col); }
+  function cnUse(g, i, list) { var k = (g.out ? "o" : "i") + i; if (CN.use[k + "f"] !== g) { CN.use[k] = LVX.nocine ? 0 : cnPick(list); CN.use[k + "f"] = g; } return CN.use[k]; }   // Welt je Schnitt einmal festlegen (kein Wechsel mitten im Bild)
+
+  // ================== INTRO ==================
+  function cnI0(g, f, d, bar) {   // Nacht ueber dem Farnsumpf: Kranfahrt vom Sternenhimmel hinab zwischen die Farne
+    var t = G.time, u = cnE(f / d), c = cnCam(1500 + f * .35, cnL(VIEW_H * 1.5, VIEW_H * .76, cnE(f / (d * .82))), cnL(1, 1.14, u));
+    var mx = VIEW_W * .27, my = VIEW_H * .2 + (c.gy - VIEW_H * .8) * .05;
+    CN.sky = function (cx, cy, ys, ph) {
+      if (ph) return;
+      giSky([[0, "#05081c"], [.45, "#141638"], [.8, "#2a2446"], [1, "#3b2c48"]]); giStars(t, 140, 1);
+      var hg = ctx.createRadialGradient(mx, my, 0, mx, my, 170); hg.addColorStop(0, "rgba(220,230,255,.35)"); hg.addColorStop(1, "rgba(200,210,255,0)"); ctx.fillStyle = hg; ctx.fillRect(mx - 170, my - 170, 340, 340);
+      ctx.fillStyle = "#f4f2e6"; ctx.beginPath(); ctx.arc(mx, my, 20, 0, 7); ctx.fill(); ctx.fillStyle = "rgba(160,170,190,.35)"; ctx.beginPath(); ctx.arc(mx - 6, my - 4, 5, 0, 7); ctx.arc(mx + 7, my + 6, 3.5, 0, 7); ctx.fill();
+      try { volcDraw(cx, cy, false, ys); } catch (e) { }
+    };
+    cnBg(c); CN.sky = null;
+    cnOn(c); cnGround(c, 3, .62);
+    var C = WD.c; if (C.gshroom) { ctx.save(); for (var i = 0; i < 9; i++) { var gx = c.cx + 40 + i * 140 + W1E.hh(i, 77) * 80, s = .8 + W1E.hh(i, 79) * .5; ctx.drawImage(C.gshroom, gx - 25 * s, GROUND_Y - 27 * s, 50 * s, 30 * s); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .6 + .3 * Math.sin(t * 1.6 + i); ctx.drawImage(C.gglow, gx - 64 * s, GROUND_Y - 80 * s, 128 * s, 128 * s); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; } ctx.restore(); }
+    cnOff();
+    cnGrade("rgba(105,125,200,1)", "rgba(80,96,165,1)", "multiply");
+    cnGrade("rgba(120,150,255,.14)", "rgba(20,30,60,0)", "screen", 0, VIEW_H * .7);
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; var mg = ctx.createRadialGradient(mx, my, 0, mx, my, 60); mg.addColorStop(0, "rgba(250,248,236,.95)"); mg.addColorStop(.3, "rgba(230,236,255,.35)"); mg.addColorStop(1, "rgba(200,210,255,0)"); ctx.fillStyle = mg; ctx.fillRect(mx - 60, my - 60, 120, 120); ctx.restore();
+    cnRays(mx + 40, my, -.45, VIEW_H * 1.2, 260, .09, 3);
+    cnFog(c.gy - 30, 70, "150,170,220", .16, t, 5);
+    cnMotes(26, 151, "#d8ff9a", .9, 9, .3, c.gy - 180, c.gy + 30, t, 0);
+    cnFore(c, 1.05, 0);
+    cnBloom(.55); cnGrain(.1);
+    giCapAt([[38, 160, "Es gab eine Zeit, da gehörte der Farnsumpf allen."], [180, 300, "Und jedes Stück Fleisch wurde gerecht geteilt."]], f, bar);
+    ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 45).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  function cnI1(g, f, d, bar) {   // goldene Stunde: die Kamera begleitet Rexy durch den Farnsumpf
+    var t = G.time, pan = f < 300 ? f * 1.8 : 540 + 1.8 * (Math.min(f - 300, 50) - Math.pow(Math.min(f - 300, 50), 2) / 100), walkMove = f < 350;
+    var z = 1.62 + Math.sin(f * .01) * .02, rx = 3000 + pan * .62, c = cnCam(rx + VIEW_W * .2 / z, VIEW_H * .8, z, VIEW_W / 2, VIEW_H * .8, .3);
+    var sx = VIEW_W * .76, sy = VIEW_H * .44;
+    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#f6c88e"], [.5, "#f0a066"], [.85, "#d27a4e"], [1, "#a85a40"]]); var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 300); sg.addColorStop(0, "rgba(255,246,220,1)"); sg.addColorStop(.12, "rgba(255,226,160,.9)"); sg.addColorStop(1, "rgba(255,180,110,0)"); ctx.fillStyle = sg; ctx.fillRect(sx - 300, sy - 300, 600, 600); ctx.fillStyle = "rgba(255,236,210,.35)"; for (var k = 0; k < 4; k++) puff(((k * 380 + t * 9) % (VIEW_W + 360)) - 180, VIEW_H * (.12 + k * .07), 22 + k * 6); };
+    cnBg(c); CN.sky = null;
+    cnOn(c); cnGround(c, 11, .5, function (x) { return Math.abs(x - rx) < 40; });
+    if (f > 210 && f < 420) { var ma = Math.min(1, (f - 210) / 20) * Math.min(1, (420 - f) / 20); ctx.save(); ctx.globalAlpha = ma; cnMeat(rx + 230 + Math.sin(t * 3) * 3, GROUND_Y - 92 - Math.sin(t * 2) * 5, 1.25, t * 2); ctx.restore(); }
+    var L = w1ChrBegin("cn"); cnHero(g, rx, GROUND_Y + 3, 1, 1, walkMove ? 1.3 * GI_SPEED * (f < 300 ? 1 : Math.max(0, 1 - (f - 300) / 50)) : 0, 0);
+    var spS = function (q) { return q === "langhals" ? .62 : q === "anky" ? .9 : 1; };   // die zwei Freunde kommen von rechts dazu
+    if (g.fr1 && f > 330) { var xa = Math.max(.58, 1.15 - (f - 330) * 2.6 / VIEW_W); giDino(giDinoOf(g, g.fr1), cnIX(c, VIEW_W * xa), GROUND_Y + 2, .8 * spS(g.fr1), -1, xa > .58, 0); }
+    if (g.fr2 && f > 470) { var xb = Math.max(.84, 1.15 - (f - 470) * 2.6 / VIEW_W); giDino(giDinoOf(g, g.fr2), cnIX(c, VIEW_W * xb), GROUND_Y + 2, .7 * spS(g.fr2), -1, xb > .84, 0); }
+    cnChrEnd(L, { air: [120, 60, 20, .08], rim: "255,214,150", rimA: .65, rimDx: -1.2, z: z });
+    cnOff();
+    cnGrade("rgba(255,170,90,.12)", "rgba(120,60,30,.1)", "soft-light");
+    cnSun(sx, sy, 16, "rgba(255,250,236,.95)", "rgba(255,200,130,.28)", .9);
+    cnRays(sx, sy - 40, .9, VIEW_H * 1.4, 300, .22, 4);
+    cnMotes(30, 211, null, .55, 7, .25, VIEW_H * .2, VIEW_H * .78, t, 0);
+    cnFore(c, 1.15, -1);
+    cnBloom(.45); cnVig(.32, "40,16,4"); cnGrain(.08);
+    var HT = GI_HERO_TX[g.hero] || GI_HERO_TX.rex;
+    var frl = []; if (g.fr1) frl.push(GI_NAMES[g.fr1] + ", " + GI_ROLE[g.fr1]); if (g.fr2) frl.push(GI_NAMES[g.fr2] + ", " + GI_ROLE[g.fr2]);
+    var c3 = frl.length ? "So wurde jeder, der vorbeikam, zum Freund:" : "Deshalb teilte er. Mit jedem, der vorbeikam.", c4 = frl.length ? frl.join(". Und ") + "." : "Es war die beste Zeit im ganzen Sumpf.";
+    giCapAt([[20, 152, HT[0]], [166, 300, HT[1]], [320, 452, c3], [466, 610, c4]], f, bar);
+    var hp = cnS(c, rx, GROUND_Y - 60);
+    g.sp.forEach(function (q) { q.t++; var a = Math.max(0, 1 - q.t / 70); ctx.save(); ctx.globalAlpha = a; ctx.font = "900 " + Math.round(34 * Math.min(1.3, VIEW_W / 900)) + "px 'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 6; ctx.strokeStyle = "#3A1A10"; ctx.fillStyle = "#FFD27A"; var yy = hp[1] - 30 - q.t * .6, xx = hp[0] + Math.sin(q.t * .9) * 4; ctx.strokeText(q.txt, xx, yy); ctx.fillText(q.txt, xx, yy); ctx.restore(); });
+    g.sp = g.sp.filter(function (q) { return q.t < 70; });
+  }
+  function cnI2(g, f, d, bar) {   // Spinosaurus auf dem Felsen vor roter Sonne, Kamera faehrt von unten heran
+    var t = G.time, u = cnE(f / d), X = 5200, sx0 = X + 170, z = cnL(1.3, 1.62, u), c0 = cnCam(X, VIEW_H * .8, 1);
+    var sp0 = cnS(c0, sx0, GROUND_Y - 120), c = cnCam(X, VIEW_H * .8, z, cnL(VIEW_W / 2, sp0[0], .55), VIEW_H * .8, .28);
+    var sunP = cnS(c, sx0 + 30, GROUND_Y - 240);
+    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#2a1226"], [.4, "#8c2e28"], [.72, "#e0662e"], [1, "#f29a4a"]]); var sg = ctx.createRadialGradient(sunP[0], sunP[1] + 40, 0, sunP[0], sunP[1] + 40, 420); sg.addColorStop(0, "rgba(255,210,140,1)"); sg.addColorStop(.1, "rgba(255,150,80,.85)"); sg.addColorStop(1, "rgba(200,60,30,0)"); ctx.fillStyle = sg; ctx.fillRect(sunP[0] - 420, sunP[1] - 380, 840, 840); ctx.fillStyle = "rgba(255,236,200,.95)"; ctx.beginPath(); ctx.arc(sunP[0], sunP[1] + 40, 46, 0, 7); ctx.fill(); };
+    cnBg(c); CN.sky = null;
+    cnOn(c); cnGround(c, 21, .4, function (x) { return x > X + 20 && x < X + 330; });
+    var RP = cnRock(sx0, GROUND_Y - 122, 300, 126, 9, "rgba(255,170,110,.25)", "rgba(255,170,100,.55)"), ry = cnTopAt(RP, sx0, 50) + 5;
+    var roar = f > 90 && f < 300;
+    var L = w1ChrBegin("cn");
+    giBoss("spino", sx0, ry, 1.55, -1, roar ? "intro" : "idle", t);
+    cnHero(g, X - 260, GROUND_Y + 3, 1.05, 1, false, 0);
+    cnChrEnd(L, { air: [60, 14, 10, .32], rim: "255,150,80", rimA: .85, rimOff: 2.6, z: z });
+    if (f > 130 && f < 240) { var k = (f - 130) / 110; for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI, r = 40 + k * 160; var px = sx0 + Math.cos(a) * r * 1.2, py = GROUND_Y - 30 - Math.sin(a) * r * .25; var dg = ctx.createRadialGradient(px, py, 0, px, py, 30 + k * 40); dg.addColorStop(0, "rgba(200,140,100," + (.35 * (1 - k)).toFixed(3) + ")"); dg.addColorStop(1, "rgba(200,140,100,0)"); ctx.fillStyle = dg; ctx.fillRect(px - 80, py - 80, 160, 160); } }
+    cnOff();
+    cnGrade("rgba(255,120,60,.14)", "rgba(60,10,10,.25)", "soft-light");
+    cnSun(sunP[0], sunP[1] + 40, 22, "rgba(255,240,210,.5)", "rgba(255,120,60,.22)", .7);
+    cnMotes(22, 301, "#ffb070", .5, 4, .6, VIEW_H * .15, VIEW_H * .85, t, 1);
+    cnFog(c.gy - 10, 40, "200,110,70", .14, t, 9);
+    cnBloom(.5); cnVig(.45, "30,4,4"); cnGrain(.1);
+    if (f > 130 && f < 330) cnBubbleAt(c, "Das Fleisch gehört MIR!", sx0 - 20, GROUND_Y - 300, Math.min(1, (f - 130) / 10) * Math.min(1, (330 - f) / 12), "#7A1E10");
+    giCapAt([[10, 122, "Bis eines Tages ein Schatten über den Sumpf fiel."], [135, 290, "Spinosaurus. Er wollte alles. Und er wollte es allein."], [305, 415, (GI_HERO_TX[g.hero] || GI_HERO_TX.rex)[2]]], f, bar);
+  }
+  function cnI3(g, f, d, bar) {   // Gewitternacht: der Indominus auf der Klippe, Langi im Kaefig, nur die Blitze zeigen alles
+    var t = G.time, X = 8000, push = cnE((f - 380) / 340), cl = X + 250, ch = GROUND_Y - 92, lx = X - 60;
+    var c0 = cnCam(X + 40, VIEW_H * .8, 1.15), lp = cnS(c0, lx, GROUND_Y - 60);
+    var c = cnCam(X + 40 + Math.sin(f * .004) * 20, VIEW_H * .8, cnL(1.15, 1.34, push), cnL(VIEW_W / 2, lp[0], push * .5), VIEW_H * .8, .3);
+    G._lightT = g.fl * 12; G._lightCd = Math.floor(f / 140);
+    CN.sky = null;
+    cnBg(c);
+    cnOn(c); cnGround(c, 41, .45, function (x) { return x > cl - 220 && x < cl + 280; });
+    var RP = cnRock(cl + 30, ch, 520, 96, 14, "rgba(170,190,255,.18)", "rgba(170,190,255,.4)");
+    var L = w1ChrBegin("cn");
+    giBoss("indom", cl + 70, cnTopAt(RP, cl + 70, 50) + 6, 1.45, -1, f > 380 ? "intro" : "idle", t);
+    [[cl - 90, 1.05, .3], [cl + 210, .95, 1.6]].forEach(function (R) { var ry = cnTopAt(RP, R[0], 24) + 3; try { drawRaptor({ type: "raptor", x: R[0] - 19, y: ry - 30, w: 38, h: 30, dir: -1, homeX: R[0], alive: true, t: R[2], indo: true, lungeT: 0 }, R[0]); } catch (e) { giRaptor(R[0], ry, R[1], -1, t + R[2]); } });
+    if (f > 430) { ctx.save(); ctx.globalAlpha = Math.min(1, (f - 430) / 40); try { drawCutNpc({ type: "langi", x: lx - 30, y: GROUND_Y - 96, w: 60, h: 96, t: f, caged: true, cry: 1, facing: 1 }); } catch (e) { } ctx.restore(); }
+    cnHero(g, X - 300, GROUND_Y + 3, 1, 1, false, 0);
+    cnChrEnd(L, { air: [10, 16, 44, .5], rim: "170,190,255", rimA: .55, fl: g.fl * .9, z: c.z });
+    cnOff();
+    var dark = f < 60 ? .9 : .78 * (1 - Math.min(1, g.fl * 1.3));
+    cnGrade("rgba(60,80,150,1)", "rgba(30,40,90,1)", "multiply");
+    ctx.fillStyle = "rgba(4,6,18," + (dark * .42).toFixed(3) + ")"; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40);
+    if (g.fl > .05) { ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = "rgba(170,190,255," + (g.fl * .35).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore(); }
+    cnFog(c.gy - 6, 46, "120,140,190", .2, t, 14);
+    cnRain(t, 150, 1.2, c.gy, .9);
+    cnBloom(.4); cnVig(.55, "0,2,10"); cnGrain(.12);
+    if (f > 450 && f < 640) cnBubbleAt(c, "Hilfe! Holt mich hier raus!", lx, GROUND_Y - 170, Math.min(1, (f - 450) / 10) * Math.min(1, (640 - f) / 12), "#2B3F78");
+    giCapAt([[18, 135, "Und als wäre das nicht genug ..."], [148, 280, "... kroch mit der Nacht ein zweiter Schatten heran: der Indominus Rex."], [288, 505, "Er nahm sich, was er wollte. Und diesmal war es Langi."], [562, 680, "Seitdem fehlt von Langi jede Spur."]], f, bar);
+  }
+  function cnBgVolc(c, drop, sky) {   // Blick auf den Vulkan: Himmel, Vulkan, davor nur ein niedriger Waldsaum (keine Staemme vor dem Berg)
+    var C = WD.c, zb = 1 + (c.z - 1) * c.bk, gs = GROUND_Y - c.cy;
+    ctx.save(); ctx.translate(c.ax, c.ay); ctx.scale(zb, zb); ctx.translate(-c.ax, -c.ay);
+    cxCache = c.cx; cyCache = c.cy;
+    try {
+      ctx.fillStyle = WD.p.sky0; ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 3, VIEW_H * 3);
+      var ys = w1Layer(C.sky, C.skyW, C.skyG, 1, c.cx, gs, .04, .12);
+      if (sky) sky(ys);
+      volcDraw(c.cx, c.cy, true, ys);
+      var yf = w1Layer(C.far, C.farW, C.farG, 1, c.cx, gs + drop, .18, .3);
+      w1Floor(yf + C.farG, WD.p.farB, 50, 60);
+    } catch (e) { cnErr("cnBgVolc " + e.message); }
+    ctx.restore();
+  }
+  function cnI4(g, f, d, bar) {   // tief im Berg grollt es: die Kamera faehrt an den Vulkan heran, dann bricht er aus
+    var t = G.time, u = cnE(f / d), er = f > 250 ? Math.min(1, (f - 250) / 60) : 0;
+    G._volcCalm = 1 - er; G._eruptBig = er * 1.1; G._eruptT = f > 250 ? Math.min(110, 20 + (f - 250) * 1.4) : 0;
+    var c = cnCam(1696 + VIEW_W / 2, VIEW_H * .92, cnL(1, 1.3, u), VIEW_W * .5, VIEW_H * .3, 1);
+    cnBgVolc(c, 240, function (ys) { cnGrade("rgba(20,6,10,.55)", "rgba(80,20,14,0)", "source-over", 0, VIEW_H * .6); giStars(t, 50, .5 * (1 - er)); });
+    cnGrade("rgba(255,110,50," + (.08 + .14 * er).toFixed(3) + ")", "rgba(40,6,6,.3)", "soft-light");
+    if (er > 0) { var gl = ctx.createRadialGradient(VIEW_W / 2, VIEW_H * .3, 10, VIEW_W / 2, VIEW_H * .3, VIEW_H); gl.addColorStop(0, "rgba(255,170,80," + (.16 * er).toFixed(3) + ")"); gl.addColorStop(1, "rgba(255,80,30,0)"); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = gl; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore(); }
+    cnMotes(Math.round(10 + 40 * er), 331, "#ff9a40", .8, 4 + 3 * er, .4 + er, VIEW_H * .05, VIEW_H, t, 1 + 3 * er);
+    cnFog(VIEW_H * .8, 60, "60,24,18", .35, t, 7);
+    cnBloom(.45 + .3 * er); cnVig(.5, "20,2,0"); cnGrain(.11);
+    giCapAt([[20, 150, "Währenddessen begann tief im Berg ein Grollen."], [172, 290, "Etwas dort unten war aufgewacht."], [304, 415, "Und es hatte Hunger."]], f, bar);
+  }
+  function cnI5(g, f, d, bar) {   // heller Tag: Rexy gibt nicht auf - Heldenblick von unten, dann der Titel
+    var t = G.time, z = cnL(1.55, 1.68, cnE(f / d)), X = 11000, c = cnCam(X, VIEW_H * .76, z, VIEW_W / 2, VIEW_H * .76, .3);
+    var lf = f - 20, cur = lf < 0 ? 1.2 : .5 + (1.1 - .5) * Math.max(0, 1 - lf / 80), rx = X + (cur - .5) * VIEW_W / z, hop = 0;
+    if (lf > 80 && lf < 110) hop = Math.sin((lf - 80) / 30 * Math.PI) * 26; if (lf > 150 && f < 262) { var hp2 = (lf - 150) % 120; if (hp2 < 36) hop = Math.sin(hp2 / 36 * Math.PI) * 38; }
+    var sx = VIEW_W * .2, sy = VIEW_H * .12;
+    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#6fb0e6"], [.4, "#bfe0f0"], [.75, "#f6dcb0"], [1, "#f3c08a"]]); ctx.fillStyle = "rgba(255,255,255,.55)"; for (var k = 0; k < 4; k++) puff(((k * 400 + t * 8) % (VIEW_W + 360)) - 180, VIEW_H * (.1 + k * .06), 26 + k * 6); };
+    cnBg(c); CN.sky = null;
+    cnOn(c); cnGround(c, 61, .55, function (x) { return Math.abs(x - X) < 120; });
+    if (f < 270) for (var m = 0; m < 4; m++) { ctx.save(); ctx.globalAlpha = Math.min(1, f / 30); cnMeat(X - 255 + m * 170 + (m > 1 ? 40 : -40) + Math.sin(t * 1.5 + m) * 6, GROUND_Y - 150 + Math.sin(t * 2 + m * 1.4) * 8 - (m % 2) * 26, .9, t * 2 + m); ctx.restore(); }
+    var L = w1ChrBegin("cn"); if (lf >= 0) cnHero(g, rx, GROUND_Y + 4, 1.12, -1, lf < 80, hop);
+    cnChrEnd(L, { air: [255, 230, 190, .04], rim: "255,244,210", rimA: .55, z: z });
+    cnOff();
+    cnRays(sx + 60, sy - 60, -.55, VIEW_H * 1.5, 340, .2, 4);
+    cnSun(sx, sy, 14, "rgba(255,252,240,.9)", "rgba(255,230,170,.2)", .6);
+    cnMotes(24, 401, null, .45, 6, .2, VIEW_H * .15, VIEW_H * .8, t, 0);
+    cnFore(c, 1.1, 0);
+    cnBloom(.4); cnVig(.25); cnGrain(.07);
+    if (lf > 150 && f < 262 && ((lf - 150) % 120) < 60) { var rq = ((lf - 150) % 120) / 60, rp = cnS(c, rx, GROUND_Y - 80); ctx.save(); ctx.globalAlpha = Math.sin(Math.min(1, rq * 1.15) * Math.PI); ctx.font = "800 " + Math.round(34 * Math.min(1.3, VIEW_W / 900) + 6) + "px 'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; ctx.textAlign = "center"; ctx.lineWidth = 6; ctx.strokeStyle = "rgba(20,10,6,.8)"; ctx.fillStyle = "#C8FF3D"; var ry = rp[1] - 30 - rq * 24; ctx.strokeText("RAAAWR!", rp[0], ry); ctx.fillText("RAAAWR!", rp[0], ry); ctx.restore(); }
+    giCapAt([[98, 235, "Doch Rexy hatte noch lange nicht aufgegeben."]], f, bar);
+    if (f > 270) {   // Titel (wie bisher)
+      var tt = f - 270, a = Math.min(1, tt / 14), sc2 = 1 + Math.max(0, 1 - tt / 18) * .6;
+      var tg = ctx.createLinearGradient(0, 0, 0, VIEW_H * .62); tg.addColorStop(0, "rgba(14,8,10," + (.62 * a).toFixed(3) + ")"); tg.addColorStop(.7, "rgba(14,8,10," + (.34 * a).toFixed(3) + ")"); tg.addColorStop(1, "rgba(14,8,10,0)"); ctx.fillStyle = tg; ctx.fillRect(0, 0, VIEW_W, VIEW_H * .62);
+      var kf0 = Math.max(12, Math.min(18, VIEW_W / 28)), dTop = cnS(c, rx, GROUND_Y - 60)[1];
+      var fs1 = Math.min(VIEW_W * .17, 104, Math.max(46, (dTop - 12 - bar - 16 - kf0) / 2.02));
+      var tcy = Math.max(bar + 16 + kf0 + fs1 * .98, Math.min(VIEW_H * .31, dTop - 12 - fs1 * 1.04));
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(VIEW_W / 2, tcy); ctx.scale(sc2, sc2); ctx.textAlign = "center"; ctx.lineJoin = "round";
+      var FF = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = 24;
+      try { ctx.letterSpacing = (-fs1 * .04) + "px"; } catch (e) { }
+      ctx.font = "800 " + fs1 + "px " + FF; ctx.fillStyle = "#F4F7F0"; ctx.fillText("Rexys", 0, -fs1 * .12);
+      ctx.fillStyle = "#C8FF3D"; ctx.fillText("Fleischjagd", 0, fs1 * .82);
+      ctx.restore();
+      if (tt > 40) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 40) / 20); ctx.textAlign = "center"; ctx.font = "700 " + kf0 + "px " + FF; try { ctx.letterSpacing = (kf0 * .2) + "px"; } catch (e) { } ctx.fillStyle = "#C8FF3D"; ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 10; ctx.fillText("EIN DINO-ABENTEUER", VIEW_W / 2 + kf0 * .1, tcy - fs1 * .98 - 6); ctx.restore(); }
+    }
+  }
+  var CN_IW = [1, 1, 2, 5, 9, 1];
+  function cnIntro(g, sc, bar) {
+    if (LPC) return false;
+    if ((sc.i === 0 && sc.f < 40) || (sc.i > 0 && sc.f < 3)) cnLater([2, 5, 9]);
+    var n = cnUse(g, sc.i, [CN_IW[sc.i]]); if (!n) return false;
+    var fns = [cnI0, cnI1, cnI2, cnI3, cnI4, cnI5]; if (!fns[sc.i]) return false;
+    cnBegin(n);
+    try { fns[sc.i](g, sc.f, sc.d, bar); } catch (e) { cnErr("cnI" + sc.i + " " + e.message); } finally { cnEnd(); }
+    return true;
+  }
+
+  // ================== ABSPANN ==================
+  function cnO0(g, f, d, bar, W) {   // Morgen nach dem Ausbruch: Nebel, kalte Lava dampft, die Sonne steigt, Rexy kommt ins Bild
+    var t = G.time, u = cnE(f / 470), c = cnCam(2600, cnL(VIEW_H * .62, VIEW_H * .8, cnE(f / d)), cnL(1.45, 1.25, cnE(f / d)), VIEW_W / 2, null, .3);
+    G._volcCalm = 1; G._eruptBig = 0; G._eruptT = 0;
+    var sx = VIEW_W * .7, sy = VIEW_H * .62 - u * VIEW_H * .3;
+    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#2c2350"], [.38, "#9a5a78"], [.7, "#f2a066"], [1, "#f8d29a"]]); var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 330); sg.addColorStop(0, "rgba(255,246,220,1)"); sg.addColorStop(.1, "rgba(255,220,160,.85)"); sg.addColorStop(1, "rgba(255,170,110,0)"); ctx.fillStyle = sg; ctx.fillRect(sx - 330, sy - 330, 660, 660); };
+    cnBg(c); CN.sky = null;
+    var lf = f - 30, rx = 2600 + (lf < 0 ? -VIEW_W : (-.6 + .6 * Math.min(1, lf / 170)) * VIEW_W / c.z);
+    cnOn(c); cnGround(c, 71, .45, function (x) { return Math.abs(x - rx) < 30; });
+    var L = w1ChrBegin("cn"); if (lf >= 0) cnDino(g, "rex", rx, GROUND_Y + 3, 1.05, 1, false, 0);
+    cnChrEnd(L, { air: [120, 70, 60, .1], rim: "255,210,160", rimA: .7, rimDx: -1.4, z: c.z });
+    cnOff();
+    for (var i = 0; i < 5; i++) { var p = cnS(c, 2200 + i * 230, GROUND_Y + 4); cnSmoke(p[0], p[1], 5, 16 * c.z, t + i, "255,240,230", .18, .05, 24); }
+    cnGrade("rgba(255,170,150,.14)", "rgba(90,60,90,.12)", "soft-light");
+    cnSun(sx, sy, 18, "rgba(255,250,236,.95)", "rgba(255,190,130,.3)", .9);
+    cnRays(sx, sy - 30, 1.0, VIEW_H * 1.5, 320, .2, 4);
+    cnFog(c.gy - 16, 64, "255,226,210", .22, t, 4);
+    cnMotes(20, 501, null, .45, 6, .2, VIEW_H * .2, VIEW_H * .8, t, 0);
+    cnBloom(.55); cnVig(.3, "40,16,30"); cnGrain(.08);
+    giCapAt([[158, 224, "Die Lava war erloschen."], [320, 488, "Der Vulkan schlief wieder, und über dem Tal ging die Sonne auf."]], f, bar);
+    ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 50).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  var CN_OCAST = [["langhals", .1, 30, -.15, 80, 1, 1], ["rex", .25, 0, .25, 1, 1, 0], ["jesus", .88, 120, 1.15, 70, -1, 1], ["anky", .76, 90, 1.12, 80, -1, 0], ["spino", .63, 205, 1.15, 70, -1, 1]];
+  function cnOX(c0, fr) { return c0.x + (fr - .5) * VIEW_W / c0.z; }
+  function cnOuDino(g, c0, sp, f, st, from, to, dur, face, hop, bk) {   // wie ouDino, aber in der Welt (hintere Reihe etwas hoeher und kleiner)
+    var lf = f - st; if (lf < 0) return null;
+    var cur = to + (from - to) * Math.max(0, 1 - lf / dur), x = cnOX(c0, cur), s = ({ rex: 1.05, spino: .92, langhals: .62, anky: .9, jesus: 1 }[sp] || 1) * (bk ? .9 : 1), gy = GROUND_Y + (bk ? -4 : 3);
+    if (sp === "jesus") { var gl = ctx.createRadialGradient(x, gy - 50, 4, x, gy - 50, 90); gl.addColorStop(0, "rgba(255,240,170,.45)"); gl.addColorStop(1, "rgba(255,240,170,0)"); ctx.fillStyle = gl; ctx.fillRect(x - 100, gy - 150, 200, 200); }
+    cnDino(g, sp, x, gy, s, face, Math.abs(cur - to) > .001, hop || 0);
+    return x;
+  }
+  function cnO1(g, f, d, bar) {   // alle zusammen im Dschungel: Essen fuer alle, Sonnenstrahlen durchs Blaetterdach
+    var t = G.time, z = 1.28, c0 = cnCam(6000, VIEW_H * .78, z), c = cnCam(6000 + Math.sin(f * .004) * 24, VIEW_H * .78, cnL(1.28, 1.34, cnE(f / d)), VIEW_W / 2, null, .3);
+    CN.sky = null; cnBg(c);
+    cnOn(c); cnGround(c, 81, .42, function (x) { return x > cnOX(c0, 0) && x < cnOX(c0, 1) && W1E.hh(Math.floor(x), 3) < .6; });
+    var pile = f < 260 ? 1 : Math.max(0, 1 - (f - 260) / 220);
+    if (f > 150 && pile > .02) { ctx.save(); ctx.globalAlpha = Math.min(1, (f - 150) / 30); ["meat", "leaf", "bread", "meat", "leaf", "bread"].forEach(function (kd, m) { cnMeat(c0.x + (m - 2.5) * 14, GROUND_Y - 10 - (m % 2) * 11, .75 * Math.max(.55, pile), t + m, kd); }); ctx.restore(); }
+    var hx = [], L = w1ChrBegin("cn");
+    [0, 2, 4, 1, 3].forEach(function (i) { var C = CN_OCAST[i], hop = 0; if (C[0] === "rex" && f > 795 && f < 838) hop = Math.sin((f - 795) / 43 * Math.PI) * 34; hx[i] = cnOuDino(g, c0, C[0], f, C[2], C[3], C[1], C[4], C[5], hop, C[6]); });
+    cnChrEnd(L, { air: [40, 80, 40, .05], rim: "255,244,200", rimA: .5, z: c.z });
+    CN_OCAST.forEach(function (C, i) {
+      var st = 270 + i * 40, lf = f - st; if (lf < 0 || lf > 45 || hx[i] == null) return;
+      var u2 = lf / 45, x0 = c0.x, y0 = GROUND_Y - 20, x1 = hx[i], y1 = GROUND_Y - (C[0] === "langhals" ? 90 : 46) - (C[6] ? 14 : 0);
+      cnMeat(x0 + (x1 - x0) * u2, y0 + (y1 - y0) * u2 - Math.sin(u2 * Math.PI) * 60, .8, u2 * 6, { langhals: "leaf", anky: "leaf", jesus: "bread" }[C[0]] || "meat");
+    });
+    cnOff();
+    cnRays(VIEW_W * .32, -40, -.35, VIEW_H * 1.5, 260, .2, 3); cnRays(VIEW_W * .78, -40, .25, VIEW_H * 1.5, 200, .14, 2);
+    cnGrade("rgba(255,220,150,.1)", "rgba(40,60,30,.08)", "soft-light");
+    cnMotes(28, 611, null, .5, 6, .2, VIEW_H * .1, VIEW_H * .8, t, 0);
+    cnFore(c, 1.05, 0);
+    cnBloom(.42); cnVig(.3, "10,20,6"); cnGrain(.07);
+    var bub = [[490, 568, 0, "Das war knapp!", 120], [572, 648, 3, "Nie wieder Lava!", 72], [652, 728, 2, "Wer teilt, hat mehr.", 100], [732, 790, 4, "Beste Freunde!", 100], [796, 838, 1, "RAAAWR!", 74]];
+    bub.forEach(function (b) { if (f < b[0] || f > b[1] || hx[b[2]] == null) return; var a = Math.min(1, (f - b[0]) / 8, (b[1] - f) / 12); cnBubbleAt(c, b[3], hx[b[2]], GROUND_Y - b[4], a); });
+    giCapAt([[46, 145, "Und dann kamen sie alle zusammen."], [218, 373, "Rexy, Langi, Anky, Jesus und Spino."], [505, 670, "Es gab Fleisch, Pflanzen und Brot für alle."], [716, 815, "Denn geteilt schmeckt es am besten."]], f, bar);
+    ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 14).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  function cnCampScene(g, f, z0, z1, d, lvl, hopAt, foc) {   // Lagerfeuer unter den Sternen
+    var t = G.time, c0 = cnCam(9000, VIEW_H * .8, 1.3), fp0 = cnS(c0, 9000, GROUND_Y - 30);
+    var zz = cnL(z0, z1, cnE(f / d)), c = cnCam(9000, VIEW_H * .8, zz, cnL(VIEW_W / 2, fp0[0], foc || 0), cnL(VIEW_H * .8, fp0[1], foc || 0), .28);
+    var mx = VIEW_W * .16, my = VIEW_H * .18;
+    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#05081c"], [.55, "#161838"], [1, "#2c2240"]]); giStars(t, 150, 1); var hg = ctx.createRadialGradient(mx, my, 0, mx, my, 150); hg.addColorStop(0, "rgba(220,230,255,.3)"); hg.addColorStop(1, "rgba(200,210,255,0)"); ctx.fillStyle = hg; ctx.fillRect(mx - 150, my - 150, 300, 300); ctx.fillStyle = "#f4f2e6"; ctx.beginPath(); ctx.arc(mx, my, 18, 0, 7); ctx.fill(); };
+    cnBg(c); CN.sky = null;
+    cnOn(c); cnGround(c, 91, .4, function (x) { return x > cnOX(c0, 0) && x < cnOX(c0, 1); });
+    var L = w1ChrBegin("cn");
+    [["langhals", .09, 1], ["jesus", .88, 1], ["spino", .64, 1], ["rex", .24, 0], ["anky", .77, 0]].forEach(function (C) { var hp = 0; if (hopAt && f > hopAt && f < hopAt + 24) hp = Math.sin((f - hopAt) / 24 * Math.PI) * 16; cnOuDino(g, c0, C[0], f, -9999, C[1], C[1], 1, C[1] < .5 ? 1 : -1, hp, C[2]); });
+    var fpS = cnS(c, 9000, GROUND_Y - 30), fl = .85 + .15 * Math.sin(t * 11) + .06 * Math.sin(t * 27);
+    cnChrEnd(L, { air: [12, 18, 48, .32], pt: [fpS[0], fpS[1], 300 * c.z * (.6 + .4 * lvl), "255,140,60", (.38 * lvl * fl).toFixed(3)], rim: "255,170,90", rimA: .35, z: c.z });
+    cnOff();
+    cnGrade("rgba(90,108,185,1)", "rgba(60,72,130,1)", "multiply");
+    cnOn(c); cnFire(9000, GROUND_Y + 2, 1.15, t, lvl); cnOff();
+    var gr = ctx.createRadialGradient(fpS[0], fpS[1], 6, fpS[0], fpS[1], 360 * c.z); gr.addColorStop(0, "rgba(255,150,60," + (.26 * lvl * fl).toFixed(3) + ")"); gr.addColorStop(1, "rgba(255,120,40,0)"); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = gr; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
+    cnSmoke(fpS[0], fpS[1] - 60 * c.z, 7, 18 * c.z, t, "90,80,90", .14 * lvl, .06, 40);
+    cnMotes(18, 701, "#d8ff9a", .8, 8, .3, VIEW_H * .3, VIEW_H * .75, t, 0);
+    cnFore(c, 1.05, 0);
+    cnBloom(.3); cnVig(.55, "2,4,14"); cnGrain(.1);
+    return c;
+  }
+  function cnO2(g, f, d, bar) {
+    cnCampScene(g, f, 1.3, 1.42, d, 1, 0, .25);
+    giCapAt([[77, 209, "Als die Sterne aufgingen, saßen sie noch immer beisammen."], [255, 364, "Ein Rudel. Eine Familie."], [437, 529, "Und alles war gut."]], f, bar);
+    ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 40).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  }
+  function cnO3(g, f, d, bar) {
+    var t = G.time, FF = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
+    if (f < 395) { cnCampScene(g, f, 1.42, 1.9, 395, .5, 0, .9); giCapAt([[62, 144, "Doch eine Frage war noch offen."], [204, 342, "Was war eigentlich mit dem Indominus passiert?"]], f, bar); return; }
+    var lf = f - 395;
+    if (lf < 345) {
+      if (g._o3w == null) g._o3w = cnPick([9, 5, 10]); if (g._o3w) { cnEnd(); cnBegin(g._o3w); }
+      var X = 1696 + VIEW_W / 2, ix = X + 40, c0 = cnCam(X, VIEW_H * .84, 1.2), ip0 = cnS(c0, ix, GROUND_Y - 60), push = cnE(lf / 340);
+      var c = cnCam(X, VIEW_H * .84, cnL(1.2, 1.55, push), cnL(VIEW_W / 2, ip0[0], .7), VIEW_H * .84, .45);
+      G._volcCalm = 0; G._eruptBig = .55; G._eruptT = 0; G._lightT = g.fl * 12; G._lightCd = Math.floor(lf / 100) + 3;
+      if (g._o3w === 9) cnBgVolc(c, 230, function (ys) { cnGrade("rgba(2,3,8,.75)", "rgba(74,21,23,.2)", "source-over", 0, VIEW_H * .7); });
+      else { CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#020308"], [.5, "#100a1c"], [1, "#4a1517"]]); }; cnBg(c); CN.sky = null; }
+      cnOn(c); cnGround(c, 97, .25, function (x) { return Math.abs(x - ix) < 220; });
+      var eg = ctx.createRadialGradient(ix, GROUND_Y - 40, 10, ix, GROUND_Y - 40, 300); eg.addColorStop(0, "rgba(255,80,30,.45)"); eg.addColorStop(1, "rgba(255,60,20,0)"); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = eg; ctx.fillRect(ix - 300, GROUND_Y - 340, 600, 600); ctx.restore();
+      var rise = Math.min(1, lf / 100), sm = rise * rise * (3 - 2 * rise), ey = GROUND_Y + (1 - sm) * 150;
+      var L = w1ChrBegin("cn"); giBoss("indom", ix, ey, 1.6, -1, (lf > 110 && lf < 330) ? "intro" : "idle", t);
+      cnChrEnd(L, { air: [20, 10, 30, .3], pt: [ip0[0], ip0[1] + 80, 260 * c.z, "255,90,40", ".35"], rim: "255,130,80", rimA: .8, fl: g.fl * .8, z: c.z });
+      cnRock(ix - 150, GROUND_Y - 34, 170, 40, 21, "rgba(255,120,60,.25)", "rgba(255,120,60,.5)"); cnRock(ix + 170, GROUND_Y - 28, 140, 32, 23, "rgba(255,120,60,.25)", "rgba(255,120,60,.5)");
+      if (g.fl > .25 && g.bolt) { ctx.save(); ctx.setTransform(SX, 0, 0, SY, 0, 0); ouBolt(g.bolt.x, -20, c.gy + 10, g.bolt.s, Math.min(1, g.fl)); ctx.restore(); }
+      cnOff();
+      cnGrade("rgba(130,112,185,1)", "rgba(140,80,80,1)", "multiply");
+      ctx.fillStyle = "rgba(2,2,8," + (.18 * (1 - Math.min(1, g.fl * 1.3))).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      if (g.fl > .05) { ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = "rgba(170,190,255," + (g.fl * .3).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore(); }
+      cnMotes(26, 801, "#ff8a40", .7, 4, .5, VIEW_H * .2, VIEW_H, t, 2);
+      cnRain(t, 170, 1.4, c.gy, .85);
+      cnBloom(.5); cnVig(.6, "6,0,0"); cnGrain(.12);
+      giCapAt([[56, 162, "Er hatte den Vulkanausbruch überlebt."], [175, 254, "Und er war wütend."]], lf, bar);
+      return;
+    }
+    var tt = lf - 345;   // Schwarzbild: die Ankuendigung (wie bisher)
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    var a1 = Math.min(1, Math.max(0, (tt - 25) / 30)), fs = Math.min(VIEW_W * .12, 74);
+    ctx.save(); ctx.textAlign = "center"; ctx.lineJoin = "round"; try { ctx.letterSpacing = (-fs * .03) + "px"; } catch (e) { }
+    ctx.globalAlpha = a1; ctx.shadowColor = "rgba(255,50,20,.6)"; ctx.shadowBlur = 26 + 10 * Math.sin(t * 5);
+    ctx.font = "800 " + fs + "px " + FF; ctx.fillStyle = "#F4F7F0"; ctx.fillText("Der Indominus", VIEW_W / 2, VIEW_H * .44);
+    ctx.fillStyle = "#FF4A2E"; ctx.fillText("kehrt zurück …", VIEW_W / 2, VIEW_H * .44 + fs);
+    ctx.restore();
+    if (tt > 90) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 90) / 30); ctx.textAlign = "center"; ctx.font = "700 " + Math.max(13, Math.min(18, VIEW_W / 28)) + "px " + FF; try { ctx.letterSpacing = "2px"; } catch (e) { } ctx.fillStyle = "rgba(200,255,61,.9)"; ctx.fillText("FORTSETZUNG FOLGT", VIEW_W / 2, VIEW_H * .44 + fs * 1.95); ctx.restore(); }
+  }
+  var CN_OW = [[8, 10, 1], [4, 1], [1, 4], [1, 4]];
+  function cnOutro(g, sc, bar) {
+    if (LPC) return false;
+    var L = CN_OW[sc.i]; if (!L) return false;
+    if ((sc.i === 0 && sc.f < 45) || (sc.i > 0 && sc.f < 3)) cnLater([4, 9]);
+    var n = cnUse(g, sc.i, L); if (!n) return false;
+    var fns = [cnO0, cnO1, cnO2, cnO3];
+    cnBegin(n);
+    try { fns[sc.i](g, sc.f, sc.d, bar); } catch (e) { cnErr("cnO" + sc.i + " " + e.message); } finally { cnEnd(); }
+    return true;
+  }
+  window.__CN = { ready: cnReady, pump: cnPump, use: CN.use };
   function drawGameIntro() {
     var g = G.gi; if (!g) return;
     if (g.out) { drawGameOutro(g); return; }
@@ -27118,7 +27625,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.save();
     if (g.shk > 0.3) ctx.translate((Math.random() - 0.5) * g.shk, (Math.random() - 0.5) * g.shk);
     var fns = [giScene0, giScene1, giScene2, giScene3, giScene4, giScene5];
-    if (fns[sc.i]) fns[sc.i](g, sc.f, sc.d, bar);
+    if (!cnIntro(g, sc, bar) && fns[sc.i]) fns[sc.i](g, sc.f, sc.d, bar);
     ctx.restore();
     // Schnitt: kurzes Abdunkeln am Anfang jeder Szene, Blitz-Weiss
     if (sc.i > 0 && sc.f < 10) { ctx.fillStyle = "rgba(0,0,0," + (1 - sc.f / 10).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
@@ -27362,7 +27869,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.save();
     if (g.shk > 0.3) ctx.translate((Math.random() - 0.5) * g.shk, (Math.random() - 0.5) * g.shk);
     var fns = [ouS0, ouS1, ouS2, ouS3];
-    if (fns[sc.i]) fns[sc.i](g, sc.f, sc.d, bar);
+    if (!cnOutro(g, sc, bar) && fns[sc.i]) fns[sc.i](g, sc.f, sc.d, bar);
     ctx.restore();
     if (sc.i > 0 && sc.f < 10) { ctx.fillStyle = "rgba(0,0,0," + (1 - sc.f / 10).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
     if (g.fl > 0.02) { ctx.fillStyle = "rgba(255,246,220," + Math.min(0.85, g.fl).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); }
