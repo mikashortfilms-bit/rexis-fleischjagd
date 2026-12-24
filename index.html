@@ -1515,7 +1515,7 @@
     var camHi = Math.max(base + 230, (G.level.deepY != null ? G.level.deepY : GROUND_Y) + 90 - VIEW_H * 0.8);
     want = Math.max(camLo, Math.min(want, camHi));
     if (Math.abs((G._camSY || base) - want) > 1400) G._camSY = want;
-    G._camSY = (typeof G._camSY === "number" ? G._camSY : base) + (want - (typeof G._camSY === "number" ? G._camSY : base)) * 0.14;
+    G._camSY = (typeof G._camSY === "number" ? G._camSY : base) + (want - (typeof G._camSY === "number" ? G._camSY : base)) * ((LP.on && LP.gyR) ? 0.09 : 0.14);
     return G._camSY;
   }
 
@@ -6435,7 +6435,7 @@
     G.introT = 150;
     document.body.classList.remove("bcine");
     G.fly = (!G._spectator && G.level && G.level.endX > 3000 && !REDUCED) ? { t: 0, len: 99999, si: 0, st: 0, bar: null } : null;     // erst ein Flug durch die Welt, dann der Titel
-    G._imFly = !!G.fly; G._flyV = 0; G._flyOn = !!G.fly; G._flyY = 0; G._tiltT = 0; elIntro.classList.remove("cine");
+    G._imFly = !!G.fly; G._flyV = 0; G._flyOn = !!G.fly; G._flyY = 0; G._tiltT = 0; elIntro.classList.remove("cine", "iwait");
     if (G.fly) document.body.classList.add("bcine");
     if (G.fly) G._flyPts = pickFlyShots(G.level);
     if (G.fly && i === 8) { G._eruptT = 0; G._eruptBig = 0; }
@@ -6504,9 +6504,7 @@
     // leaving the two screens completely desynced for the rest of the scene. Same idea as the
     // existing arena-wait gate before a boss fight, just moved to level-start.
     G.state = "introWait";
-    document.getElementById("introKicker").textContent = "Warte auf Partner ...";
-    document.getElementById("introTitle").textContent = "";
-    document.getElementById("introText").textContent = "";
+    G._iwT = 0; elIntro.classList.remove("iwait");
   }
   function updateIntroWait() {
     if (!NET.on) {   // shouldn't happen, but never get stuck if it does
@@ -6515,13 +6513,14 @@
       return;
     }
     var allHere = true;
+    G._iwT = (G._iwT || 0) + 1; if (G._iwT === 100) elIntro.classList.add("iwait");
     netLivePeers().forEach(function (pe) {
       if (pe.role === "screen") return;
       if (pe.lvl !== G.levelIndex) { allHere = false; return; }
       if (pe.ph === "map" || pe.ph === "lobby" || pe.ph === "intro") allHere = false;
     });
     if (allHere) {
-      elIntro.hidden = true;
+      elIntro.hidden = true; elIntro.classList.remove("iwait");
       if (OPENINGS[G.levelIndex]) startOpening(G.levelIndex); else { G.state = "play"; G._outCine = G._flyV || 0; G._outCamX = cxCache; G._blend = 1; }
     }
     fx();
@@ -11624,6 +11623,18 @@
     }
   }
 
+  function rxRumble(st, wk, ms) {   // Controller vibrieren lassen; Mitspieler am Laptop: ihr eigener Controller
+    try {
+      if (loadPref("rexi_rumble", "1") === "0") return;
+      if (LPC) { var _rm = /[#&]rexlp=(\d+)/.exec(location.hash || ""); if (_rm && window.parent.__rexLP && window.parent.__rexLP.rumble) window.parent.__rexLP.rumble(+_rm[1], st, wk, ms); return; }
+      var idx = (typeof LP !== "undefined" && LP && LP.on && LP.p1 >= 0) ? LP.p1 : ((typeof PAD !== "undefined" && PAD) ? PAD.lastIdx : -1);
+      if (idx == null || idx < 0) return;
+      var gps = navigator.getGamepads ? navigator.getGamepads() : [], gp = null;
+      for (var i = 0; gps && i < gps.length; i++) if (gps[i] && gps[i].index === idx) gp = gps[i];
+      var va = gp && gp.vibrationActuator;
+      if (va && va.playEffect) { var pr = va.playEffect("dual-rumble", { startDelay: 0, duration: ms, strongMagnitude: st, weakMagnitude: wk }); if (pr && pr.catch) pr.catch(function () { }); }
+    } catch (e) { }
+  }
   function hurt(fromPit) {
     var p = G.player;
     if (p.ghost || p.out || p.dead) return;
@@ -11632,7 +11643,7 @@
     if (p.rage > 0 && !fromPit) return;
     p.hearts--;
     p.invuln = 100;
-    audio.hurt();
+    audio.hurt(); rxRumble(0.6, 0.8, 220);
     shake = REDUCED ? 0 : 8;
     burst(p.x + p.w / 2, p.y + p.h / 2, "#E1553C", 12, 1.2);
     floatText(p.x + p.w / 2, p.y - 8, fromPit ? "aua!" : "-1", "#FFD9CC");
@@ -11643,7 +11654,7 @@
     p.hearts = 0;
     p.lives = Math.max(0, (p.lives || 0) - 1);
     p.vx = 0; p.vy = 0; p.invuln = 999999;
-    audio.hurt();
+    audio.hurt(); rxRumble(1, 1, 650);
     burst(p.x + p.w / 2, p.y + p.h / 2, "#7FC94B", 16, 1.7);
     drawHearts(); syncHud();
 
@@ -12417,6 +12428,7 @@
         if (NET.on) G._myBone.push(b);
         burst(bn.x, bn.y, "#F0A63E", 14, 1.4); burst(bn.x, bn.y, "#E1553C", 8, 1.4);
         if (jesusPlayer()) { burst(bn.x, bn.y, "#FFE27A", 14, 1.5); burst(bn.x, bn.y, "#FFFFFF", 6, 1.2); }
+        rxRumble(0.9, 0.6, 200); setTimeout(function () { rxRumble(0.7, 1, 200); }, 280); setTimeout(function () { rxRumble(1, 0.8, 380); }, 560);   // Wut: drei kraeftige Stoesse
         floatText(bn.x, bn.y - 8, jesusPlayer() ? "KRAFT!" : "WUT!", jesusPlayer() ? "#FFE27A" : "#FFCF8A");
         if (!G._boneHint) { G._boneHint = 1; floatText(bn.x, bn.y - 34, jesusPlayer() ? "Die Bibel gibt Kraft: unverwundbar + bricht Felsen!" : "Wut: unverwundbar + bricht Felsen!", "#FFE9C6"); }
         if (!(L.secR && p.y > L.secR.y && p.x > L.secR.x0 && p.x < L.secR.x1)) { audio.power(); if (!jesusPlayer()) { try { audio.rageRoar(); } catch (e) { } } }   // im Geheimraum: kein Wut-Ton, die Raummusik bleibt
@@ -12547,7 +12559,7 @@
     G._bcV = 0;
     var _bcTxt = [G.spino.x + 44, G.spino.y - 20, (isA ? "ANKY" : nm.toUpperCase()) + "!", isI ? "#E9E4EC" : isA ? "#B7D08C" : "#FFB870"];
     if (!G._spectator && adoptBf <= 90) { G.bossCine = { t: 0, len: 330, txt: _bcTxt, nm: nm.toUpperCase(), sub: (isA ? "" : diff === 1 ? "wütend" : diff === 3 ? "entfesselt" : diff >= 2 ? "rasend" : ""), kS: 0 }; }     // kurze Einstiegsszene: Waende, Boss, Angst, los
-    else { G.bossCine = null; audio.roarBig(); shake = REDUCED ? 0 : 16; floatText.apply(null, _bcTxt); }
+    else { G.bossCine = null; audio.roarBig(); rxRumble(1, 0.5, 900); shake = REDUCED ? 0 : 16; floatText.apply(null, _bcTxt); }
     resize();
   }
 
@@ -12567,7 +12579,7 @@
     if (_bc) {
       _bc.t++;
       if (_bc.t === 8) { shake = REDUCED ? 0 : 7; audio.stomp(); }
-      if (_bc.t === 154) { audio.roarBig(); shake = REDUCED ? 0 : 16; floatText.apply(null, _bc.txt); dust(s.x + s.w / 2, s.y + s.h); dust(s.x + s.w / 2 - 30, s.y + s.h); dust(s.x + s.w / 2 + 30, s.y + s.h); }
+      if (_bc.t === 154) { audio.roarBig(); rxRumble(1, 0.5, 900); shake = REDUCED ? 0 : 16; floatText.apply(null, _bc.txt); dust(s.x + s.w / 2, s.y + s.h); dust(s.x + s.w / 2 - 30, s.y + s.h); dust(s.x + s.w / 2 + 30, s.y + s.h); }
       if (_bc.t === 188) { shake = REDUCED ? 0 : 9; audio.stomp(); }
       if (_bc.t === 272 && !G._spectator) floatText(p.x + p.w / 2, p.y - 30, "!", "#FFE9C6");
       if (p.invuln < 3) p.invuln = 3;
@@ -13008,7 +13020,7 @@
     }
     rockDebris(bx, GROUND_Y - 80);
     if (audio.power) audio.power();
-    if (audio.bosshit) audio.bosshit();
+    if (audio.bosshit) audio.bosshit(); rxRumble(0.8, 0.9, 300);
   }
   // a handful of chunky dark rock pieces flying outward with real gravity — distinct from the
   // bright embers, reads as the rock itself breaking apart rather than just sparkling light
@@ -15469,6 +15481,7 @@
         if (ps) ctx.drawImage(ps, 0, 0, ps.width, ps.height, ru.a, GROUND_Y - 1, ru.b - ru.a, hh + 1);
       }
     }
+    if (LVX._newLava) { ctx.restore(); return; }   // neue Lava (rxLava) zeichnet Oberflaeche selbst
     for (xx = x0; xx < x1; xx += 32) {
       var xc = xx + 16; if (pondAtX(xc)) continue;
       var T = lavaTopAt(xc); if (T - cy > VIEW_H + 40) continue;
@@ -15638,7 +15651,7 @@
     if (!PAD.on) { PAD.on = true; document.body.classList.add("pad"); }
     if (LPC) return;
     var id = String(gp.id || ""), nm = /054c|sony|dualsense|dualshock|wireless controller/i.test(id) ? "PlayStation-Controller" : /xbox|045e/i.test(id) ? "Xbox-Controller" : "Controller";
-    try { toast("\uD83C\uDFAE " + nm + " verbunden" + (isTouch ? "" : " \u00b7 Taste F = Vollbild")); } catch (e) { }
+
   }
   function padGameplay() { return (G.state === "play" || G.state === "boss" || (G.state === "outro" && G.outro && G.outro.phase === "roam")) && !(elPause && !elPause.hidden); }   // auch: nach dem Boss frei zur Tuer laufen
   function padVisible(el) {
@@ -15765,7 +15778,7 @@
     if (anyDown) {
       try { audio.resume(); } catch (e) { }
       var ua = navigator.userActivation;
-      if (ua && !ua.hasBeenActive && !PAD.toldSound) { PAD.toldSound = true; try { toast("\uD83D\uDD0A F\u00fcr Ton: einmal ins Bild klicken oder eine Taste dr\u00fccken"); } catch (e) { } }
+      if (ua && !ua.hasBeenActive && !PAD.toldSound) { PAD.toldSound = true; sndHintShow(); }
     }
     var roomPlay = G.state === "lobby" && !!G._room && (LP.on || !!LPC) && elCustom.hidden;
     var game = padGameplay() || roomPlay, dir0 = s.ax * s.ax + s.ay * s.ay > 0.25 || s.b[12] || s.b[13] || s.b[14] || s.b[15];
@@ -15846,17 +15859,36 @@
       // offenes Level-Fenster: der Boden (Lava, Sumpf ...) wird darunter ruhig und dunkel, das Fenster steht frei
       "#map::after{content:'';position:absolute;left:0;right:0;bottom:0;height:44%;background:linear-gradient(to top,rgba(6,8,10,.86),rgba(6,8,10,.6) 50%,rgba(6,8,10,0));opacity:0;transition:opacity .35s ease;pointer-events:none;z-index:4}" +
       "#map:has(#nmSheet.on)::after{opacity:1}" +
-      // Level-Titel (nach dem Kameraflug): weiches dunkles Band dahinter, damit er auf jeder Welt gut lesbar ist
-      "html body #intro.cine{padding-top:15vh!important}" +
-      "html body #intro.cine .card{position:relative;isolation:isolate;gap:8px!important;padding:20px 8vw 24px!important;overflow:visible!important;max-width:min(94vw,1100px)!important;width:auto!important;max-height:none!important;animation:introCardIn .9s cubic-bezier(.2,.8,.2,1) both}" +
-      "html body #intro.cine .card::before{content:'';position:absolute;left:-34vw;right:-34vw;top:-18px;bottom:-22px;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(8,11,13,0),rgba(8,11,13,.66) 32%,rgba(8,11,13,.66) 68%,rgba(8,11,13,0));-webkit-mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent);mask-image:linear-gradient(180deg,transparent,#000 28%,#000 72%,transparent);animation:introBandIn 1s cubic-bezier(.2,.8,.2,1) both}" +
-      "html body #intro.cine h2{max-width:none!important;font-size:clamp(2.1rem,3.8vw + 1rem,3.9rem)!important;letter-spacing:-.025em!important;text-shadow:0 2px 22px rgba(0,0,0,.55),0 1px 2px rgba(0,0,0,.6)!important}" +
-      "html body #intro.cine h2::after{width:44px!important;height:3px!important;margin:12px auto 0!important}" +
-      "html body #intro.cine .kicker{font-size:.78rem!important;letter-spacing:.34em!important;text-shadow:0 1px 8px rgba(0,0,0,.6)}" +
-      "@keyframes introBandIn{from{opacity:0;transform:scaleX(.35)}to{opacity:1;transform:none}}" +
-      "@keyframes introCardIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}" +
-      "@media (prefers-reduced-motion:reduce){html body #intro.cine .card,html body #intro.cine .card::before{animation:none}}";
+      // Level-Titel (nach dem Kameraflug): dicke Schrift mit dunkler Kontur wie "LAUF!" und die Sprechtexte, Level-Zahl als kleines Glas-Schild wie im HUD
+      "html body #intro.cine{padding-top:14vh!important}" +
+      "html body #intro.cine .card{gap:12px!important;padding:0!important;overflow:visible!important;max-width:min(94vw,1100px)!important;width:auto!important;max-height:none!important}" +
+      "html body #intro.cine .kicker{padding:6px 14px!important;border-radius:999px!important;background:rgba(14,18,20,.74)!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:0 6px 18px rgba(0,0,0,.28)!important;font-size:.74rem!important;letter-spacing:.26em!important;text-shadow:none!important;animation:introKick .5s ease .05s both!important}" +
+      "html body #intro.cine .kicker::before,html body #intro.cine .kicker::after{display:none!important}" +
+      "html body #intro.cine h2{max-width:none!important;font-size:clamp(2.3rem,4vw + 1rem,4.2rem)!important;letter-spacing:-.02em!important;color:#FFF8EA!important;-webkit-text-stroke:.13em rgba(30,19,12,.94);paint-order:stroke fill;text-shadow:0 .09em 0 rgba(30,19,12,.55),0 10px 30px rgba(0,0,0,.4)!important;animation:introPop .75s cubic-bezier(.2,1.5,.4,1) .12s both!important}" +
+      "html body #intro.cine h2::after{width:48px!important;height:5px!important;border-radius:3px!important;margin:16px auto 0!important;box-shadow:0 0 0 3px rgba(30,19,12,.9)!important;animation:introKick .5s ease .45s both!important}" +
+      "html body #intro .card::after{content:'Warte auf deine Freunde \u2026';display:none}" +
+      "html body #intro.iwait .card::after{display:block;margin-top:6px;padding:5px 13px;border-radius:999px;background:rgba(14,18,20,.6);color:rgba(255,248,234,.9);font:700 .8rem/1.2 'Baloo 2',system-ui,sans-serif;animation:introKick .6s ease both}" +
+      "@keyframes introPop{from{opacity:0;transform:scale(.82) translateY(8px)}to{opacity:1;transform:none}}" +
+      "@keyframes introKick{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}" +
+      "@media (prefers-reduced-motion:reduce){html body #intro.cine h2,html body #intro.cine .kicker,html body #intro.cine h2::after{animation:none!important}}" +
+      // kleines Lautsprecher-Zeichen statt Text-Hinweis, solange der Browser den Ton noch sperrt
+      "#sndHint{position:fixed;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 62px);z-index:2147482998;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(14,18,20,.6);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;animation:sndPulse 2.4s ease-in-out infinite}" +
+      "#sndHint.on{display:flex}#sndHint svg{width:20px;height:20px}" +
+      // Pause: alle Knoepfe gleich breit untereinander (kein kleiner "Level neu"-Knopf mehr)
+      "html body #pause .minirow{display:flex!important;flex-direction:column!important;gap:10px!important}html body #pause .minirow[hidden]{display:none!important}html body #pause .minirow > .btn{width:100%!important;flex:none!important}html body #pause .card{width:min(360px,90vw)!important;box-sizing:border-box}" +
+      "@keyframes sndPulse{0%,100%{box-shadow:0 0 0 0 rgba(200,255,61,.0)}50%{box-shadow:0 0 0 6px rgba(200,255,61,.18)}}";
     document.head.appendChild(st);
+  }
+  function sndHintShow() {   // durchgestrichener Lautsprecher oben rechts; verschwindet, sobald Ton erlaubt ist (Klick oder Taste)
+    var b = document.getElementById("sndHint");
+    if (!b) {
+      b = document.createElement("button"); b.id = "sndHint"; b.type = "button"; b.setAttribute("aria-label", "Ton einschalten");
+      b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>';
+      b.addEventListener("click", function () { try { audio.unlock && audio.unlock(); } catch (e) { } });
+      document.body.appendChild(b);
+    }
+    b.classList.add("on");
+    var t = setInterval(function () { var ua = navigator.userActivation; if (!ua || ua.hasBeenActive) { b.classList.remove("on"); clearInterval(t); } }, 400);
   }
   function fsIs() { var d = document; return !!(d.fullscreenElement || d.webkitFullscreenElement); }
   function fsCan() { var d = document, el = d.documentElement; return !!((d.fullscreenEnabled || d.webkitFullscreenEnabled) && (el.requestFullscreen || el.webkitRequestFullscreen)); }
@@ -16027,7 +16059,6 @@
     document.body.classList.add("lpOn");
     lpBarInit();
     startCoop();
-    toast("\uD83C\uDFAE Mitspieler: Controller verbinden und \u2715 dr\u00fccken");
   }
   function lpDrop(k) {
     if (LP.guest && LP.guest.k === k) { LP.guest.dead = true; try { elCustomDone.click(); } catch (e) { } }
@@ -16117,17 +16148,24 @@
     pts.forEach(function (q) { if (q.bb) return; mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
     var tx = (mnx + mxx) / 2 + 21;
     var ty;
-    if (mxy - mny <= LP_FITV) { ty = (mny + mxy) / 2 + 24; LP.vAnc = null; LP.gyR = { top: mny, bot: mxy }; }
+    var spr = mxy - mny, anc = LP.vMode ? spr > LP_FITV - 30 : spr > LP_FITV + 24;   // mit Abstand umschalten, damit die Kamera nicht hin und her springt
+    if (!anc) { LP.vMode = false; ty = (mny + mxy) / 2 + 24; LP.vAnc = null; LP.vaG = null; LP.gyR = { top: mny, bot: mxy }; }
     else {   // passt nicht mehr uebereinander ins Bild: wer unten steht, nimmt die anderen mit (Fallen wird nie gestoppt)
-      var an = null;
-      pts.forEach(function (q) { if (q.og && (!an || q.y > an.y)) an = q; });
-      if (!an && LP.vAnc) pts.forEach(function (q) { if (q.tag === LP.vAnc) an = q; });
+      LP.vMode = true;
+      var an = null, low = null;
+      if (LP.vAnc) pts.forEach(function (q) { if (q.tag === LP.vAnc && !q.bb) an = q; });
+      pts.forEach(function (q) { if (q.og && (!low || q.y > low.y)) low = q; });
+      if (!an) an = low;
+      else if (low && low.tag !== an.tag && low.y > (LP.vaG != null ? LP.vaG : an.y) + 40) an = low;   // jemand steht deutlich tiefer: der fuehrt jetzt
       if (!an) { an = pts[0]; pts.forEach(function (q) { if (q.y > an.y) an = q; }); }
+      if (an.tag !== LP.vAnc) LP.vaG = null;
       LP.vAnc = an.tag;
-      LP.va = { x: an.x, y: an.y, tag: an.tag, og: !!an.og };
+      if (an.og || LP.vaG == null || an.y > LP.vaG) LP.vaG = an.y;   // Springen hebt die Kamera nicht an, Fallen nimmt sie mit
+      var gyA = LP.vaG;
+      LP.va = { x: an.x, y: gyA, tag: an.tag, og: !!an.og };
       LP.lead = { x: an.x, y: an.y, tag: an.tag };
-      ty = an.y - 110;   // der unten Stehende steht unten im Bild, darueber bleibt moeglichst viel sichtbar
-      LP.gyR = { top: an.y - 900, bot: an.y };
+      ty = gyA - 110;   // der unten Stehende steht unten im Bild, darueber bleibt moeglichst viel sichtbar
+      LP.gyR = { top: gyA - 900, bot: gyA };
     }
     if (LP.gx == null || Math.abs(tx - LP.gx) > 700) LP.gx = tx; else LP.gx += (tx - LP.gx) * 0.25;
     LP.gy = ty;
@@ -16276,9 +16314,11 @@
   }
   function lpBubStep(o, va, w) {
     var b = o._bub; b.t++;
-    if (va && va.tag !== NET.myTag) { b.tx = va.x + b.sd * 16; b.ty = va.y - 40; }
-    var u = Math.min(1, b.t / 60), e = u * u * (3 - 2 * u);
-    o.x = b.fx + (b.tx - b.fx) * e; o.y = b.fy + (b.ty - b.fy) * e - Math.sin(u * Math.PI) * 40;
+    // Ziel nur nachfuehren, solange der andere auf festem Boden steht: springt er oder faellt in die Lava,
+    // landet die Blase an seinem letzten sicheren Platz (nie ueber einem Abgrund)
+    if (va && va.tag !== NET.myTag && va.og) { b.tx = va.x + b.sd * 16; b.ty = va.y - 40; }
+    var u = Math.min(1, b.t / 110), e = 0.5 - 0.5 * Math.cos(u * Math.PI);   // ca. 1,8 s: sanft anheben, schweben, weich absetzen
+    o.x = b.fx + (b.tx - b.fx) * e + Math.sin(u * Math.PI * 3) * 7 * (1 - u); o.y = b.fy + (b.ty - b.fy) * e - Math.sin(u * Math.PI) * 30 + Math.sin(b.t * 0.12) * 3 * (1 - u);
     o.vx = 0; o.vy = 0;
     if (o.invuln != null) o.invuln = Math.max(o.invuln || 0, 70);
     if (u >= 1) {
@@ -16368,7 +16408,7 @@
     if (p) out.push({ id: 'me', me: true, x: p.x, y: p.y, nm: heroName(), col: myColor().a, bb: !!p._bub, ch: p.char, gone: !!(p.dead || p.ghost || p.out) });
     LP.kids.forEach(function (k) {
       var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex) return;
-      if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
+      if (!/^(play|boss|paused|intro|introWait)$/.test(pe.ph)) return;   // auch beim Titel: damit die Namensschilder nicht ineinander stehen
       var ip = null; for (var key in NET.peers) if (NET.peers[key] === pe) ip = (typeof _rInterp !== "undefined") ? _rInterp[key] : null;   // dort, wo die Figur gerade gezeichnet wird
       out.push({ id: 'k' + k.slot, me: false, x: ip ? ip.x : pe.d.x, y: ip ? ip.y : pe.d.y, nm: pe.nm || ("Spieler " + k.slot), col: (DINO_COLORS[pe.co] || DINO_COLORS[1]).a, bb: !!pe.d.bb, ch: pe.ch, gone: !!(pe.d.dead || pe.d.gh || pe.d.out) });
     });
@@ -16571,7 +16611,7 @@
       "#swatches button.taken{opacity:.22;filter:grayscale(.6);cursor:not-allowed}" +
       "#lpTip{position:fixed;left:50%;transform:translateX(-50%);bottom:64px;z-index:58;display:none;pointer-events:none;padding:5px 13px;border-radius:999px;background:rgba(10,18,22,.5);color:rgba(245,247,246,.88);font:700 12px/1.2 'Baloo 2',system-ui,sans-serif;letter-spacing:.02em;white-space:nowrap}" +
       "#lpTip b{color:#C8FF3D;font-weight:800}" +
-      "body.lpOn.lpShow.lpRoom #lpTip{display:block}";
+      "body.lpOn.lpShow.lpRoom #lpTip{display:block;transition:opacity .6s ease}body.lpOn.lpShow.lpRoom.lpTipOff #lpTip{opacity:0}";
     document.head.appendChild(st);
     LP.el = document.createElement("div"); LP.el.id = "lpBar"; document.body.appendChild(LP.el);
     LP.tip = document.createElement("div"); LP.tip.id = "lpTip"; document.body.appendChild(LP.tip);
@@ -16631,6 +16671,8 @@
       ? "\u2715 Springen \u00b7 \u25B3 Gef\u00fchl \u00b7 <b>Schrank</b> = umziehen \u00b7 \u25CB halten: Aussteigen \u00b7 Spieler 1: <b>Options</b> = Los geht's"
       : "Spieler 1 w\u00e4hlt das Level";
     if (LP.tip.innerHTML !== tip) LP.tip.innerHTML = tip;
+    if (LP.tipK !== st) { LP.tipK = st; LP.tipT0 = Date.now(); }   // Steuerungs-Hinweis nur kurz nach dem Reinkommen, dann weg
+    b.classList.toggle("lpTipOff", Date.now() - LP.tipT0 > 9000);
   }
   function render() {
     LV.act = false; LV.hp = false;
@@ -16777,9 +16819,10 @@
     }
     lvGrade(L);
 
-    if ((G._guardWait || G._riverWait) && (G.state === "play" || G.state === "opening" || G.state === "river")) {   // Mehrspieler: kurzer, ruhiger Hinweis, solange auf die Freunde gewartet wird
+    G._gwT = ((G._guardWait || G._riverWait) && (G.state === "play" || G.state === "opening" || G.state === "river")) ? (G._gwT || 0) + 1 : 0;
+    if (G._gwT > 90) {   // erst nach 1,5 s, sonst blitzt der Hinweis nur kurz auf   // Mehrspieler: kurzer, ruhiger Hinweis, solange auf die Freunde gewartet wird
       var gwT = G.time || 0, gwD = ".".repeat(1 + (Math.floor(gwT * 2.2) % 3)), gwTxt = "Warte auf deine Freunde" + gwD;
-      ctx.save(); ctx.font = "800 15px 'Baloo 2', sans-serif"; var gwW = ctx.measureText("Warte auf deine Freunde...").width + 34;
+      ctx.save(); ctx.globalAlpha = Math.min(1, (G._gwT - 90) / 20); ctx.font = "800 15px 'Baloo 2', sans-serif"; var gwW = ctx.measureText("Warte auf deine Freunde...").width + 34;
       ctx.fillStyle = "rgba(20,14,10,.72)"; rr(VIEW_W / 2 - gwW / 2, VIEW_H * 0.2 - 18, gwW, 36, 18); ctx.fill();
       ctx.fillStyle = "#FFF1D6"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(gwTxt, VIEW_W / 2 - gwW / 2 + 17, VIEW_H * 0.2 + 1); ctx.restore();
     }
@@ -19140,26 +19183,125 @@ if (!(LV.act && lvBouncerBody())) {
       var pq = pondAtX(p.x + p.w / 2); if (pq) { ctx.save(); ctx.globalAlpha = 0.6; ctx.fillStyle = (POND_PAL[G.levelIndex] || POND_PAL[0]).c[1]; ctx.fillRect(pq.x, GROUND_Y + 8, pq.w, Tp + 70 - GROUND_Y - 8); ctx.restore(); }
     }
     ctx.save(); ctx.globalAlpha = front ? 0.9 : 1;
-    var stp = front ? 8 : 32;
-    for (var xx = x0; xx < x1; xx += stp) {
-      var T = lavaTopAt(xx + stp / 2);
-      if (pondAtX(xx + stp / 2)) {   // im Teich gibt es keine Lava: wer hineinfaellt, sinkt im Wasser
-        continue;
-      }
-      if (!front && T - cy > VIEW_H + 40) continue;
-      if (front) {   // nur dort, wo kein fester Boden ist (also in der Grube selbst)
-        var inSolid = false, pls = G.level.plats;
-        for (var pi = 0; pi < pls.length; pi++) { var q = pls[pi]; if (q.solid && !q.gate && xx + stp / 2 >= q.x && xx + stp / 2 <= q.x + q.w && T + 4 >= q.y && T + 4 <= q.y + q.h) { inSolid = true; break; } }
-        if (inSolid) continue;
-      }
-      var wv = Math.sin(xx * 0.04 + tt * 2) * 5;
-      if (!front) { var gl = ctx.createLinearGradient(0, T - 70, 0, T); gl.addColorStop(0, "rgba(255,120,40,0)"); gl.addColorStop(1, "rgba(255,140,50,.40)"); ctx.fillStyle = gl; ctx.fillRect(xx, T - 70, 33, 70); }
-      ctx.fillStyle = lavaGrad(T); ctx.fillRect(xx, T + wv, stp + 1, bot - T - wv);
-      if (((xx / 32) | 0) % 3 === 0) { ctx.fillStyle = "rgba(255,235,160,.75)"; ctx.beginPath(); ctx.arc(xx + 16 + Math.sin(tt * 2 + xx) * 6, T + 14 + ((xx / 32) % 4) * 14, 2.5, 0, 7); ctx.fill(); }
-    }
-    if (LV.act && !front && lvBgOn()) lvLavaSurf(x0, x1, cy, tt);
+    if (!front && LV.act && lvBgOn()) { LVX._newLava = 1; try { lvLavaSurf(x0, x1, cy, tt); } catch (e) { } LVX._newLava = 0; }   // Schachtwaende
+    rxLava(x0, x1, cy, bot, tt, front);
     ctx.restore();
   }
+  // ======================= Lava in den Gruben: zaehe Masse mit dunkler Kruste, gluehenden Rissen, Blasen und Funken =======================
+  var _rxLT = null;
+  function rxLavaTile() {   // einmal berechnet: gluehender, fliessender Lava-Koerper mit dunklen Schlieren; oben treibende Krustenplatten
+    if (_rxLT) return _rxLT;
+    var W = 512, H = 220, c = document.createElement("canvas"); c.width = W; c.height = H; var g = c.getContext("2d");
+    var sd = 9137; function rnd() { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }
+    // kachelbares Wertrauschen (in x wiederholend)
+    function mkN(px, py) { var a = []; for (var k = 0; k < px * py; k++) a.push(rnd()); return function (x, y) { x = x * px / W; y = y * py / H; var x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); var X0 = ((x0 % px) + px) % px, X1 = (X0 + 1) % px, Y0 = ((y0 % py) + py) % py, Y1 = (Y0 + 1) % py; var v00 = a[Y0 * px + X0], v10 = a[Y0 * px + X1], v01 = a[Y1 * px + X0], v11 = a[Y1 * px + X1]; return (v00 + (v10 - v00) * fx) + ((v01 + (v11 - v01) * fx) - (v00 + (v10 - v00) * fx)) * fy; }; }
+    var n1 = mkN(6, 5), n2 = mkN(14, 10), n3 = mkN(32, 22), n4 = mkN(64, 40);
+    // Krustenplatten oben (flach, weil man von der Seite draufschaut)
+    var CW = 22, NX = Math.round(W / CW), P = [], ix;
+    for (ix = 0; ix < NX * 3; ix++) P.push({ x: (ix / 3 + rnd() * 0.34) * (W / NX), y: 5 + rnd() * 24, v: rnd(), on: rnd() > 0.22 });
+    var img = g.createImageData(W, H), d = img.data;
+    function ramp(t, o) {   // dunkelrot -> orange -> gelb
+      var r, gg, b;
+      if (t < 0.45) { var u = t / 0.45; r = 70 + 150 * u; gg = 14 + 40 * u; b = 6 + 8 * u; }
+      else if (t < 0.8) { u = (t - 0.45) / 0.35; r = 220 + 35 * u; gg = 54 + 76 * u; b = 14 + 10 * u; }
+      else { u = (t - 0.8) / 0.2; r = 255; gg = 130 + 90 * u; b = 24 + 90 * u; }
+      o[0] = r; o[1] = gg; o[2] = b;
+    }
+    var col = [0, 0, 0];
+    for (var y = 0; y < H; y++) {
+      var dep = y / H;
+      for (var x = 0; x < W; x++) {
+        // Stroemung: Rauschen in x gestreckt, leicht verwirbelt
+        var wx = x + (n2(x, y) - 0.5) * 60, wy = y + (n1(x, y) - 0.5) * 18;
+        var t = n1(wx, wy * 1.6) * 0.45 + n2(wx, wy * 1.8) * 0.3 + n3(wx, wy * 2) * 0.17 + n4(wx, wy) * 0.08;
+        var streak = Math.abs(t - 0.5) * 2;   // helle Adern an den "Grenzen"
+        var vein = Math.pow(1 - streak, 2.2), heat = Math.min(1, Math.max(0, 0.1 + vein * 0.8 + n3(x, y) * 0.12 - dep * 0.5 + Math.max(0, 1 - y / 30) * 0.45));
+        ramp(heat, col);
+        var r = col[0], gg = col[1], b = col[2];
+        // treibende Kruste im oberen Bereich
+        if (y < 38) {
+          var f1 = 1e9, f2 = 1e9, best = null;
+          for (var k = 0; k < P.length; k++) {
+            var q = P[k], dx = x - q.x; if (dx > W / 2) dx -= W; if (dx < -W / 2) dx += W; dx *= 0.6; var dy = (y - q.y) * 1.5, dd = dx * dx + dy * dy;
+            if (dd < f1) { f2 = f1; f1 = dd; best = q; } else if (dd < f2) f2 = dd;
+          }
+          var edge = Math.sqrt(f2) - Math.sqrt(f1), fade = Math.max(0, Math.min(1, (34 - y) / 12)) * Math.max(0, Math.min(1, (y - 2) / 3));
+          if (best.on && fade > 0) {
+            var crust = Math.min(1, Math.max(0, (edge - 0.9) / 2)) * fade * (0.85 + n4(x, y) * 0.3);
+            var cr = 36 + best.v * 22 + n4(x * 2, y) * 14, cg2 = 18 + best.v * 8, cb2 = 12;
+            r = r + (cr - r) * crust; gg = gg + (cg2 - gg) * crust; b = b + (cb2 - b) * crust;
+          }
+        }
+        var o = (y * W + x) * 4; d[o] = Math.min(255, r); d[o + 1] = Math.min(255, gg); d[o + 2] = Math.min(255, b); d[o + 3] = 255;
+      }
+    }
+    g.putImageData(img, 0, 0);
+    var gl = g.createLinearGradient(0, 0, 0, 10); gl.addColorStop(0, "rgba(255,225,150,.75)"); gl.addColorStop(1, "rgba(255,150,40,0)");   // heisser Saum ganz oben
+    g.fillStyle = gl; g.fillRect(0, 0, W, 10);
+    _rxLT = c; return c;
+  }
+  function rxLavaY(x, T, tt) { return T + Math.sin(x * 0.017 + tt * 1.25) * 2.6 + Math.sin(x * 0.043 - tt * 1.8) * 1.4; }
+  function rxLava(x0, x1, cy, bot, tt, front) {
+    var L = G.level, runs = [], run = null, xx, stp = 32;
+    for (xx = x0; xx < x1; xx += stp) {
+      var xc = xx + 16;
+      if (pondAtX(xc)) { run = null; continue; }
+      var T = lavaTopAt(xc);
+      if (!front && T - cy > VIEW_H + 40) { run = null; continue; }
+      if (front) {   // nur dort, wo kein fester Boden ist (also in der Grube selbst)
+        var inSolid = false, pls = L.plats;
+        for (var pi = 0; pi < pls.length; pi++) { var q = pls[pi]; if (q.solid && !q.gate && xc >= q.x && xc <= q.x + q.w && T + 4 >= q.y && T + 4 <= q.y + q.h) { inSolid = true; break; } }
+        if (inSolid) { run = null; continue; }
+      }
+      if (run && run.b === xx && run.T === T) run.b = xx + stp; else { run = { a: xx, b: xx + stp, T: T }; runs.push(run); }
+    }
+    var tile = rxLavaTile(), TW = tile.width, TH = tile.height, still = REDUCED;
+    if (still) tt = 0;
+    for (var r = 0; r < runs.length; r++) {
+      var ru = runs[r], Tr = ru.T, a = ru.a - 1, b = ru.b + 1, yb = Math.max(Tr + 40, bot);
+      if (!front) {   // Hitze steigt im Schacht auf
+        var hg = ctx.createLinearGradient(0, Tr - 90, 0, Tr + 4); hg.addColorStop(0, "rgba(255,110,30,0)"); hg.addColorStop(1, "rgba(255,120,40,.36)");
+        ctx.fillStyle = hg; ctx.fillRect(a, Tr - 90, b - a, 94);
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(a, yb);
+      for (xx = a; xx < b; xx += 8) ctx.lineTo(xx, rxLavaY(xx, Tr, tt));
+      ctx.lineTo(b, rxLavaY(b, Tr, tt)); ctx.lineTo(b, yb); ctx.closePath(); ctx.clip();
+      ctx.fillStyle = "#3C0D05"; ctx.fillRect(a, Tr - 8, b - a, yb - Tr + 8);
+      var off = ((tt * 7) % TW + TW) % TW, sx0 = Math.floor((a - off) / TW) * TW + off;
+      for (var tx = sx0; tx < b; tx += TW) ctx.drawImage(tile, tx, Tr - 6, TW, TH);
+      ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha *= 0.1 + 0.06 * Math.sin(tt * 1.7 + ru.a * 0.01);   // langsames Aufgluehen
+      var pg = ctx.createLinearGradient(0, Tr, 0, Tr + 60); pg.addColorStop(0, "rgba(255,180,70,1)"); pg.addColorStop(1, "rgba(255,90,20,0)");
+      ctx.fillStyle = pg; ctx.fillRect(a, Tr - 6, b - a, 66);
+      ctx.restore();
+      ctx.save(); ctx.beginPath();   // heller, gluehender Rand
+      for (xx = a; xx < b; xx += 8) { var yy = rxLavaY(xx, Tr, tt); if (xx === a) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy); }
+      ctx.lineTo(b, rxLavaY(b, Tr, tt));
+      ctx.strokeStyle = "rgba(255,226,140,.85)"; ctx.lineWidth = 2; ctx.shadowColor = "rgba(255,140,40,.9)"; ctx.shadowBlur = 10; ctx.stroke(); ctx.restore();
+      if (front || still) continue;
+      var nb = Math.max(1, Math.round((b - a) / 140)), k;
+      ctx.save();
+      for (k = 0; k < nb; k++) {   // Blasen woelben sich auf und platzen
+        var seed = ru.a * 0.013 + k * 2.71, per = 2.4 + (k % 3) * 0.8, cyc = (tt + seed * 3.3) / per, ph = cyc - Math.floor(cyc);
+        var fr = (Math.floor(cyc) * 0.618 + seed * 0.37) % 1, bx = a + 12 + fr * Math.max(4, b - a - 24), by = rxLavaY(bx, Tr, tt);
+        if (ph < 0.72) {
+          var g2 = ph / 0.72, br = 3 + g2 * 9;
+          ctx.fillStyle = "rgba(255,160,50,.95)"; ctx.beginPath(); ctx.ellipse(bx, by + 1, br * 1.2, br * 0.8 * g2 + 1, 0, Math.PI, 0); ctx.fill();
+          ctx.fillStyle = "rgba(255,240,180,.75)"; ctx.beginPath(); ctx.ellipse(bx - br * 0.35, by - br * 0.45 * g2, br * 0.3, br * 0.15, 0, 0, 6.3); ctx.fill();
+        } else {
+          var q2 = (ph - 0.72) / 0.28; ctx.fillStyle = "rgba(255,200,90," + (1 - q2).toFixed(2) + ")";
+          for (var d = 0; d < 5; d++) { var da = -Math.PI * (0.15 + d * 0.175); ctx.beginPath(); ctx.arc(bx + Math.cos(da) * 18 * q2, by + Math.sin(da) * 24 * q2 + 30 * q2 * q2, 1.9 * (1 - q2 * 0.4), 0, 6.3); ctx.fill(); }
+        }
+      }
+      ctx.globalCompositeOperation = "lighter";   // aufsteigende Funken
+      for (k = 0; k < nb * 2; k++) {
+        var s2 = ru.a * 0.007 + k * 1.37, p2 = (tt * 0.35 + s2) % 1, ex = a + ((s2 * 0.618) % 1) * (b - a) + Math.sin(tt * 2 + k) * 6, ey = Tr - p2 * 70;
+        ctx.globalAlpha = (1 - p2) * 0.8; ctx.fillStyle = "#FFC060"; ctx.beginPath(); ctx.arc(ex, ey, 1.6 * (1 - p2 * 0.5), 0, 6.3); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  setTimeout(function () { try { rxLavaTile(); } catch (e) { } }, 1800);   // Lava-Bild schon vorab berechnen (kein Ruckler beim ersten Mal)
   function drawCollectibles() {
     var L = G.level;
     var herb = herbPlayer(), jesus = jesusPlayer();
