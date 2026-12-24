@@ -1514,6 +1514,8 @@
     if (!G._spectator && !(LP.on && LP.gy != null) && G.player && G.player.vy > 8) want += Math.min(170, (G.player.vy - 8) * 22);   // beim Fallen vorausschauen: Boden/Hoehle rechtzeitig sichtbar
     var camLo = Math.min(base - 300, (G.level.topY != null ? G.level.topY : GROUND_Y) - VIEW_H * ((LP.on && LP.gyR) ? 0.62 : 0.3) - 30);   // zusammen am Laptop: auch ganz oben die Gruppe mittig zeigen
     var camHi = Math.max(base + 230, (G.level.deepY != null ? G.level.deepY : GROUND_Y) + 90 - VIEW_H * 0.8);
+    var _pq = G.player, _pcs = G.level.caveBgs || [];
+    if (_pq) for (var _pk = 0; _pk < _pcs.length; _pk++) { var _pr = _pcs[_pk]; if (_pr.k === "party" && _pq.x + _pq.w > _pr.x && _pq.x < _pr.x + _pr.w && _pq.y + _pq.h > _pr.y && _pq.y < _pr.y + _pr.h) { camHi = Math.min(camHi, _pr.y + _pr.h - VIEW_H); break; } }
     want = Math.max(camLo, Math.min(want, camHi));
     if (Math.abs((G._camSY || base) - want) > 1400) G._camSY = want;
     G._camSY = (typeof G._camSY === "number" ? G._camSY : base) + (want - (typeof G._camSY === "number" ? G._camSY : base)) * ((LP.on && LP.gyR) ? 0.09 : 0.14);
@@ -17149,6 +17151,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
           var c = mk(BW, BH), g = c.getContext("2d"), N = 7, r = R(seed);
           for (var i = 0; i < N; i++) { var f = 1 - i / N, tw = top * (.35 + .65 * f), bw = BW * (.35 + .65 * f); var gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, "rgba(255,206,128," + (a0 / N) + ")"); gr.addColorStop(1, "rgba(255,190,110," + (a1 / N) + ")"); g.fillStyle = gr; g.beginPath(); g.moveTo(BW / 2 - tw / 2, 0); g.lineTo(BW / 2 + tw / 2, 0); g.lineTo(BW / 2 + bw / 2, BH); g.lineTo(BW / 2 - bw / 2, BH); g.closePath(); g.fill(); }
           for (i = 0; i < 6; i++) { var u = (r() - .5) * .7, w = 2 + r() * 6; var gr2 = g.createLinearGradient(0, 0, 0, BH); gr2.addColorStop(0, "rgba(255,240,190," + (.1 + r() * .1) + ")"); gr2.addColorStop(1, "rgba(255,240,190,0)"); g.fillStyle = gr2; g.beginPath(); g.moveTo(BW / 2 + u * top - w / 2, 0); g.lineTo(BW / 2 + u * top + w / 2, 0); g.lineTo(BW / 2 + u * BW + w, BH); g.lineTo(BW / 2 + u * BW - w, BH); g.closePath(); g.fill(); }
+          g.globalCompositeOperation = "destination-in"; var fg = g.createLinearGradient(0, 0, 0, BH); fg.addColorStop(0, "rgba(0,0,0,1)"); fg.addColorStop(.8, "rgba(0,0,0,1)"); fg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fg; g.fillRect(0, 0, BW, BH); g.globalCompositeOperation = "source-over";
           return c;
         }
         C.beam = beam(300, 110, 640, .55, .16, 8); C.beamN = beam(80, 26, 600, .6, .22, 12);
@@ -17692,6 +17695,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
           var c = mk(BW, BH), g = c.getContext("2d"), N = 7, r = R(seed);
           for (var i = 0; i < N; i++) { var f = 1 - i / N, tw = top * (.35 + .65 * f), bw = BW * (.35 + .65 * f); var gr = g.createLinearGradient(0, 0, 0, BH); gr.addColorStop(0, "rgba(225,255,170," + (a0 / N) + ")"); gr.addColorStop(1, "rgba(200,245,150," + (a1 / N) + ")"); g.fillStyle = gr; g.beginPath(); g.moveTo(BW / 2 - tw / 2, 0); g.lineTo(BW / 2 + tw / 2, 0); g.lineTo(BW / 2 + bw / 2, BH); g.lineTo(BW / 2 - bw / 2, BH); g.closePath(); g.fill(); }
           for (i = 0; i < 6; i++) { var u = (r() - .5) * .7, w = 2 + r() * 6; var gr2 = g.createLinearGradient(0, 0, 0, BH); gr2.addColorStop(0, "rgba(240,255,210," + (.1 + r() * .1) + ")"); gr2.addColorStop(1, "rgba(240,255,210,0)"); g.fillStyle = gr2; g.beginPath(); g.moveTo(BW / 2 + u * top - w / 2, 0); g.lineTo(BW / 2 + u * top + w / 2, 0); g.lineTo(BW / 2 + u * BW + w, BH); g.lineTo(BW / 2 + u * BW - w, BH); g.closePath(); g.fill(); }
+          g.globalCompositeOperation = "destination-in"; var fg = g.createLinearGradient(0, 0, 0, BH); fg.addColorStop(0, "rgba(0,0,0,1)"); fg.addColorStop(.8, "rgba(0,0,0,1)"); fg.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = fg; g.fillRect(0, 0, BW, BH); g.globalCompositeOperation = "source-over";
           return c;
         }
         C.beam = beam(300, 110, 640, .55, .16, 18); C.beamN = beam(80, 26, 600, .6, .22, 22);
@@ -18134,6 +18138,13 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       for (var k = 0; k < Math.max(2, Math.floor(w / 60)); k++) { var ph = ((tt * (.18 + (k % 3) * .05) + k * .37) % 1), ex = a + 12 + ((k * 71 + Math.floor(a)) % Math.max(10, w - 24)) + Math.sin(tt * 2 + k) * 5, ey = bot - 10 - ph * (h * .8); ctx.globalAlpha = (1 - ph) * .8; ctx.fillStyle = "#FFB060"; ctx.fillRect(ex, ey, 2, 2); }
       ctx.restore();
     }
+  }
+  // weiches Umdrehen (wie beim Spieler): Blickrichtung laeuft ueber die Schmalstelle statt sofort zu springen
+  function fcEase(o, tgt) {
+    tgt = tgt < 0 ? -1 : 1;
+    if (o._fcE == null) o._fcE = tgt;
+    else { o._fcE += (tgt - o._fcE) * 0.34; if (Math.abs(tgt - o._fcE) < 0.05) o._fcE = tgt; }
+    var v = o._fcE; if (Math.abs(v) < 0.2) v = v < 0 ? -0.2 : 0.2; return v;
   }
   function render() {
     LV.act = false; LV.hp = false;
@@ -18990,7 +19001,7 @@ if (!(LV.hp && lvBgOn() && lvVolcano(vx, gy, idx))) {
       ctx.globalAlpha = REDUCED ? 0.07 : 0.1;
       for (var m = 0; m < 9; m++) {
         var ang = Math.PI * 0.5 + Math.sin(t * 0.7 + m * 0.95 + bi) * 1.15;
-        ctx.fillStyle = pal[(m + bi) % 4]; ctx.beginPath(); ctx.moveTo(bx, by0);
+        var _bg = ctx.createRadialGradient(bx, by0, 0, bx, by0, 520); _bg.addColorStop(0, pal[(m + bi) % 4]); _bg.addColorStop(.5, pal[(m + bi) % 4]); _bg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = _bg; ctx.beginPath(); ctx.moveTo(bx, by0);
         ctx.lineTo(bx + Math.cos(ang - 0.06) * 520, by0 + Math.sin(ang - 0.06) * 520); ctx.lineTo(bx + Math.cos(ang + 0.06) * 520, by0 + Math.sin(ang + 0.06) * 520); ctx.fill();
       }
     }
@@ -20869,7 +20880,7 @@ if (!(rxiOn() && rxiT(function () { rxiPipe(q); }, "pipe"))) {
   function drawRaptor(f, cx) {
     try { if (rxRaptor(f, cx)) return; } catch (e) { _rxFail++; }
     var run = G.time * 12 + f.homeX, step = Math.sin(run);
-    ctx.save(); ctx.translate(cx, f.y + f.h); ctx.scale(f.dir, 1);
+    ctx.save(); ctx.translate(cx, f.y + f.h); ctx.scale(fcEase(f, f.dir), 1);
     ctx.fillStyle = "rgba(0,0,0,.14)"; ctx.beginPath(); ctx.ellipse(0, 2, 16, 4, 0, 0, 7); ctx.fill();
     if (f.indo && f.lungeT > 0) ctx.rotate(-0.16);
     var B = "#D8703F", D = "#B4552B", C = "#F1D9B4";
@@ -20901,7 +20912,7 @@ if (!(rxiOn() && rxiT(function () { rxiPipe(q); }, "pipe"))) {
   function drawPtero(f, cx) {
     try { if (rxPtero(f, cx)) return; } catch (e) { _rxFail++; }
     var flap = Math.sin(G.time * 14 + f.homeX);
-    ctx.save(); ctx.translate(cx, f.y + f.h / 2); ctx.scale(f.dir, 1);
+    ctx.save(); ctx.translate(cx, f.y + f.h / 2); ctx.scale(fcEase(f, f.dir), 1);
     var B = "#8A5A86", D = "#6C4269", C = "#EAD7E6";
     ctx.fillStyle = B;
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-6, -14 - flap * 8, -26, -4 - flap * 6); ctx.quadraticCurveTo(-10, 2, 0, 4); ctx.closePath(); ctx.fill();
@@ -21508,7 +21519,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     rxSm(f._rxSm || (f._rxSm = {}), o);
     var tint = f.indo ? { a: "#DAD7CC", b: "#4B4741" } : null;
     var n = RX.NAT.raptor, s = Math.max(f.h * 1.45, 38) / n.h, ok = true;
-    ctx.save(); ctx.translate(cx, f.y + f.h); ctx.scale(f.dir || 1, 1); ctx.translate(_lg, 0); ctx.scale(s, s); ctx.translate(-n.cx, 0);
+    ctx.save(); ctx.translate(cx, f.y + f.h); ctx.scale(fcEase(f, f.dir || 1), 1); ctx.translate(_lg, 0); ctx.scale(s, s); ctx.translate(-n.cx, 0);
     try { RX.fig(ctx, "raptor", o, t, (t % 2.9) < 0.12 ? 0.12 : 1, tint); } catch (e) { ok = false; _rxFail++; }
     ctx.restore();
     return ok;
@@ -21516,7 +21527,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   function rxPtero(f, cx) {
     if (_rxFail > 5 || !RX) return false;
     var ok = true;
-    ctx.save(); ctx.translate(cx, f.y + f.h / 2); ctx.scale(f.dir || 1, 1); ctx.scale(0.9, 0.9);
+    ctx.save(); ctx.translate(cx, f.y + f.h / 2); ctx.scale(fcEase(f, f.dir || 1), 1); ctx.scale(0.9, 0.9);
     try { RX.ptero(ctx, G.time * 14 + (f.homeX || 0)); } catch (e) { ok = false; _rxFail++; }
     ctx.restore();
     return ok;
@@ -22101,7 +22112,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     o.mood = n.cry ? "scared" : "happy";
     ctx.save();
     ctx.translate(n.x + n.w / 2, n.y + n.h);
-    ctx.scale(n.facing || 1, 1);
+    ctx.scale(fcEase(n, n.facing || 1), 1);
     try { ctx.scale(s, s); ctx.translate(-nt.cx, 0); RX.fig(ctx, "spino", o, t, (t % 3.4) < 0.14 ? 0.12 : 1, null); } catch (e) { _rxFail++; }
     ctx.restore();
     return true;
@@ -22114,7 +22125,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     if (rxEntIs(n)) { var tf3 = Math.abs(Math.sin(t * 9)); o.yoff = -tf3 * 1.8; o.roar = 0.25 * tf3; if (n.cry) o.mo = 0.3 + 0.7 * tf3; else { o.mood = "talk"; o.tk = 1; o.mo = 0.1 + 0.9 * tf3; } }
     ctx.save();
     ctx.translate(n.x + n.w / 2, n.y + n.h - hopN);
-    ctx.scale(n.facing || 1, 1);
+    ctx.scale(fcEase(n, n.facing || 1), 1);
     var ok = true;
     var _cgx = -nt.cx * s + 12;
     if (n.caged) rxCage(_cgx, 74, 158, false);
@@ -22501,7 +22512,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     var bob = Math.sin(t * 0.12) * 2 - hopN;
     ctx.save();
     ctx.translate(n.x + n.w / 2, n.y + n.h - hopN);
-    ctx.scale(n.facing || 1, 1);
+    ctx.scale(fcEase(n, n.facing || 1), 1);
     ctx.fillStyle = "rgba(0,0,0,.2)";
     ctx.beginPath(); ctx.ellipse(0, 2 + hopN, 26, 7, 0, 0, 7); ctx.fill();
     var A = "#8FBF6A", B = "#5E9048", BELLY = "#E7E1B4";
@@ -22971,7 +22982,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
 
     ctx.save();
     ctx.translate(s.x + s.w / 2, s.y + s.h);
-    ctx.scale(s.facing, 1);
+    ctx.scale(fcEase(s, s.facing), 1);
     if (fallen > 0) { ctx.translate(-12 * fallen, 6 * fallen); ctx.rotate(-1.25 * fallen); }
 
     // shadow
