@@ -1541,7 +1541,7 @@
       p._airT = (p._airT || 0) + 1;
       if (p.vy > 14.5 && !p._wh && !p.dead) { p._wh = 1; try { audio.fall(); } catch (e) { } }   // sehr weit oben runtergefallen
     } else {
-      if (p._wh && !p.dead && !p.ghost && !p.out) { try { audio.land(); } catch (e) { } rxRumble(0.85, 0.5, 240); }
+      if (p._wh && !p.dead && !p.ghost && !p.out) { try { audio.land(); } catch (e) { } rxRumble(1, 0.8, 300); }
       p._wh = 0; p._airT = 0;
     }
   }
@@ -8931,7 +8931,7 @@
     if (R.vy >= 0 && !R.og) {
       for (var mi = 0; mi < ROOM_MU.length; mi++) {
         var mu = ROOM_MU[mi], mt = mu.base - 40;
-        if (R.x + 34 > mu.x && R.x + 8 < mu.x + 74 && pb <= mt + 6 && R.y + 48 >= mt) { R.y = mt - 48; R.vy = -19.5; R.bnc = true; R.sq = 0.65; mu.sq = 1; R._wh = 0; rxRumble(0.35, 0.85, 150); try { audio.bounce(); } catch (e) { } break; }
+        if (R.x + 34 > mu.x && R.x + 8 < mu.x + 74 && pb <= mt + 6 && R.y + 48 >= mt) { R.y = mt - 48; R.vy = -19.5; R.bnc = true; R.sq = 0.65; mu.sq = 1; R._wh = 0; rxRumble(0.75, 1, 240); try { audio.bounce(); } catch (e) { } break; }
       }
     }
     if (R.y < ROOM_TOP + 40) { R.y = ROOM_TOP + 40; if (R.vy < 0) R.vy = 0; }
@@ -11546,7 +11546,7 @@
       if (b.cd > 0 || p.vy < 0 || p.koT > 0) continue;
       var fy = p.y + p.h;
       if (p.x + 10 < b.x + b.w && p.x + p.w - 10 > b.x && !p.onGround && p.vy >= 1 && fy > b.y + 2 && fy < b.y + 36) {
-        p.vy = -20.4; p.bnc = true; p.onGround = false; b.sq = 1; b.cd = 14; p.squash = 0.75; rxRumble(0.35, 0.85, 150);
+        p.vy = -20.4; p.bnc = true; p.onGround = false; b.sq = 1; b.cd = 14; p.squash = 0.75; rxRumble(0.75, 1, 240);
         burst(b.x + b.w / 2, b.y + 10, "#FFE9B0", 10, 1.5); burst(b.x + b.w / 2, b.y + 14, "#E84B3C", 6, 1.2);
         try { audio.bounce(); } catch (e) { }
         floatText(b.x + b.w / 2, b.y - 8, "BOING!", "#FFE07A");
@@ -11665,7 +11665,7 @@
     if (p.rage > 0 && !fromPit) return;
     p.hearts--;
     p.invuln = 100;
-    audio.hurt(); rxRumble(0.6, 0.8, 220);
+    audio.hurt(); rxRumble(0.9, 1, 320);
     shake = REDUCED ? 0 : 8;
     burst(p.x + p.w / 2, p.y + p.h / 2, "#E1553C", 12, 1.2);
     floatText(p.x + p.w / 2, p.y - 8, fromPit ? "aua!" : "-1", "#FFD9CC");
@@ -12505,7 +12505,7 @@
         burst(f.x + f.w / 2, f.y + f.h / 2, "#E08A4E", 10, 1);
         floatText(f.x + f.w / 2, f.y - 4, "erledigt!", "#FFE0C4");
         audio.stomp(); if (!audio.foeDie(f.type)) { if (f.type === "raptor") audio.screech(); else audio.caw(); }
-        shake = REDUCED ? 0 : 3; rxRumble(0.55, 0.8, 160);
+        shake = REDUCED ? 0 : 3; rxRumble(0.85, 1, 250);
       } else if (p.rage > 0) {
         f.alive = false; f.squish = 14;
         if (NET.on) G._myFoe.push(i);
@@ -16207,6 +16207,7 @@
     LP.on = true; LP.p1 = (typeof p1 === "number" && p1 >= 0) ? p1 : -1; LP.kids = []; LP.gx = LP.gy = null; LP.lead = null; LP.hold = {}; LP.prevB = {}; LP.sig = ""; LP.lostT = {};
     // ein Controller, der gerade "Start" gedrueckt hat, soll nicht sofort als Spieler 2 beitreten
     var pm = lpPadMap(); for (var ix in pm) LP.prevB["j" + ix] = lpBtn(pm[ix], 0);
+    try { var _bz1 = pm[LP.p1], _bv1 = _bz1 && _bz1.vibrationActuator; if (_bv1 && _bv1.playEffect && loadPref("rexi_rumble", "1") !== "0") _bv1.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { }
     document.body.classList.add("lpOn");
     lpBarInit();
     startCoop();
@@ -16233,9 +16234,9 @@
   function lpJoin(idx) {
     var pads = lpPadMap(), i;
     // wer seinen Controller verloren hat, bekommt den neuen zurueck (statt eines neuen Spielers)
-    if (LP.p1 >= 0 && !pads[LP.p1]) { LP.p1 = idx; toast("Spieler 1: Controller ist wieder da"); return; }
+    if (LP.p1 >= 0 && !pads[LP.p1]) { LP.p1 = idx; toast("Spieler 1: Controller ist wieder da"); try { var _bq = pads[idx] && pads[idx].vibrationActuator; if (_bq && _bq.playEffect && loadPref("rexi_rumble", "1") !== "0") _bq.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { } return; }
     for (i = 0; i < LP.kids.length; i++) if (!pads[LP.kids[i].pad]) { LP.kids[i].pad = idx; toast(LP.kids[i].cfg.nm + ": Controller ist wieder da"); return; }
-    if (LP.p1 < 0) { LP.p1 = idx; toast("Controller geh\u00f6rt jetzt Spieler 1"); return; }
+    if (LP.p1 < 0) { LP.p1 = idx; toast("Controller geh\u00f6rt jetzt Spieler 1"); try { var _bq = pads[idx] && pads[idx].vibrationActuator; if (_bq && _bq.playEffect && loadPref("rexi_rumble", "1") !== "0") _bq.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { } return; }
     if (LP.kids.length >= LP_MAX_KIDS) { toast("Mehr als 4 Spieler gehen nicht"); return; }
     if (!(G.state === "lobby" || G.state === "map")) { toast("Neue Mitspieler steigen im Wartezimmer ein (nach dem Level)"); return; }
     var used = {}; LP.kids.forEach(function (k) { used[k.slot] = 1; });
@@ -16249,6 +16250,7 @@
     fr.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;border:0;display:none";
     var kid = { slot: slot, pad: idx, id: id, cfg: cfg, el: fr, win: null, t0: Date.now(), hello: 0 };
     LP.kids.push(kid);
+    try { var _bz = lpPadMap()[idx], _bv = _bz && _bz.vibrationActuator; if (_bv && _bv.playEffect && loadPref("rexi_rumble", "1") !== "0") _bv.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { }   // kurzes Brummen: dieser Controller ist dabei
     fr.src = location.href.split("#")[0] + "#rexlp=" + slot;
     document.body.appendChild(fr);
     toast(cfg.nm + " kommt dazu \u2026");
