@@ -7714,13 +7714,21 @@
       else if (Math.abs(p.x - c.x) > gap * 0.6) p._gSide = (p.x < c.x) ? -1 : 1;
       tx = c.x + p._gSide * gap; ty = c.y;
       lift = 34 + 0.5 * c.h + 0.15 * me.h + (c.k >= 2 && c.slot >= 2 ? 64 : 0);
-      ty = ghostFree(p, tx, ty - lift) + lift;   // nie im Boden oder in einer Wand
+      var _gw = ty - lift, _gf = ghostFree(p, tx, _gw);   // nie im Boden oder in einer Wand
+      if (_gw - _gf > 120) {   // in der Hoehle ist neben dem Freund Fels: andere Seite, sonst direkt ueber ihm (statt oben an der Oberflaeche zu bleiben)
+        var _tx2 = c.x - p._gSide * gap, _gf2 = ghostFree(p, _tx2, _gw);
+        if (_gw - _gf2 <= 120) { tx = _tx2; _gf = _gf2; }
+        else { tx = c.x; _gf = _gw; }
+      }
+      ty = _gf + lift;
     }
     else { tx = (typeof G._cpX === "number" ? G._cpX : p.x); ty = GROUND_Y - 60; }
     if (p.ghostT < 26) { if (p.blink > 0) p.blink--; return; }   // erst auf der Stelle umkippen, dann loest sich der Geist und schwebt los
     if (Math.abs(tx - p.x) > 14) p.facing = tx > p.x ? 1 : -1;
-    p.x += (tx - p.x) * 0.05;
-    p.y += ((ty - lift + Math.sin(p.ghostT * 0.08) * 9) - p.y) * 0.08;
+    var _gd = Math.abs(tx - p.x) + Math.abs(ty - lift - p.y), _gk = Math.min(0.16, _gd / 5000);   // weit weg: schneller hinterher (sonst haengt der Geist ewig hinten)
+    if (_gd > 2400) { p.x = tx + (p.x < tx ? -700 : 700); p.y = ty - lift; }
+    p.x += (tx - p.x) * (0.05 + _gk);
+    p.y += ((ty - lift + Math.sin(p.ghostT * 0.08) * 9) - p.y) * (0.08 + _gk);
     if (p.blink > 0) p.blink--; p.blinkAt--; if (p.blinkAt <= 0) { p.blink = 7; p.blinkAt = 150; }
     if (!p.out && p.ghostT % 90 === 30) floatText(p.x + p.w / 2, p.y - 12, "warte auf die Fahne", "#CFE8FF");
   }
@@ -8871,8 +8879,7 @@
     if (G.state !== "lobby" || !G._room) return;
     var pl = roomPlayers(), host = roomHostOf(pl);
     if (!host.me || pl.length < 2 || pl.length > COOP_MAX) return;
-    roomLeaveToMap();
-    if (G.state === "map" && maxPlayable() <= 1) pickLevel(0);
+    roomLeaveToMap();   // immer erst auf die Karte: dort waehlt ihr das Level (auch eins nochmal spielen)
   }
   // wie sichtbar die eigene Figur am Schrank ist (reingehen = ausblenden, rauskommen = einblenden)
   function roomMyAlpha(R) { return R.go ? Math.max(0, 1 - R.gt / 10) : (R.ot > 0 ? Math.min(1, 1 - R.ot / 28) : 1); }
@@ -9148,10 +9155,14 @@
   }
   function roomMushDraw(m) {
     var t = G.time, sq = m.sq, cx0 = m.x + 37, by = m.base, capH = 26 * (1 - 0.35 * sq), capW = 44 * (1 + 0.18 * sq);
+    var _msp = (typeof lvDecB === "function" && !(typeof LVX !== "undefined" && LVX.nodc)) ? lvDecB("bounce2", 100, 86, 50, 74, function (g, c) { rxPaintAmanita(g, 50, 74, 1, 7, 27); }) : null;
+    if (_msp) { ctx.save(); ctx.translate(cx0, by); ctx.scale(1 + 0.18 * sq, 1 - 0.35 * sq); ctx.drawImage(_msp, -_msp._ox, -_msp._oy, _msp._w, _msp._h); ctx.restore(); }
+    else {
     ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(cx0, by + 1, 36, 5, 0, 0, 7); ctx.fill();
     ctx.fillStyle = "#F1E4C8"; nmRR(ctx, cx0 - 12, by - 22, 24, 22, 6); ctx.fill();
     ctx.fillStyle = "#E1553C"; ctx.beginPath(); ctx.ellipse(cx0, by - 22, capW, capH, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = "#FFF6E6"; [[-20, -8], [4, -16], [22, -6]].forEach(function (q) { ctx.beginPath(); ctx.arc(cx0 + q[0], by - 22 + q[1] * (capH / 26), 5, 0, 7); ctx.fill(); });
+    }
     if (sq > 0.5) { ctx.save(); ctx.globalAlpha = Math.min(1, (sq - 0.5) * 2.4); ctx.font = "800 16px 'Baloo 2', sans-serif"; ctx.textAlign = "center"; ctx.fillStyle = "#000"; ctx.fillText("BOING!", cx0 + 1, by - 56 - (1 - sq) * 40 + 1); ctx.fillStyle = "#FFE07A"; ctx.fillText("BOING!", cx0, by - 56 - (1 - sq) * 40); ctx.restore(); }
   }
 
@@ -11635,6 +11646,11 @@
       if (va && va.playEffect) { var pr = va.playEffect("dual-rumble", { startDelay: 0, duration: ms, strongMagnitude: st, weakMagnitude: wk }); if (pr && pr.catch) pr.catch(function () { }); }
     } catch (e) { }
   }
+  function rxRageRumble(p) {   // solange die Wut haelt: kraeftig und durchgehend, am Ende kurz ausklingen
+    if (!p || !(p.rage > 0) || p._remote || p.rage % 20 !== 0) return;
+    if (p.rage > 70) rxRumble(1, 0.8 + 0.2 * Math.sin(p.rage * 0.15), 420);
+    else rxRumble(0.25 + p.rage / 120, 0.2 + p.rage / 160, 420);
+  }
   function hurt(fromPit) {
     var p = G.player;
     if (p.ghost || p.out || p.dead) return;
@@ -12082,7 +12098,7 @@
 
     // ghost / out: drift with the group, wait for a friend to reach the next flag
     if (p.ghost || p.out) {
-      updateGhost(p); checkTeamDown(); tickWorldDoors();
+      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { }   // die Welt laeuft weiter (sonst bleiben die Gegner stehen)
       // a friend reached the arena / river / started the boss -> come in together
       if (NET.on && G.state === "play") {
         var frRiver = false, frBoss = false;
@@ -12164,7 +12180,7 @@
       try { audio.snore(p.slp > 0.6 && !(p._wk > 0)); } catch (e) { }
       if (p.slp > 0.4 && !(p._wk > 10)) p.blink = 7;
     }
-    if (p.rage > 0) { p.rage--; if (p.rage === 0) floatText(p.x + p.w / 2, p.y - 8, "puh ...", "#FFE9C6"); }
+    if (p.rage > 0) { rxRageRumble(p); p.rage--; if (p.rage === 0) floatText(p.x + p.w / 2, p.y - 8, "puh ...", "#FFE9C6"); }
     tickSwing(p);
 
     // safe spot: any ledge or ground you're standing squarely on (used to recover from a fall)
@@ -12428,7 +12444,7 @@
         if (NET.on) G._myBone.push(b);
         burst(bn.x, bn.y, "#F0A63E", 14, 1.4); burst(bn.x, bn.y, "#E1553C", 8, 1.4);
         if (jesusPlayer()) { burst(bn.x, bn.y, "#FFE27A", 14, 1.5); burst(bn.x, bn.y, "#FFFFFF", 6, 1.2); }
-        rxRumble(0.9, 0.6, 200); setTimeout(function () { rxRumble(0.7, 1, 200); }, 280); setTimeout(function () { rxRumble(1, 0.8, 380); }, 560);   // Wut: drei kraeftige Stoesse
+        rxRumble(1, 1, 480);   // Wut: ab jetzt rumpelt der Controller kraeftig, solange die Wut haelt (rxRageRumble)
         floatText(bn.x, bn.y - 8, jesusPlayer() ? "KRAFT!" : "WUT!", jesusPlayer() ? "#FFE27A" : "#FFCF8A");
         if (!G._boneHint) { G._boneHint = 1; floatText(bn.x, bn.y - 34, jesusPlayer() ? "Die Bibel gibt Kraft: unverwundbar + bricht Felsen!" : "Wut: unverwundbar + bricht Felsen!", "#FFE9C6"); }
         if (!(L.secR && p.y > L.secR.y && p.x > L.secR.x0 && p.x < L.secR.x1)) { audio.power(); if (!jesusPlayer()) { try { audio.rageRoar(); } catch (e) { } } }   // im Geheimraum: kein Wut-Ton, die Raummusik bleibt
@@ -12448,8 +12464,9 @@
         if (f.lungeCd > 0) f.lungeCd--;
         if (f.lungeT > 0) { f.lungeT--; }
         else {
-          var dxh = (p.x + p.w / 2) - (f.x + f.w / 2);
-          var sameRow = Math.abs((p.y + p.h) - (f.y + f.h)) < 42;
+          var _lt = (typeof LP !== "undefined" && LP.on) ? lpLungeTarget(f, p) : p;
+          var dxh = (_lt.x + _lt.w / 2) - (f.x + f.w / 2);
+          var sameRow = Math.abs((_lt.y + _lt.h) - (f.y + f.h)) < 42;
           if (f.lungeCd <= 0 && sameRow && Math.abs(dxh) < 180) {
             f.dir = dxh > 0 ? 1 : -1; f.lungeT = 24; f.lungeCd = 150; audio.screech();
           }
@@ -12482,7 +12499,7 @@
         burst(f.x + f.w / 2, f.y + f.h / 2, "#E08A4E", 10, 1);
         floatText(f.x + f.w / 2, f.y - 4, "erledigt!", "#FFE0C4");
         audio.stomp(); if (!audio.foeDie(f.type)) { if (f.type === "raptor") audio.screech(); else audio.caw(); }
-        shake = REDUCED ? 0 : 3;
+        shake = REDUCED ? 0 : 3; rxRumble(0.55, 0.8, 160);
       } else if (p.rage > 0) {
         f.alive = false; f.squish = 14;
         if (NET.on) G._myFoe.push(i);
@@ -12670,7 +12687,7 @@
       p.blinkAt--; if (p.blinkAt <= 0) { p.blink = 7; p.blinkAt = 130 + Math.random() * 150; }
       if (p.blink > 0) p.blink--;
       if (p.invuln > 0) p.invuln--;
-      if (p.rage > 0) { p.rage--; if (p.rage === 0) floatText(p.x + p.w / 2, p.y - 8, "puh ...", "#FFE9C6"); }
+      if (p.rage > 0) { rxRageRumble(p); p.rage--; if (p.rage === 0) floatText(p.x + p.w / 2, p.y - 8, "puh ...", "#FFE9C6"); }
       tickSwing(p);
       collectibles(p);
     }
@@ -14800,6 +14817,133 @@
     var sc = Math.min(Math.max(SX * 1.5, 2.2), 3.4);
     return lvB("dc_" + kind, w, h, function (g, ww, hh, c) { c._ox = ox; c._oy = oy; fn(g, c); }, sc);
   }
+  // ======================= Realistische Pilze (Fliegenpilz = Sprungpilz, Steinpilz = Deko). Licht von rechts oben =======================
+  function rxMRng(seed) { var s = seed >>> 0 || 1; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+  function rxMLG(g, x0, y0, x1, y1, st) { var q = g.createLinearGradient(x0, y0, x1, y1); for (var i = 0; i < st.length; i += 2) q.addColorStop(st[i], st[i + 1]); return q; }
+  function rxMRG(g, x0, y0, r0, x1, y1, r1, st) { var q = g.createRadialGradient(x0, y0, r0, x1, y1, r1); for (var i = 0; i < st.length; i += 2) q.addColorStop(st[i], st[i + 1]); return q; }
+  // Bodenschatten, Moos und ein paar feine Halme
+  function rxMGround(g, cx, by, w, seed) {
+    var r = rxMRng(seed), i;
+    g.save(); g.translate(cx, by); g.scale(1, 0.24); g.fillStyle = rxMRG(g, 0, 0, 1, 0, 0, w, [0, "rgba(0,0,0,.42)", 0.6, "rgba(0,0,0,.16)", 1, "rgba(0,0,0,0)"]); g.beginPath(); g.arc(0, 0, w, 0, 7); g.fill(); g.restore();
+    for (i = 0; i < 26; i++) { var mx = cx + (r() - 0.5) * w * 1.5, mr = 1.2 + r() * 2.4; g.fillStyle = ["#3F5F22", "#56772C", "#6C8C36", "#2E4A1A"][i % 4]; g.beginPath(); g.ellipse(mx, by - mr * 0.25, mr * 1.3, mr * 0.7, 0, 0, 7); g.fill(); }
+    g.lineCap = "round";
+    for (i = 0; i < 9; i++) {
+      var bx = cx + (r() - 0.5) * w * 1.7, bh = w * (0.16 + r() * 0.22), lean = (r() - 0.5) * bh * 0.7;
+      g.strokeStyle = r() < 0.5 ? "rgba(58,92,34,.95)" : "rgba(94,128,52,.9)"; g.lineWidth = 0.9 + r() * 0.7;
+      g.beginPath(); g.moveTo(bx, by + 0.5); g.quadraticCurveTo(bx + lean * 0.3, by - bh * 0.6, bx + lean, by - bh); g.stroke();
+    }
+  }
+  // Fliegenpilz: gewoelbter roter Hut mit weissen Hautfetzen, Lamellen, haengender Ring, knollige Basis mit Warzenguerteln
+  function rxPaintAmanita(g, cx, by, S, seed, stK) {
+    var r = rxMRng(seed || 7), i, k;
+    var rx = 40 * S, ry = 25 * S, stH = (stK || 33) * S, capY = by - stH, sw0 = 8.2 * S, sw1 = 6.6 * S;
+    rxMGround(g, cx, by, 34 * S, (seed || 7) + 3);
+    // Knolle
+    var bw = 11 * S, bh = 9 * S;
+    g.fillStyle = rxMLG(g, cx - bw, 0, cx + bw, 0, [0, "#A89C82", 0.35, "#D9CFB8", 0.75, "#EEE7D6", 1, "#C8BCA2"]);
+    g.beginPath(); g.moveTo(cx - sw0, by - bh * 1.1); g.bezierCurveTo(cx - bw * 1.1, by - bh * 0.8, cx - bw, by, cx, by + 0.5 * S); g.bezierCurveTo(cx + bw, by, cx + bw * 1.1, by - bh * 0.8, cx + sw0, by - bh * 1.1); g.closePath(); g.fill();
+    // Stiel (leicht nach oben verjuengt, Faserung)
+    g.beginPath(); g.moveTo(cx - sw0, by - bh * 0.8); g.bezierCurveTo(cx - sw0 * 0.92, by - stH * 0.55, cx - sw1, capY + 4 * S, cx - sw1 * 0.95, capY + 2 * S);
+    g.lineTo(cx + sw1 * 0.95, capY + 2 * S); g.bezierCurveTo(cx + sw1, capY + 4 * S, cx + sw0 * 0.92, by - stH * 0.55, cx + sw0, by - bh * 0.8); g.closePath();
+    g.fillStyle = rxMLG(g, cx - sw0, 0, cx + sw0, 0, [0, "#A79C86", 0.3, "#DCD3BF", 0.68, "#FAF6EC", 0.9, "#EEE7D7", 1, "#C9BFA8"]); g.fill();
+    g.save(); g.clip();
+    for (i = 0; i < 16; i++) { var fx = cx - sw0 + r() * sw0 * 2, fl = stH * (0.3 + r() * 0.5), fy = capY + r() * stH * 0.6; g.strokeStyle = r() < 0.6 ? "rgba(120,104,80,.16)" : "rgba(255,255,255,.35)"; g.lineWidth = 0.5 * S + r() * 0.4; g.beginPath(); g.moveTo(fx, fy); g.lineTo(fx + (r() - 0.5) * 1.5, fy + fl); g.stroke(); }
+    // Natterung (feine Querbaender unter dem Ring)
+    for (i = 0; i < 6; i++) { var zy = capY + stH * (0.42 + i * 0.075); g.strokeStyle = "rgba(150,135,110,.18)"; g.lineWidth = 0.7 * S; g.beginPath(); g.moveTo(cx - sw0, zy + Math.sin(i) * S); g.quadraticCurveTo(cx, zy + 1.6 * S, cx + sw0, zy - Math.cos(i) * S); g.stroke(); }
+    g.restore();
+    // Warzenguertel an der Knolle
+    for (k = 0; k < 2; k++) {   // Warzenguertel: kleine, flache Schuppen, schraeg von unten angesetzt
+      var gy = by - bh * (0.42 + k * 0.38), gw = bw * (0.98 - k * 0.16);
+      for (i = 0; i < 11; i++) { var a = -1.3 + i * 0.26 + (r() - 0.5) * 0.14, wx = cx + Math.sin(a) * gw, wy = gy + Math.cos(a) * 1.2 * S + (r() - 0.5) * 1.2 * S, ws = (0.9 + r() * 0.8) * S * (0.55 + 0.45 * Math.cos(a));
+        g.fillStyle = "rgba(110,95,70,.28)"; g.beginPath(); g.moveTo(wx - ws, wy + ws * 0.5); g.lineTo(wx + ws * 0.2, wy - ws * 0.7); g.lineTo(wx + ws * 1.1, wy + ws * 0.55); g.closePath(); g.fill();
+        g.fillStyle = wx > cx ? "#F4EFE2" : "#DCD3BE"; g.beginPath(); g.moveTo(wx - ws * 0.9, wy + ws * 0.3); g.lineTo(wx + ws * 0.1, wy - ws * 0.8); g.lineTo(wx + ws, wy + ws * 0.3); g.quadraticCurveTo(wx, wy + ws * 0.05, wx - ws * 0.9, wy + ws * 0.3); g.fill(); }
+    }
+    g.fillStyle = rxMLG(g, 0, by - bh * 0.5, 0, by, [0, "rgba(60,45,25,0)", 1, "rgba(60,45,25,.38)"]); g.beginPath(); g.ellipse(cx, by - bh * 0.4, bw * 1.05, bh * 0.6, 0, 0, 7); g.fill();   // Erde an der Knolle
+    // haengender Ring (Manschette)
+    var ringY = capY + 7 * S, rw = sw1 * 1.75;
+    g.beginPath(); g.moveTo(cx - sw1 * 1.05, ringY - 2.5 * S);
+    g.quadraticCurveTo(cx - rw, ringY + 1 * S, cx - rw * 0.98, ringY + 6.5 * S);
+    for (i = 0; i <= 8; i++) { var tx = cx - rw * 0.98 + (rw * 1.96) * (i / 8), ty = ringY + 6.5 * S + Math.sin(i * 2.1 + 0.7) * 1.1 * S + Math.sin(i * Math.PI / 8) * 1.6 * S; g.lineTo(tx, ty); }
+    g.quadraticCurveTo(cx + rw, ringY + 1 * S, cx + sw1 * 1.05, ringY - 2.5 * S); g.closePath();
+    g.fillStyle = rxMLG(g, cx - rw, 0, cx + rw, 0, [0, "#B4A98F", 0.35, "#E9E1CC", 0.72, "#FFFCF2", 1, "#D3C8AE"]); g.fill();
+    g.save(); g.clip(); for (i = 0; i < 9; i++) { var px = cx - rw + i * rw * 0.25; g.strokeStyle = "rgba(130,112,84,.22)"; g.lineWidth = 0.6 * S; g.beginPath(); g.moveTo(px, ringY - 2 * S); g.lineTo(px + (i - 4) * 0.5 * S, ringY + 8 * S); g.stroke(); }
+    g.fillStyle = "rgba(255,255,255,.4)"; g.fillRect(cx - rw, ringY - 3 * S, rw * 2, 1.4 * S); g.restore();
+    g.strokeStyle = "rgba(160,145,118,.5)"; g.lineWidth = 0.6 * S; g.beginPath(); g.moveTo(cx - rw * 0.98, ringY + 6.5 * S); for (i = 0; i <= 8; i++) g.lineTo(cx - rw * 0.98 + (rw * 1.96) * (i / 8), ringY + 6.5 * S + Math.sin(i * 2.1 + 0.7) * 1.1 * S + Math.sin(i * Math.PI / 8) * 1.6 * S); g.stroke();
+    // Lamellen (Unterseite, leicht von unten gesehen)
+    var gl = 6.2 * S;
+    g.beginPath(); g.ellipse(cx, capY + 1 * S, rx * 0.97, gl, 0, 0, Math.PI); g.closePath();
+    g.fillStyle = rxMLG(g, 0, capY, 0, capY + gl, [0, "#D7CCB2", 0.5, "#F2EBDA", 1, "#E2D7BF"]); g.fill();
+    g.save(); g.clip(); g.strokeStyle = "rgba(150,132,100,.5)"; g.lineWidth = 0.45 * S;
+    for (i = -26; i <= 26; i++) { var u = i / 26, ex = cx + u * rx * 0.97; g.beginPath(); g.moveTo(cx + u * sw1 * 1.2, capY + gl * 0.95); g.lineTo(ex, capY + 0.8 * S); g.stroke(); }
+    g.fillStyle = rxMLG(g, 0, capY + gl * 0.2, 0, capY + gl, [0, "rgba(60,40,20,0)", 1, "rgba(60,40,20,.28)"]); g.fillRect(cx - rx, capY, rx * 2, gl + 2);
+    g.restore();
+    // Hut
+    function capPath() { g.beginPath(); g.moveTo(cx - rx, capY + 1.5 * S); g.bezierCurveTo(cx - rx * 1.02, capY - ry * 0.62, cx - rx * 0.6, capY - ry * 1.04, cx, capY - ry * 1.02); g.bezierCurveTo(cx + rx * 0.6, capY - ry * 1.04, cx + rx * 1.02, capY - ry * 0.62, cx + rx, capY + 1.5 * S); g.quadraticCurveTo(cx, capY + 4.2 * S, cx - rx, capY + 1.5 * S); g.closePath(); }
+    capPath();
+    g.fillStyle = rxMRG(g, cx + rx * 0.28, capY - ry * 0.82, rx * 0.05, cx + rx * 0.05, capY - ry * 0.3, rx * 1.18, [0, "#FF8A4A", 0.18, "#F25A2C", 0.45, "#D9301F", 0.75, "#B11E17", 1, "#6E0E0C"]); g.fill();
+    g.save(); capPath(); g.clip();
+    // Hautstruktur: feine Flecken und Rillen am Rand
+    for (i = 0; i < 260; i++) { var nx = cx + (r() - 0.5) * rx * 2, ny = capY - r() * ry * 1.05, nr = (0.3 + r() * 0.9) * S; g.fillStyle = r() < 0.5 ? "rgba(90,6,8,.10)" : "rgba(255,170,110,.08)"; g.beginPath(); g.arc(nx, ny, nr, 0, 7); g.fill(); }
+    for (i = -20; i <= 20; i++) { var t = i / 21, sx0 = cx + t * rx * 0.98; g.strokeStyle = "rgba(90,10,8,.22)"; g.lineWidth = 0.55 * S; g.beginPath(); g.moveTo(sx0, capY + 2.4 * S); g.lineTo(cx + t * rx * 0.86, capY - ry * 0.16 - (1 - Math.abs(t)) * ry * 0.06); g.stroke(); }
+    // Schatten links + Rand dunkler, Gelbton oben
+    g.fillStyle = rxMLG(g, cx - rx, 0, cx + rx * 0.35, 0, [0, "rgba(40,0,6,.45)", 1, "rgba(40,0,6,0)"]); g.fillRect(cx - rx, capY - ry * 1.1, rx * 2, ry * 1.3);
+    g.fillStyle = rxMLG(g, 0, capY - ry * 0.25, 0, capY + 3 * S, [0, "rgba(60,0,4,0)", 1, "rgba(60,0,4,.4)"]); g.fillRect(cx - rx, capY - ry * 0.3, rx * 2, ry * 0.4);
+    // Hautfetzen (Velum-Reste): unregelmaessige, flache Flocken, zum Rand hin kleiner und gestaucht
+    var fl = [];
+    for (i = 0; i < 78; i++) {   // Punkte gleichmaessig auf der Halbkugel, dann von der Seite gesehen
+      var yy = Math.min(0.97, r() * 1.02), th = (r() * 2 - 1) * 1.45, cphi = Math.sqrt(1 - yy * yy), z = cphi * Math.cos(th);
+      if (z < 0.08) continue;
+      var hx = cx + cphi * Math.sin(th) * rx * 0.97, hy = capY - (0.07 + yy * 0.95) * ry + z * 0.8 * S;
+      var big = r(); var sz = (0.8 + big * big * 2.4) * S * (0.5 + 0.5 * z);
+      fl.push([hx, hy, sz, r() * 6.28, 0.35 + 0.45 * Math.max(yy, z * 0.7)]);
+    }
+    fl.sort(function (a, b) { return a[1] - b[1]; });
+    for (i = 0; i < fl.length; i++) {
+      var f = fl[i], n = 6 + ((r() * 3) | 0), pts = [];
+      for (k = 0; k < n; k++) { var an = f[3] + k / n * 6.283, rr = f[2] * (0.62 + r() * 0.5); pts.push([f[0] + Math.cos(an) * rr, f[1] + Math.sin(an) * rr * f[4]]); }
+      g.fillStyle = "rgba(70,0,4,.32)"; g.beginPath(); for (k = 0; k < n; k++) { var q = pts[k]; if (k) g.lineTo(q[0] + 0.5 * S, q[1] + 0.8 * S); else g.moveTo(q[0] + 0.5 * S, q[1] + 0.8 * S); } g.closePath(); g.fill();
+      var shade = f[0] < cx - rx * 0.4 ? 0.82 : 1;
+      g.fillStyle = rxMRG(g, f[0] + f[2] * 0.35, f[1] - f[2] * 0.4, 0.1, f[0], f[1], f[2] * 1.3, [0, shade < 1 ? "#E9E2D0" : "#FFFEF6", 0.6, shade < 1 ? "#D6CDB6" : "#F3EDDC", 1, "#C7BB9E"]);
+      g.beginPath(); for (k = 0; k < n; k++) { var q2 = pts[k]; if (k) g.lineTo(q2[0], q2[1]); else g.moveTo(q2[0], q2[1]); } g.closePath(); g.fill();
+    }
+    g.restore();
+    // feuchter Glanz oben rechts + feine Randlinie
+    g.save(); capPath(); g.clip();
+    g.fillStyle = rxMRG(g, cx + rx * 0.3, capY - ry * 0.8, 0.5, cx + rx * 0.3, capY - ry * 0.8, rx * 0.42, [0, "rgba(255,240,220,.38)", 1, "rgba(255,240,220,0)"]); g.fillRect(cx - rx, capY - ry * 1.2, rx * 2, ry * 1.3);
+    g.restore();
+    g.strokeStyle = "rgba(60,4,6,.35)"; g.lineWidth = 0.6 * S; capPath(); g.stroke();
+  }
+  // Steinpilz: dicker, kastanienbrauner Hut mit hellem Rand, weisslich-gelbe Roehren, bauchiger Stiel mit Netzmuster
+  function rxPaintBolete(g, cx, by, S, seed, hue) {
+    var r = rxMRng(seed || 11), i;
+    var rx = 17 * S, ry = 11.5 * S, stH = 17 * S, capY = by - stH, swB = 8 * S, swT = 5.2 * S;
+    // Stiel (bauchig)
+    g.beginPath(); g.moveTo(cx - swB * 0.8, by); g.bezierCurveTo(cx - swB * 1.35, by - stH * 0.3, cx - swT * 1.05, capY + stH * 0.25, cx - swT, capY + 1 * S);
+    g.lineTo(cx + swT, capY + 1 * S); g.bezierCurveTo(cx + swT * 1.05, capY + stH * 0.25, cx + swB * 1.35, by - stH * 0.3, cx + swB * 0.8, by); g.closePath();
+    g.fillStyle = rxMLG(g, cx - swB, 0, cx + swB, 0, [0, "#9C8462", 0.3, "#D6C3A0", 0.7, "#F1E6CD", 1, "#C5B08A"]); g.fill();
+    g.save(); g.clip();
+    g.strokeStyle = "rgba(255,252,240,.32)"; g.lineWidth = 0.35 * S;   // feines Netz oben am Stiel
+    for (var ny0 = 0; ny0 < 5; ny0++) for (var nx0 = -3; nx0 <= 3; nx0++) { var nx = cx + nx0 * swT * 0.34 + (ny0 % 2) * swT * 0.17, ny = capY + 2 * S + ny0 * 1.7 * S; g.beginPath(); g.moveTo(nx - 0.9 * S, ny); g.lineTo(nx, ny + 0.9 * S); g.lineTo(nx + 0.9 * S, ny); g.stroke(); }
+    for (i = 0; i < 14; i++) { var lx = cx + (r() - 0.5) * swB * 1.6; g.strokeStyle = "rgba(110,85,50,.12)"; g.lineWidth = 0.5 * S; g.beginPath(); g.moveTo(lx, capY + stH * 0.35); g.lineTo(lx + (r() - 0.5) * S, by - 1 * S); g.stroke(); }
+    g.fillStyle = rxMLG(g, 0, by - 4 * S, 0, by, [0, "rgba(90,60,30,0)", 1, "rgba(90,60,30,.35)"]); g.fillRect(cx - swB * 1.4, by - 5 * S, swB * 2.8, 5 * S);
+    g.restore();
+    // Roehren (Unterseite)
+    var tl = 3.6 * S;
+    g.beginPath(); g.ellipse(cx, capY, rx * 0.96, tl, 0, 0, Math.PI); g.closePath();
+    g.fillStyle = rxMLG(g, 0, capY, 0, capY + tl, [0, "#C9B784", 1, "#E9DDB0"]); g.fill();
+    g.save(); g.clip(); g.fillStyle = "rgba(120,100,50,.25)"; for (i = 0; i < 60; i++) { g.beginPath(); g.arc(cx + (r() - 0.5) * rx * 1.9, capY + r() * tl, 0.35 * S, 0, 7); g.fill(); } g.restore();
+    // Hut: dick und rund, Rand etwas eingerollt
+    var c0 = hue || ["#E2B27A", "#B8763C", "#8A4E22", "#5A2E12", "#3A1C0A"];
+    function capPath() { g.beginPath(); g.moveTo(cx - rx, capY + 0.5 * S); g.bezierCurveTo(cx - rx * 1.08, capY - ry * 0.8, cx - rx * 0.55, capY - ry * 1.08, cx + rx * 0.05, capY - ry * 1.05); g.bezierCurveTo(cx + rx * 0.62, capY - ry * 1.02, cx + rx * 1.08, capY - ry * 0.74, cx + rx, capY + 0.5 * S); g.quadraticCurveTo(cx, capY + 2.6 * S, cx - rx, capY + 0.5 * S); g.closePath(); }
+    capPath(); g.fillStyle = rxMRG(g, cx + rx * 0.3, capY - ry * 0.85, rx * 0.04, cx + rx * 0.05, capY - ry * 0.35, rx * 1.2, [0, c0[0], 0.25, c0[1], 0.6, c0[2], 0.85, c0[3], 1, c0[4]]); g.fill();
+    g.save(); capPath(); g.clip();
+    for (i = 0; i < 140; i++) { var px = cx + (r() - 0.5) * rx * 2, py = capY - r() * ry * 1.05; g.fillStyle = r() < 0.5 ? "rgba(40,18,4,.10)" : "rgba(255,220,170,.08)"; g.beginPath(); g.arc(px, py, (0.3 + r() * 0.8) * S, 0, 7); g.fill(); }
+    g.fillStyle = rxMLG(g, 0, capY - ry * 0.18, 0, capY + 2 * S, [0, "rgba(240,215,170,0)", 1, "rgba(240,215,170,.45)"]); g.fillRect(cx - rx, capY - ry * 0.2, rx * 2, ry * 0.3);   // heller Rand
+    g.fillStyle = rxMLG(g, cx - rx, 0, cx + rx * 0.3, 0, [0, "rgba(20,8,0,.42)", 1, "rgba(20,8,0,0)"]); g.fillRect(cx - rx, capY - ry * 1.1, rx * 2, ry * 1.3);
+    g.fillStyle = rxMRG(g, cx + rx * 0.28, capY - ry * 0.78, 0.3, cx + rx * 0.28, capY - ry * 0.78, rx * 0.45, [0, "rgba(255,245,225,.42)", 1, "rgba(255,245,225,0)"]); g.fillRect(cx - rx, capY - ry * 1.2, rx * 2, ry * 1.3);
+    g.restore();
+    g.strokeStyle = "rgba(40,18,6,.28)"; g.lineWidth = 0.5 * S; capPath(); g.stroke();
+  }
   // Pilz: Stiel mit Walzenschatten, Lamellen, Kappe mit Kuppel-Verlauf, weichen Punkten und Glanzlicht (auch fuer die Sprungpilze, nur groesser)
   function lvPaintMush(g, cx, by, o) {
     var i, sw = o.stemW, sh = o.stemH, rx = o.capRx, ry = o.capRy, capY = by - sh + o.capDrop;
@@ -14957,8 +15101,8 @@
     g.strokeStyle = "rgba(0,0,0,.4)"; g.lineWidth = 1; g.beginPath(); g.moveTo(cx - 5, by - 26); g.lineTo(cx - 3, by - 12); g.lineTo(cx - 12, by - 2); g.stroke();
   }
   var LVD_DEF = {
-    mush1: [56, 56, 28, 52, function (g, c) { lvPaintMush(g, 28, 52, lvMushOpt(false)); }],
-    mush2: [76, 60, 38, 56, function (g, c) { var o = lvMushOpt(false); o.stemH = 17; o.capRx = 19; o.capRy = 13.5; lvPaintMush(g, 42, 56, o); var o2 = lvMushOpt(false); o2.stemW = 4.2; o2.stemH = 10; o2.capRx = 10.5; o2.capRy = 8; o2.blade = 1; lvPaintMush(g, 18, 56, o2); }],
+    mush1: [56, 56, 28, 52, function (g, c) { rxMGround(g, 28, 52, 19, 5); rxPaintBolete(g, 28, 52, 1, 11); }],
+    mush2: [76, 60, 38, 56, function (g, c) { rxMGround(g, 38, 56, 30, 6); rxPaintBolete(g, 20, 56, 0.7, 17); rxPaintBolete(g, 46, 56, 1.15, 13); }],
     reed: [76, 92, 38, 88, lvPaintReed],
     cactus0: [60, 72, 30, 70, function (g, c) { lvPaintCactus(g, c, 0); }], cactus1: [60, 72, 30, 70, function (g, c) { lvPaintCactus(g, c, 1); }],
     bones: [64, 34, 32, 30, lvPaintBones],
@@ -14990,7 +15134,7 @@
   // ---- Sprungpilz (Spiel-Objekt bleibt gleich, nur der Koerper ist plastischer)
   function lvBouncerBody() {
     if (LVX.nodc) return false;
-    var sp = lvDecB("bounce", 100, 86, 50, 74, function (g, c) { var o = lvMushOpt(true); o.capDrop = 3; lvPaintMush(g, 50, 74, o); });
+    var sp = lvDecB("bounce2", 100, 86, 50, 74, function (g, c) { rxPaintAmanita(g, 50, 74, 1, 7, 27); });
     if (!sp) return false; ctx.drawImage(sp, -sp._ox, -sp._oy, sp._w, sp._h); return true;
   }
   // ---- Ei: Rundung und Glanz, Fahne: Stofffalten, Rohre: Walzenschatten
@@ -15873,7 +16017,7 @@
       "@media (prefers-reduced-motion:reduce){html body #intro.cine h2,html body #intro.cine .kicker,html body #intro.cine h2::after{animation:none!important}}" +
       // kleines Lautsprecher-Zeichen statt Text-Hinweis, solange der Browser den Ton noch sperrt
       "#sndHint{position:fixed;top:max(14px,env(safe-area-inset-top));right:calc(max(14px,env(safe-area-inset-right)) + 62px);z-index:2147482998;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(14,18,20,.6);color:#fff;display:none;align-items:center;justify-content:center;cursor:pointer;padding:0;animation:sndPulse 2.4s ease-in-out infinite}" +
-      "#sndHint.on{display:flex}#sndHint svg{width:20px;height:20px}body.bcine #sndHint,body.cutscene #sndHint{display:none!important}body:has(#hud:not([hidden])) #sndHint{top:calc(max(14px,env(safe-area-inset-top)) + 50px);right:max(12px,env(safe-area-inset-right));width:34px;height:34px}" +
+      "#sndHint.on{display:flex}#sndHint svg{width:20px;height:20px}body.bcine #sndHint,body.cutscene #sndHint{display:none!important}body:has(#roomUI:not([hidden]) #roomLeave:not([hidden])) #sndHint,body:has(#hud:not([hidden])) #sndHint{top:calc(max(14px,env(safe-area-inset-top)) + 50px);right:max(12px,env(safe-area-inset-right));width:34px;height:34px}" +
       // Pause: alle Knoepfe gleich breit untereinander (kein kleiner "Level neu"-Knopf mehr)
       "html body #pause .minirow{display:flex!important;flex-direction:column!important;gap:10px!important}html body #pause .minirow[hidden]{display:none!important}html body #pause .minirow > .btn{width:100%!important;flex:none!important}html body #pause .card{width:min(360px,90vw)!important;box-sizing:border-box}" +
       "@keyframes sndPulse{0%,100%{box-shadow:0 0 0 0 rgba(200,255,61,.0)}50%{box-shadow:0 0 0 6px rgba(200,255,61,.18)}}";
@@ -16117,6 +16261,33 @@
     for (var key in NET.peers) if (NET.peers[key].tag === t) return NET.peers[key];
     return null;
   }
+  function lpInterp(pe) {
+    if (typeof _rInterp === "undefined") return null;
+    for (var key in NET.peers) if (NET.peers[key] === pe) { var r = _rInterp[key]; return (r && isFinite(r.x) && isFinite(r.y)) ? r : null; }
+    return null;
+  }
+  // Indominus-Raptoren springen auf den naechsten lebenden Spieler (nicht nur auf Spieler 1)
+  function lpLungeTarget(f, p) {
+    var best = (p && !p.ghost && !p.out && !p.dead) ? p : null, bd = best ? Math.abs(p.x - f.x) + Math.abs(p.y - f.y) : 1e9;
+    LP.kids.forEach(function (k) {
+      var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex || pe.d.dead || pe.d.gh || pe.d.out || pe.d.bb) return;
+      var ip = lpInterp(pe), x = ip ? ip.x : pe.d.x, y = ip ? ip.y : pe.d.y, d = Math.abs(x - f.x) + Math.abs(y - f.y);
+      if (d < bd) { bd = d; best = { x: x, y: y, w: 42, h: 48 }; }
+    });
+    return best || p;
+  }
+  // Mitspieler-Fenster: die Gegner stehen genau dort, wo das Hauptfenster sie zeigt (jeder trifft, was er sieht)
+  function lpFoeSync() {
+    var MG = null; try { MG = window.parent && window.parent.__G; } catch (e) { }
+    if (!MG || !MG.level || !G.level || MG.levelIndex !== G.levelIndex || !(G.state === "play" || G.state === "boss")) return;
+    var A = MG.level.foes, B = G.level.foes;
+    if (!A || !B || A.length !== B.length) return;
+    for (var i = 0; i < A.length; i++) {
+      var a = A[i], b = B[i]; if (!b.alive || a.type !== b.type) continue;
+      if (!a.alive) { b.alive = false; b.squish = a.squish; continue; }
+      b.x = a.x; b.y = a.y; b.dir = a.dir; b.t = a.t; b.lungeT = a.lungeT; b.lungeCd = 999;   // anspringen entscheidet das Hauptfenster
+    }
+  }
   // gemeinsamer Bildausschnitt: Mitte zwischen den aeussersten lebenden Dinos (Spieler 1 = Anfuehrer, wenn's zu hoch/tief auseinandergeht)
   function lpGroup() {
     if (!G.level || !(G.state === "play" || G.state === "boss" || G.state === "paused")) { LP.gx = LP.gy = null; LP.lead = null; LP.gyR = null; return; }
@@ -16126,7 +16297,8 @@
       var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex) return;
       if (pe.d.dead || pe.d.gh || pe.d.out) return;
       if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
-      pts.push({ x: pe.d.x, y: pe.d.y, tag: pe.tag, s: k.slot, og: !!pe.d.og && !pe.d.bb, bb: !!pe.d.bb });
+      var ip = lpInterp(pe);   // dort, wo die Figur gezeichnet wird (die rohen Daten kommen in Schritten -> die Kamera wuerde ruckeln)
+      pts.push({ x: ip ? ip.x : pe.d.x, y: ip ? ip.y : pe.d.y, tag: pe.tag, s: k.slot, og: !!pe.d.og && !pe.d.bb, bb: !!pe.d.bb });
     });
     if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; LP.ptsX = null; LP.ptsY = null; LP.va = null; LP.vAnc = null; LP.gyR = null; return; }
     pts.sort(function (a, b) { return a.s - b.s; });
@@ -16568,6 +16740,7 @@
     window.__lpTick = function (now) {
       try { padTick(); } catch (e) { }
       try { lpChildTick(); } catch (e) { }
+      try { lpFoeSync(); } catch (e) { }
       frame(now);
     };
     startCoop();
