@@ -17018,7 +17018,8 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     LP.sig = "";
   }
   function lpMainTick(now) {
-    if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
+    var _ldNow = (typeof LD !== "undefined" && LD && LD.lvI != null);   // Ladebild vor dem Level: G.state ist dabei kurz "menu"
+    if ((G.state === "menu" && !_ldNow) || G.mode === "sp" || (!NET.on && G.state !== "lobby" && !_ldNow)) { lpEnd(); return; }
     if (LP.guest && G.state !== "lobby") lpGuestAbort();
     var H = LP.hub, pads = lpPadMap();
     (function () {   // jeder Controller gehoert genau einem Spieler
@@ -27418,7 +27419,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     try { audio.music.theme(null); audio.music.boss(false); } catch (e) { }
     beginLevel(nx);
   }
-  function startLevelWithIntro(i) { if (i === 0 && !G._spectator && !G._noGameIntro) startGameIntro(i); else beginLevel(i); }
+  function startLevelWithIntro(i) { if (i === 0 && !G._spectator && !G._noGameIntro && !LPC) startGameIntro(i); else beginLevel(i); }   // unsichtbare Mitspieler-Fenster: Film laeuft nur im Hauptfenster
   function updateGameIntro() {
     var g = G.gi; if (!g) { G.state = "menu"; return; }
     if (cnHold(g)) return;
