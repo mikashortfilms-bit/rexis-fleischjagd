@@ -11823,9 +11823,31 @@
   }
   var _rxRumEnd = {};
   function rxRumbling(idx, now) { if (idx >= 0) return (_rxRumEnd[idx] || 0) > now; for (var k in _rxRumEnd) if (_rxRumEnd[k] > now) return true; return false; }
+  var RXV_MAXMS = 400, RXV_MAXMAG = 0.7, RXV_WIN = 4000, RXV_BUDGET = 1000, _rxvLog = {};
+  function rxVibSafe(idx, o) {   // Schutz: kurz, nicht volle Kraft, und hoechstens 1 s Vibration in 4 s pro Controller
+    var q = {}; for (var k in o) q[k] = o[k];
+    q.duration = Math.max(0, Math.min(RXV_MAXMS, (o && o.duration) || 200)); q.startDelay = Math.max(0, Math.min(200, (o && o.startDelay) || 0));
+    q.strongMagnitude = Math.max(0, Math.min(RXV_MAXMAG, (o && o.strongMagnitude) || 0)); q.weakMagnitude = Math.max(0, Math.min(RXV_MAXMAG, (o && o.weakMagnitude) || 0));
+    var now = performance.now(), L = (_rxvLog[idx] = (_rxvLog[idx] || []).filter(function (e) { return e[1] > now - RXV_WIN; })), used = 0;
+    L.forEach(function (e) { used += e[1] - e[0]; });
+    if (used >= RXV_BUDGET) return null;
+    q.duration = Math.min(q.duration, RXV_BUDGET - used);
+    L.push([now + q.startDelay, now + q.startDelay + q.duration]);
+    return q;
+  }
+  function rxVibStopAll() {   // alle Controller sofort still (beim Schliessen, Neuladen, Wegklicken)
+    try { rxVibPads().forEach(function (gp) { var va = gp.vibrationActuator; if (!va) return; try { if (va.reset) va.reset(); else va.playEffect("dual-rumble", { duration: 1, strongMagnitude: 0, weakMagnitude: 0 }); } catch (e) { } }); } catch (e) { }
+    try { for (var k in _rxRumEnd) _rxRumEnd[k] = 0; } catch (e) { }
+    try { RXL.devs.forEach(function (D) { if (D.rum) { D.rum = null; D.rumNow = [0, 0]; D.last = ""; D.lt = 0; D.busy = 0; var c = [0, 0, 64]; try { var pc = String(D.lastC || "").split(","); if (pc.length === 3) c = pc.map(Number); } catch (e) { } try { rxlSend(D, c, 0); } catch (e) { } } }); } catch (e) { }
+  }
+  window.addEventListener("pagehide", rxVibStopAll);
+  window.addEventListener("beforeunload", rxVibStopAll);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) rxVibStopAll(); });
   function rxVibFx(va, o) {   // alle Controller-Vibrationen laufen hier durch
     var gp = null; rxVibPads().forEach(function (q) { if (q.vibrationActuator === va) gp = q; });
     if (gp && rxVibOff(gp)) return null;
+    if (gp) { o = rxVibSafe(gp.index, o || {}); if (!o) return null; }
+    else { o = rxVibSafe("x", o || {}); if (!o) return null; }
     if (gp && window.__rexyApp) {   // Mac-App: PS4-Controller ueber Bluetooth selbst vibrieren lassen
       var hd = null; RXL.devs.forEach(function (D) { if (!hd && D.idx === gp.index && D.kind === "ds4" && D.bt && D.ok && D.fail < 5) hd = D; });
       if (hd) {
@@ -12045,7 +12067,7 @@
       if (off) { if (D.offSent && D.rumKey === D.rumNow.join(",")) return; c = [0, 0, 64]; }
       else { if (rxlFragile(D)) return; c = rxlColorFor(D) || [45, 45, 45]; }
       var pl = off ? 0 : ([0, 0x04, 0x0A, 0x15, 0x1B][rxlPlNo(D.idx)] || 0);
-      var key = c.join(",") + "|" + pl + "|" + (D.rumNow ? D.rumNow.join(",") : "0,0");
+      var key = c.join(",") + "|" + pl + "|" + (D.rumNow ? D.rumNow.join(",") : "0,0"); D.lastC = c.join(",");
       if ((key === D.last && now - D.lt < 2500) || now - D.lt < (D.bt ? (D.rumNow && D.rumNow[0] + D.rumNow[1] ? 40 : 90) : 45)) return;
       var first = D.kind === "ds" && !D.init;
       D.busy = 1; D.lt = now;
@@ -12188,6 +12210,7 @@
     } catch (e) { }
   }
   function rxRageRumble(p) {   // solange die Wut haelt: kraeftig und durchgehend, am Ende kurz ausklingen
+    return;   // Controller-Schutz: keine Dauer-Vibration
     if (!p || !(p.rage > 0) || p._remote || p.rage % 20 !== 0) return;
     if (p.rage > 70) rxRumble(1, 0.8 + 0.2 * Math.sin(p.rage * 0.15), 420);
     else rxRumble(0.25 + p.rage / 120, 0.2 + p.rage / 160, 420);
