@@ -8736,17 +8736,37 @@
       su: loadPref("rexi_sp_unlocks", ""), cu: loadPref("rexi_co_unlocks", ""),
       u: loadPref("rexi_unlocks", ""),
       ss: loadPref("rexi_stars_sp", "{}"), sc: loadPref("rexi_stars_co", "{}"),
-      nm: NET.name, cl: NET.colorIdx, ch: NET.charType
+      nm: NET.name, cl: NET.colorIdx, ch: NET.charType,
+      sl: loadPref("rexi_slots", "")
     };
+  }
+  function progRestoreSlots(raw) {   // Team-Spielstaende zusammenfuehren: gleiche Gruppe -> der weitere Stand gewinnt, neue Gruppen kommen dazu
+    var inc = null; try { inc = JSON.parse(raw || "null"); } catch (e) { inc = null; }
+    if (!inc || !inc.list || !inc.list.length || typeof slAll !== "function") return false;
+    var o = slAll(), score = function (q) { var t = slStats(q && q.d); return t.lv * 1000 + t.st * 10 + t.fg; };
+    var used = function (q) { var t = slStats(q && q.d); return t.lv > 1 || t.st > 0 || t.fg > 0; };
+    o.list = o.list.filter(function (q) { return used(q); });   // leere Gruppen dieses Geraets machen Platz
+    inc.list.forEach(function (q) {
+      if (!q || !q.id) return;
+      var have = slFind(o, q.id);
+      if (!have) o.list.push(q);
+      else if (score(q) > score(have) || (score(q) === score(have) && (q.t || 0) > (have.t || 0))) { have.nm = q.nm; have.d = q.d; have.t = q.t; }
+    });
+    var act = slFind(o, inc.act) ? inc.act : (o.list[0] && o.list[0].id);
+    if (!act) return false;
+    slPut(o); slLoad(act);
+    return true;
   }
   function progRestore(d) {
     if (!d || typeof d !== "object") return false;
+    var slOk = false; if (d.sl && typeof SL !== "undefined" && SL) { try { slOk = progRestoreSlots(d.sl); } catch (e) { slOk = false; } }
     if (d.sp) savePref("rexi_sp", String(d.sp));
-    if (d.co) savePref("rexi_co", String(d.co));
+    if (d.co && !slOk) savePref("rexi_co", String(d.co));
     if (d.su != null) savePref("rexi_sp_unlocks", String(d.su));
-    if (d.cu != null) savePref("rexi_co_unlocks", String(d.cu));
+    if (d.cu != null && !slOk) savePref("rexi_co_unlocks", String(d.cu));
     if (d.u != null) savePref("rexi_unlocks", String(d.u));
     [["ss", "rexi_stars_sp"], ["sc", "rexi_stars_co"]].forEach(function (q) {   // Sterne: zusammenfuehren, nie verlieren
+      if (slOk && q[0] === "sc") return;   // Team-Sterne stecken schon im geladenen Team-Spielstand
       if (!d[q[0]]) return; try { var a = JSON.parse(loadPref(q[1], "{}")) || {}, b = JSON.parse(d[q[0]]) || {}; for (var i in b) a[i] = (a[i] | 0) | (b[i] | 0); savePref(q[1], JSON.stringify(a)); } catch (e) { }
     });
     if (d.nm) { NET.name = String(d.nm).slice(0, 16); savePref("rexi_name", NET.name); }
@@ -12001,7 +12021,7 @@
       var onMac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
       var vA = signed(0xA2);
       a[1] = 0x20; a[2] = 0xF3; a[3] = 0x04; a[20] = 0x43; a[21] = 0x43; a[23] = 0x4d; a[24] = 0x85;
-      if (onMac) { var pn = String((d && d.productName) || ""); return d.sendReport(id, (/wireless controller|dualshock/i.test(pn) && !/galaxy/i.test(pn)) || d.productId === 0x05c4 ? signed(0x52) : vA); }
+      if (onMac) return d.sendReport(id, signed(0x52));
       var vC = signed(0xA2);
       return d.sendReport(id, vA).then(function () { return d.sendReport(id, vC).catch(function () { }); });
     }
