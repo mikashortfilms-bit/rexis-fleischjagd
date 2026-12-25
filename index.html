@@ -26919,7 +26919,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   }
   function giCaption(txt, a, bar, full) {
     if (!txt || a <= 0.01) return;
-    var fs = Math.max(15, Math.min(22, VIEW_W / 24, VIEW_H / 24)), maxW = Math.min(VIEW_W * 0.86, 760), F = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
+    var fs = Math.max(14, Math.min(20, VIEW_W / 26, VIEW_H / 26)), maxW = Math.min(VIEW_W * 0.86, 760), F = "'Bricolage Grotesque','Baloo 2',system-ui,sans-serif";
     ctx.save(); ctx.globalAlpha = Math.min(1, a); ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
     var ref = full || txt, lines;
     var fit = function (sz) { ctx.font = "700 " + sz + "px " + F; return ctx.measureText(ref).width; };
@@ -26933,7 +26933,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       var l1 = w.slice(0, best).join(" "), l2 = w.slice(best).join(" ");
       lines = txt.length <= l1.length ? [txt] : [l1, txt.slice(l1.length + 1)];
     }
-    var y = VIEW_H - bar - 16 - (lines.length - 1) * fs * 1.18;
+    var y = VIEW_H - bar - 16 - Math.round(VIEW_H * .012) - (lines.length - 1) * fs * 1.18;
     lines.forEach(function (ln, i) {
       var yy = y + i * fs * 1.18;
       ctx.lineWidth = 4; ctx.strokeStyle = "rgba(8,10,12,.55)"; ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = 14; ctx.strokeText(ln, VIEW_W / 2, yy); ctx.shadowBlur = 0;
@@ -27751,13 +27751,27 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       cnTrunk(x, y + W1E.hh(i, sd + 2) * 6, h0 + W1E.hh(i, sd + 3) * (h1 - h0), w0 + W1E.hh(i, sd + 4) * (w1 - w0), col, lit, i * 7 + sd); }
   }
   function cnHaze(y0, y1, col, a) { var hz = ctx.createLinearGradient(0, y0, 0, y1); hz.addColorStop(0, "rgba(" + col + ",0)"); hz.addColorStop(1, "rgba(" + col + "," + a + ")"); ctx.fillStyle = hz; ctx.fillRect(0, y0, VIEW_W, VIEW_H - y0); }
+  function cnClouds(sx, sy, t) {   // weiche, aufgetuermte Rauch-/Aschewolken aus vielen Ballen; unten und zur Sonne hin warm angestrahlt
+    var hh = W1E.hh, span = VIEW_W + 600;
+    for (var b = 0; b < 6; b++) {
+      var bx = ((b * 260 + hh(b, 11) * 160 + t * (4 + b % 2 * 2)) % span) - 300, by = VIEW_H * (.1 + hh(b, 12) * .16), bw = 160 + hh(b, 13) * 160, lit = Math.max(0, 1 - Math.hypot(bx - sx, by - sy) / (VIEW_W * .6));
+      for (var k = 0; k < 16; k++) {
+        var u = hh(b * 31 + k, 14), v = hh(b * 31 + k, 15), px = bx + (u - .5) * bw * 1.6, py = by - Math.sin(u * Math.PI) * bw * .22 * v + (v - .5) * 14, r = bw * (.18 + .2 * hh(b * 31 + k, 16)) * (1 - Math.abs(u - .5) * .8);
+        var top = Math.max(0, (by - py) / (bw * .25));   // obere Ballen dunkler, untere vom Licht getroffen
+        var cr = Math.round(58 + 40 * lit - 14 * top), cgc = Math.round(48 + 26 * lit - 12 * top), cb = Math.round(50 + 14 * lit - 8 * top);
+        var gd = ctx.createRadialGradient(px, py - r * .25, r * .1, px, py, r); gd.addColorStop(0, "rgba(" + cr + "," + cgc + "," + cb + ",.72)"); gd.addColorStop(.7, "rgba(" + cr + "," + cgc + "," + cb + ",.45)"); gd.addColorStop(1, "rgba(" + cr + "," + cgc + "," + cb + ",0)");
+        ctx.fillStyle = gd; ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fill();
+        if (lit > .05) { var lg = ctx.createRadialGradient(px, py + r * .45, 0, px, py + r * .45, r * .7); lg.addColorStop(0, "rgba(255,176,104," + (.5 * lit).toFixed(3) + ")"); lg.addColorStop(1, "rgba(255,150,90,0)"); ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(px, py + r * .45, r * .7, 0, 7); ctx.fill(); ctx.restore(); }   // Unterkante leuchtet
+      }
+    }
+  }
   function cnO0(g, f, d, bar, W) {   // zerstoerter Dschungel nach dem Ausbruch: verkohlte Staemme in Tiefenschichten, Rauch, Asche; in der Luecke schlaeft der Vulkan, die Sonne bricht durch
     var t = G.time, u = cnE(f / d), X = 2400, pan = f * .3;
     var c = cnCam(X + f * .16, VIEW_H * .8, cnL(1.2, 1.3, u), VIEW_W * .4, null, .3);
     var sun = cnE(Math.min(1, f / 440)), sx = VIEW_W * .7, sy = cnL(VIEW_H * .5, VIEW_H * .24, sun), gy = c.gy, hor = gy - VIEW_H * .2;
     giSky([[0, "#1f2029"], [.35, "#463b42"], [.6, "#94604a"], [.8, "#cf8a54"], [1, "#e6a86c"]]);
     var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .75); sg.addColorStop(0, "rgba(255,240,204,1)"); sg.addColorStop(.04, "rgba(255,206,140,.85)"); sg.addColorStop(.18, "rgba(244,156,86,.38)"); sg.addColorStop(.55, "rgba(200,110,70,.1)"); sg.addColorStop(1, "rgba(200,110,70,0)"); ctx.fillStyle = sg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    for (var k = 0; k < 7; k++) { var cx2 = ((k * 290 + t * 5) % (VIEW_W + 700)) - 350, cy2 = VIEW_H * (.08 + (k % 3) * .08), w = 200 + (k % 3) * 100, lit = Math.max(0, 1 - Math.abs(cx2 - sx) / (VIEW_W * .55)); var cg = ctx.createLinearGradient(0, cy2 - 20, 0, cy2 + 22); cg.addColorStop(0, "rgba(" + Math.round(80 + 150 * lit) + "," + Math.round(64 + 90 * lit) + "," + Math.round(60 + 40 * lit) + ",.75)"); cg.addColorStop(1, "rgba(36,30,34,.6)"); ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx2, cy2, w, 16 + (k % 2) * 8, 0, 0, 7); ctx.fill(); }   // Rauchwolken
+    cnClouds(sx, sy, t);
     // Vulkan: schattige linke Flanke, sonnige rechte Kante, erkaltete Lavarinnen, Dampf
     var vx = VIEW_W * .34 - pan * .06, vy = hor + 30, vw = 360, vh = Math.min(200, hor + 30 - VIEW_H * .2);
     var vg = ctx.createLinearGradient(vx - vw, 0, vx + vw, 0); vg.addColorStop(0, "#1c161d"); vg.addColorStop(.55, "#2a2128"); vg.addColorStop(1, "#4f3832"); ctx.fillStyle = vg;
