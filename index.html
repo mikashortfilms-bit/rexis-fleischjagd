@@ -11926,7 +11926,7 @@
     var d = D.dev, r = c[0] | 0, g = c[1] | 0, b = c[2] | 0, a, n, id;
     if (D.kind === "ds4") {
       if (!D.bt) { a = new Uint8Array(rxlLen(d, 0x05, 31)); a[0] = 0x02; a[5] = r; a[6] = g; a[7] = b; return d.sendReport(0x05, a); }
-      id = 0x11; n = rxlLen(d, 0x11, 77); a = new Uint8Array(n); a[0] = 0xC0; a[2] = 0x02; a[7] = r; a[8] = g; a[9] = b;
+      id = 0x11; n = 77; D.dl = rxlLen(d, 0x11, 77); a = new Uint8Array(n); a[0] = 0xC0; a[2] = 0x06; a[7] = r; a[8] = g; a[9] = b; a[10] = 0; a[11] = 0;
     } else {
       var cm = new Uint8Array(47);
       if (!D.init) { cm[38] = 0x02; cm[41] = 0x02; D.init = 1; }   // Standard-Blau ausblenden, ab dann bestimmt das Spiel die Farbe
@@ -11942,7 +11942,6 @@
     }
     var mac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
     var vs = [signed(mac ? 0x52 : 0xA2), signed(mac ? 0xA2 : 0x52)];
-    if (id === 0x11) { var a0 = a[0]; a[0] = 0x80; vs.push(signed(0xA2)); a[0] = a0; }   // Variante ohne Pruefsummen-Kennung
     var pr = d.sendReport(id, vs[0]);
     vs.slice(1).forEach(function (v) { pr = pr.then(function () { return d.sendReport(id, v).catch(function () { }); }); });
     return pr;
@@ -12039,7 +12038,7 @@
     var pe = _rxcEl.querySelector("#rxcPair");
     if (RXL.pair && RXL.on) { pe.style.display = ""; pe.innerHTML = "\uD83D\uDCA1 Ein Controller <b>blinkt jetzt wei\u00df</b> \u2013 dr\u00fcck auf genau diesem Controller <b>\u25B3</b>, dann wei\u00df das Spiel, welcher es ist."; }
     else pe.style.display = "none";
-    _rxcEl.querySelector("#rxcDiag").textContent = RXL.devs.map(function (D) { return (D.kind === "ds" ? "PS5" : "PS4") + (D.bt ? " Bluetooth" : " Kabel") + ": " + (!D.ok ? "\u00f6ffnet nicht" : (D.err ? "Senden klappt nicht (" + D.err.slice(0, 60) + ")" : (D.sent ? "Senden ok" : "wartet"))) + (D.inN ? " \u00b7 Daten 0x" + ("0" + (D.rid || 0).toString(16)).slice(-2) : " \u00b7 keine Tasten-Daten") + (D.idx >= 0 ? " \u00b7 zugeordnet" : " \u00b7 noch nicht zugeordnet"); }).join("  |  ");
+    _rxcEl.querySelector("#rxcDiag").textContent = RXL.devs.map(function (D) { return (D.kind === "ds" ? "PS5" : "PS4") + (D.bt ? " Bluetooth" : " Kabel") + ": " + (!D.ok ? "\u00f6ffnet nicht" : (D.err ? "Senden klappt nicht (" + D.err.slice(0, 60) + ")" : (D.sent ? "Senden ok" : "wartet"))) + (D.inN ? " \u00b7 Daten 0x" + ("0" + (D.rid || 0).toString(16)).slice(-2) + (D.dl ? " \u00b7 L" + D.dl : "") : " \u00b7 keine Tasten-Daten") + (D.idx >= 0 ? " \u00b7 zugeordnet" : " \u00b7 noch nicht zugeordnet"); }).join("  |  ");
     _rxcEl.querySelector("#rxcLStat").textContent = !n ? "Einmal mit Maus oder Trackpad klicken und im Chrome-Fenster den Controller ausw\u00e4hlen \u2013 f\u00fcr jeden Controller einmal." : (n + (n === 1 ? " Controller verbunden" : " Controller verbunden") + (nb < n ? " \u2013 dr\u00fcck auf jedem einmal eine Taste, dann leuchtet er" : " \u2013 jeder leuchtet in der Farbe seines Punkts hier"));
   }
   function rxcOpen() {
