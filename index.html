@@ -11806,6 +11806,16 @@
   function rxVibFx(va, o) {   // alle Controller-Vibrationen laufen hier durch
     var gp = null; rxVibPads().forEach(function (q) { if (q.vibrationActuator === va) gp = q; });
     if (gp && rxVibOff(gp)) return null;
+    if (gp && window.__rexyApp) {   // Mac-App: PS4-Controller ueber Bluetooth selbst vibrieren lassen
+      var hd = null; RXL.devs.forEach(function (D) { if (!hd && D.idx === gp.index && D.kind === "ds4" && D.bt && D.ok && D.fail < 5) hd = D; });
+      if (hd) {
+        var t0 = performance.now(), dl = (o && o.startDelay) || 0;
+        hd.rum = { s: Math.max(0, Math.min(1, (o && o.strongMagnitude) || 0)), w: Math.max(0, Math.min(1, (o && o.weakMagnitude) || 0)), a: t0 + dl, end: t0 + dl + ((o && o.duration) || 200) };
+        _rxVibT[gp.index] = t0;
+        try { rxlTick(); } catch (e) { }
+        return Promise.resolve("complete");
+      }
+    }
     if (gp) { _rxVibT[gp.index] = performance.now(); _rxRumEnd[gp.index] = performance.now() + ((o && o.duration) || 200) + ((o && o.startDelay) || 0) + 80; }
     try { return va.playEffect("dual-rumble", o); } catch (e) { return null; }
   }
@@ -11976,7 +11986,14 @@
       o[n - 4] = crc & 255; o[n - 3] = (crc >>> 8) & 255; o[n - 2] = (crc >>> 16) & 255; o[n - 1] = (crc >>> 24) & 255;
       return o;
     }
-    if (D.kind === "ds4") return d.sendReport(id, signed(0xA2));
+    if (D.kind === "ds4") {
+      var mw = (D.rumNow && D.rumNow[0]) || 0, ms = (D.rumNow && D.rumNow[1]) || 0;
+      a[5] = mw; a[6] = ms;
+      var vA = signed(0xA2);
+      a[1] = 0x20; a[2] = 0xF3; a[3] = 0x04; a[20] = 0x43; a[21] = 0x43; a[23] = 0x4d; a[24] = 0x85;
+      var vC = signed(0x52);
+      return d.sendReport(id, vA).then(function () { return d.sendReport(id, vC).catch(function () { }); });
+    }
     var mac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
     var vs = [signed(mac ? 0x52 : 0xA2), signed(mac ? 0xA2 : 0x52)];
     var pr = d.sendReport(id, vs[0]);
@@ -11990,18 +12007,20 @@
     var now = performance.now();
     RXL.devs.forEach(function (D) {
       if (!D.ok || D.fail >= 5 || D.busy) return;
-      if (D.kind === "ds4" && D.bt && rxRumbling(D.idx, now)) return;   // Licht-Befehl wuerde sonst die Vibration stoppen
+      if (D.kind === "ds4" && D.bt && !window.__rexyApp && rxRumbling(D.idx, now)) return;   // Licht-Befehl wuerde sonst die Vibration stoppen
+      var rm = (D.rum && now >= D.rum.a && now < D.rum.end) ? D.rum : null;
+      D.rumNow = rm ? [Math.round(rm.w * 255), Math.round(rm.s * 255)] : [0, 0];
       var c, off = !RXL.on;
-      if (off) { if (D.offSent) return; c = [0, 0, 64]; }
+      if (off) { if (D.offSent && D.rumKey === D.rumNow.join(",")) return; c = [0, 0, 64]; }
       else { if (rxlFragile(D)) return; c = rxlColorFor(D) || [45, 45, 45]; }
       var pl = off ? 0 : ([0, 0x04, 0x0A, 0x15, 0x1B][rxlPlNo(D.idx)] || 0);
-      var key = c.join(",") + "|" + pl;
-      if ((key === D.last && now - D.lt < 2500) || now - D.lt < (D.bt ? 90 : 45)) return;
+      var key = c.join(",") + "|" + pl + "|" + (D.rumNow ? D.rumNow.join(",") : "0,0");
+      if ((key === D.last && now - D.lt < 2500) || now - D.lt < (D.bt ? (D.rumNow && D.rumNow[0] + D.rumNow[1] ? 40 : 90) : 45)) return;
       var first = D.kind === "ds" && !D.init;
       D.busy = 1; D.lt = now;
       try { rxlSend(D, c, pl).then(function () { D.busy = 0; D.fail = 0; D.sent++; D.err = ""; }, function (er) { D.busy = 0; D.fail++; D.err = String((er && (er.name + ": " + er.message)) || "Fehler"); }); } catch (e) { D.busy = 0; D.fail++; D.err = String(e && e.message || e); }
       if (!first) D.last = key;
-      D.offSent = off ? 1 : 0;
+      D.offSent = off ? 1 : 0; D.rumKey = D.rumNow.join(",");
     });
   }
   window.__RXL = RXL;
