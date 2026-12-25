@@ -11801,10 +11801,12 @@
     if (off && rxVibUnique(gp)) ids.push(gp.id);
     if (!off || rxVibUnique(gp)) savePref("rexi_novib", JSON.stringify(ids));
   }
+  var _rxRumEnd = {};
+  function rxRumbling(idx, now) { if (idx >= 0) return (_rxRumEnd[idx] || 0) > now; for (var k in _rxRumEnd) if (_rxRumEnd[k] > now) return true; return false; }
   function rxVibFx(va, o) {   // alle Controller-Vibrationen laufen hier durch
     var gp = null; rxVibPads().forEach(function (q) { if (q.vibrationActuator === va) gp = q; });
     if (gp && rxVibOff(gp)) return null;
-    if (gp) _rxVibT[gp.index] = performance.now();
+    if (gp) { _rxVibT[gp.index] = performance.now(); _rxRumEnd[gp.index] = performance.now() + ((o && o.duration) || 200) + ((o && o.startDelay) || 0) + 80; }
     try { return va.playEffect("dual-rumble", o); } catch (e) { return null; }
   }
   window.rxVibFx = rxVibFx;
@@ -11960,7 +11962,7 @@
     var d = D.dev, r = c[0] | 0, g = c[1] | 0, b = c[2] | 0, a, n, id;
     if (D.kind === "ds4") {
       if (!D.bt) { a = new Uint8Array(rxlLen(d, 0x05, 31)); a[0] = 0x02; a[5] = r; a[6] = g; a[7] = b; return d.sendReport(0x05, a); }
-      id = 0x11; n = 77; D.dl = rxlLen(d, 0x11, 77); a = new Uint8Array(n); a[0] = 0xC0; a[2] = 0x06; a[7] = r; a[8] = g; a[9] = b; a[10] = 0; a[11] = 0;
+      id = 0x11; n = 77; D.dl = rxlLen(d, 0x11, 77); a = new Uint8Array(n); a[0] = 0xC0; a[2] = 0x07; a[7] = r; a[8] = g; a[9] = b;
     } else {
       var cm = new Uint8Array(47);
       if (!D.init) { cm[38] = 0x02; cm[41] = 0x02; D.init = 1; }   // Standard-Blau ausblenden, ab dann bestimmt das Spiel die Farbe
@@ -11974,6 +11976,7 @@
       o[n - 4] = crc & 255; o[n - 3] = (crc >>> 8) & 255; o[n - 2] = (crc >>> 16) & 255; o[n - 1] = (crc >>> 24) & 255;
       return o;
     }
+    if (D.kind === "ds4") return d.sendReport(id, signed(0xA2));
     var mac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
     var vs = [signed(mac ? 0x52 : 0xA2), signed(mac ? 0xA2 : 0x52)];
     var pr = d.sendReport(id, vs[0]);
@@ -11987,6 +11990,7 @@
     var now = performance.now();
     RXL.devs.forEach(function (D) {
       if (!D.ok || D.fail >= 5 || D.busy) return;
+      if (D.kind === "ds4" && D.bt && rxRumbling(D.idx, now)) return;   // Licht-Befehl wuerde sonst die Vibration stoppen
       var c, off = !RXL.on;
       if (off) { if (D.offSent) return; c = [0, 0, 64]; }
       else { if (rxlFragile(D)) return; c = rxlColorFor(D) || [45, 45, 45]; }
