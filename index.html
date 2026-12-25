@@ -20003,17 +20003,17 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     if (volcDraw.off == null) volcDraw.off = 0;
     var tt = G.time || 0, gs = (typeof ys === "number" && WD.c.skyG) ? ys + WD.c.skyG : GROUND_Y - cy, P = 3200, sc = e ? .6 : .74, sx = VIEW_W * (.42 + .22 * Math.sin(cx * .00022)) - 500 * sc, y0 = gs - 470 * sc - 40 + volcDraw.off; volcDraw.off += (((G.state === "opening" || G.state === "intro") ? 80 : 0) - volcDraw.off) * .04;   // in Zwischenszenen (Kinobalken, Zoom) etwas tiefer, damit Krater und Fontaene im Bild sind
     if (sx > VIEW_W + 60 || sx < -1000 * sc - 60) return;
-    var c = volcBake(e), ox = sx + 500 * sc, oy = y0 + 66 * sc, i, er = G._eruptT || 0, k = (e && er > 0) ? Math.sin(Math.min(1, er / 220) * Math.PI) : 0; var cm = Math.max(0, Math.min(1, G._volcCalm || 0)); k *= 1 - cm; var kp = k, kb = e ? Math.min(1, G._eruptBig || 0) : 0; k = Math.max(k, kb);   // k: Ausbruchs-Stoss (wackelt + donnert)
+    var c = volcBake(e && !G._volcCool), ox = sx + 500 * sc, oy = y0 + 66 * sc, i, er = G._eruptT || 0, k = (e && er > 0) ? Math.sin(Math.min(1, er / 220) * Math.PI) : 0; var cm = Math.max(0, Math.min(1, G._volcCalm || 0)); k *= 1 - cm; var kp = k, kb = e ? Math.min(1, G._eruptBig || 0) : 0; k = Math.max(k, kb);   // k: Ausbruchs-Stoss (wackelt + donnert)
     ctx.save();
     // Himmelsglut hinter dem Vulkan
-    var sg = ctx.createRadialGradient(ox, oy, 0, ox, oy, e ? 520 : 320); sg.addColorStop(0, e ? "rgba(255,90,30," + ((.36 + .3 * kp + .08 * kb) * (1 - .75 * cm)) + ")" : "rgba(255,120,60,.16)"); sg.addColorStop(1, "rgba(255,60,20,0)"); ctx.fillStyle = sg; ctx.fillRect(ox - 600, oy - 600, 1200, 1200);
+    var sg = ctx.createRadialGradient(ox, oy, 0, ox, oy, (e ? 520 : 320) * (G._volcCool ? .02 : 1)); sg.addColorStop(0, e ? "rgba(255,90,30," + ((.36 + .3 * kp + .08 * kb) * (1 - .75 * cm)) + ")" : "rgba(255,120,60,.16)"); sg.addColorStop(1, "rgba(255,60,20,0)"); ctx.fillStyle = sg; ctx.fillRect(ox - 600, oy - 600, 1200, 1200);
     // Rauchfahne
     var NP = e ? 26 : 16; for (i = 0; i < NP; i++) { var f = ((tt * (e ? .07 : .05) + i / NP) % 1), px = ox + Math.sin(i * 2.1 + tt * .3) * (e ? 20 : 14) + f * f * (e ? 200 : 260), py = oy - 6 - f * (e ? 250 + 110 * k : 240), rr = (e ? 22 : 14) + f * (e ? 140 + 50 * k : 66);
-      var a = e ? (1 - f * .75) * .78 : (1 - f) * .55; var pg = ctx.createRadialGradient(px, py, 0, px, py, rr); pg.addColorStop(0, e ? "rgba(32,22,22," + a + ")" : "rgba(46,40,42," + a + ")"); if (e) pg.addColorStop(.6, "rgba(40,26,24," + a * .7 + ")"); pg.addColorStop(1, "rgba(60,50,50,0)"); ctx.fillStyle = pg; ctx.fillRect(px - rr, py - rr, rr * 2, rr * 2);
-      if (e) { var ug = ctx.createRadialGradient(px, py + rr * .4, 0, px, py + rr * .4, rr * .8); ug.addColorStop(0, "rgba(255,90,30," + a * .35 + ")"); ug.addColorStop(1, "rgba(255,60,10,0)"); ctx.fillStyle = ug; ctx.fillRect(px - rr, py - rr * .4, rr * 2, rr * 1.6); } }
+      var a = e ? (1 - f * .75) * .78 : (1 - f) * .55; var pg = ctx.createRadialGradient(px, py, 0, px, py, rr); pg.addColorStop(0, G._volcCool ? "rgba(120,104,108," + a * .7 + ")" : e ? "rgba(32,22,22," + a + ")" : "rgba(46,40,42," + a + ")"); if (e) pg.addColorStop(.6, G._volcCool ? "rgba(170,156,160," + a * .45 + ")" : "rgba(40,26,24," + a * .7 + ")"); pg.addColorStop(1, "rgba(60,50,50,0)"); ctx.fillStyle = pg; ctx.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+      if (e && !G._volcCool) { var ug = ctx.createRadialGradient(px, py + rr * .4, 0, px, py + rr * .4, rr * .8); ug.addColorStop(0, "rgba(255,90,30," + a * .35 + ")"); ug.addColorStop(1, "rgba(255,60,10,0)"); ctx.fillStyle = ug; ctx.fillRect(px - rr, py - rr * .4, rr * 2, rr * 1.6); } }
     ctx.drawImage(c, sx, y0, 1000 * sc, 470 * sc);
     // Kraterglut live (nicht im gebackenen Bild, sonst schneidet der Bildrand Glut und Rauch gerade ab)
-    var gR = (e ? 150 : 70) * sc, cgl = ctx.createRadialGradient(ox, oy, 0, ox, oy, gR); cgl.addColorStop(0, e ? "rgba(255,230,150,.7)" : "rgba(255,160,80,.5)"); cgl.addColorStop(.3, e ? "rgba(255,110,30,.4)" : "rgba(255,90,30,.12)"); cgl.addColorStop(1, "rgba(255,60,10,0)");
+    var gR = (e && !G._volcCool ? 150 : 70) * sc, cgl = ctx.createRadialGradient(ox, oy, 0, ox, oy, gR); cgl.addColorStop(0, e && !G._volcCool ? "rgba(255,230,150,.7)" : G._volcCool ? "rgba(255,160,80,.18)" : "rgba(255,160,80,.5)"); cgl.addColorStop(.3, e ? "rgba(255,110,30,.4)" : "rgba(255,90,30,.12)"); cgl.addColorStop(1, "rgba(255,60,10,0)");
     ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = cgl; ctx.fillRect(ox - gR, oy - gR, gR * 2, gR * 2); ctx.globalCompositeOperation = "source-over";
     if (e && !REDUCED) {   // Lava-Fontaene
       ctx.globalCompositeOperation = "lighter";
@@ -24830,7 +24830,7 @@ for(var i=0;i<3;i++){c.beginPath();c.moveTo(-rx*.5,ry*(.2+i*.2));c.quadraticCurv
 c.restore();
 leg2(c,hxN,hipY,tn[0],tn[1],sp.l1,sp.l2,-1,sp.lw,col,sp.toe);
 if(o.xmas){if(o.xmas===2)xmasCoat(c,bcx,bcy,rx,ry,tilt);xmasLights(c,B,rx,ry,t,o.xmas===2);}
-var sh0=B(rx*.7,ry*.12),aa=sp.armA+(o.slz?0:Math.sin(t*3)*.12)+o.flail*Math.sin(t*o.ff*1.1)*.8+o.roar*-.5;
+var sh0=B(rx*.7,ry*.12),aa=sp.armA+(o.slz?0:Math.sin(t*3)*.12)+o.flail*Math.sin(t*o.ff*1.1)*.8+o.roar*-.5+(o.armX||0);
 var el1=[sh0[0]+Math.cos(aa)*sp.al1,sh0[1]+Math.sin(aa)*sp.al1],aa2=aa+.9,hd=[el1[0]+Math.cos(aa2)*sp.al2,el1[1]+Math.sin(aa2)*sp.al2];
 grp(c,[cp(sh0,el1,sp.armW),cp(el1,hd,sp.armW*.85)],acc);
 if(o.xmas===2){c.save();c.lineCap="round";c.strokeStyle="#8E1A1F";c.lineWidth=sp.armW+2.6;c.beginPath();c.moveTo(sh0[0],sh0[1]);c.lineTo(el1[0],el1[1]);c.stroke();c.strokeStyle="#D8302E";c.lineWidth=sp.armW+.8;c.beginPath();c.moveTo(sh0[0],sh0[1]);c.lineTo(el1[0],el1[1]);c.stroke();
@@ -25036,6 +25036,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     if (_rxFail > 5 || !RX) return false;
     var t = G.time, o = RX.pose("run", t);
     o.p = t * 12 + (f.homeX || 0); o.S = 11; o.L = 8; o.bob = 2.2; o.lean = 0.12; o.mood = "angry"; o.mo = 0.6;
+    if (f._cnPose) { o = RX.pose(f._cnPose, t); o.mood = "angry"; o.mo = f._cnMo || 0.25; o.lean = f._cnLean || 0.18; if (f._cnRo) { o.roar = f._cnRo; o.up = f._cnRo; o.mo = Math.max(o.mo, f._cnRo); } if (f._cnYo) o.yoff = (o.yoff || 0) + f._cnYo; if (f._cnUp) o.up = f._cnUp; }
     if (f.indo && f.lungeT > 0) { o.lean = 0.32; o.roar = 0.6; o.mo = 1; }
     var _bk = 0, _lg = 0, _pp = G.player;
     if (_pp && !_pp.dead && !_pp.ghost && G.state === "play") {
@@ -25354,6 +25355,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
         }
         if (id === "jesus") o.up = 0.5 * (o.neckDown || 0);
       }
+      if (p._cnMo != null) { o.mo = p._cnMo; o.mood = p._cnMo > 0.45 ? "talk" : "happy"; if (p._cnUp) o.up = p._cnUp; if (p._cnNd) o.neckDown = p._cnNd; if (p._cnLean) o.lean = (o.lean || 0) + p._cnLean; if (p._cnRo) o.roar = p._cnRo; if (p._cnArm) o.armX = p._cnArm; if (p._cnRot) o.rot = (o.rot || 0) + p._cnRot; if (p._cnTuck) o.tuck = p._cnTuck; o.yoff = (o.yoff || 0) + (p._cnYo || 0); }
       if (p._rxRoar > 0) {
         var rr0 = p._rxRoar / 34; p._rxRoar--;
         o.roar = rr0; o.mo = 1; o.up = 1; if (rr0 > 0.3) o.mood = "angry";
@@ -25380,7 +25382,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
         else { o.roar = sn * 0.85; o.mo = sn; o.lean = -0.05 * sn; }
       } else if (ic > 230 && ic < 330) { o.lean = 0.05 * Math.sin(Math.PI * (ic - 230) / 100); o.tail += Math.sin(t * 6) * 0.1; }
     }
-    if (!ko && rxIsSpeaker(p)) {
+    if (!ko && p._cnMo == null && rxIsSpeaker(p)) {
       var tf = Math.abs(Math.sin(t * 9));
       if (o.mood === "happy" || o.mood === "talk") { o.mood = "talk"; o.tk = 1; o.mo = 0.1 + 0.9 * tf; }
       if (G.state === "outro" && !p._remote) { o.p = 0; o.S = 0; o.L = 0; o.bob = 0; o.tail = 0; o.lean = 0.02; o.yoff = (o.yoff || 0) - tf * 0.5; }
@@ -25586,7 +25588,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     if (down && G.outro && (G.outro.phase === "talk" || G.outro.phase === "leave") && !rxEntIs(s)) { o.mood = "scared"; o.eye = "o"; o.eyeS = 0.92; o.mo = 0.15; o.stars = 1; }
     if (down && rxEntIs(s)) { var tfd = Math.abs(Math.sin(t * 9)); o.mood = "talk"; o.tk = 1; o.mo = 0.1 + 0.9 * tfd; o.stars = 1; o.eye = "o"; o.eyeS = 0.92; }
     if (!down && rxEntIs(s)) { var tfb = Math.abs(Math.sin(t * 9)); o.mood = "talk"; o.tk = 1; o.mo = 0.1 + 0.9 * tfb; o.yoff = -tfb * 0.8; o.roar = Math.max(o.roar, 0.3 * tfb); if (ph === "stalk" && G.outro && G.outro.phase === "talk") { o = RX.pose("stand", t); o.mood = "talk"; o.tk = 1; o.mo = 0.1 + 0.9 * tfb; o.yoff = -tfb * 0.8; o.roar = 0.3 * tfb; o.lean = 0.03; } }
-    if (s._cnRoar > 0) { o.roar = 1; o.up = 1; o.mo = Math.max(o.mo || 0, s._cnRoar); o.mood = "angry"; o.lean = (o.lean || 0) - 0.1 * Math.min(1, s._cnRoar); }
+    if (s._cnRoar > 0) { o.roar = Math.min(1, s._cnRoar); o.up = Math.min(1, s._cnRoar * 1.2); o.mo = Math.max(o.mo || 0, s._cnRoar); o.mood = "angry"; o.lean = (o.lean || 0) - 0.1 * Math.min(1, s._cnRoar); }
     var _bfT = s.facing || 1; if (s._rxFc == null) s._rxFc = _bfT;
     var _bfd = _bfT - s._rxFc; s._rxFc += _bfd * 0.15; if (Math.abs(_bfT - s._rxFc) < 0.04) s._rxFc = _bfT;
     var _bturn = Math.min(1, Math.abs(_bfT - s._rxFc) / 2);
@@ -26895,6 +26897,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     var saveP = G.player;
     G.player = { x: o.x, y: -48, w: 42, h: 48, facing: face, char: o.species, blink: o.blink || 0, run: o.run, vx: mv ? 2 : 0, onGround: !(lift > 2), rage: 0, koT: 0, dead: false, ghost: false, out: false, swing: 0, invuln: 0, _remote: false, _who: "ally", _ent: o,
       _tint: o.hero ? (typeof myColor === "function" ? myColor() : null) : (COMPANION_TINT[o.species] || COMPANION_TINT.rex) };
+    if (o._cn) for (var _cq in o._cn) G.player[_cq] = o._cn[_cq];
     ctx.save(); ctx.translate(sx, gy - (lift || 0)); ctx.scale(s, s); ctx.translate(-(o.x + 21), 0);
     try { drawChar(); } catch (e) { }
     ctx.restore(); G.player = saveP;
@@ -27302,6 +27305,21 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     }
     ctx.restore();
   }
+  function cnCrumbs(M, e, kd, i) { if (e < 0 || e > 60) return; var cc = { meat: "#8a4a2a", bread: "#d9b06a", leaf: "#7fae46" }[kd] || "#8a4a2a";
+    for (var b2 = 0; b2 < 4; b2++) { var be = e - b2 * 14; if (be < 0 || be > 20) continue; for (var q2 = 0; q2 < 3; q2++) { var vx = (W1E.hh(i * 13 + b2 * 4 + q2, 51) - .5) * 1.4, py = M[1] + 5 + be * be * .07, pxx = M[0] + vx * be * 1.4; ctx.globalAlpha = Math.max(0, 1 - be / 20); ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(pxx, py, 1.5, 0, 7); ctx.fill(); } }
+    ctx.globalAlpha = 1; }
+  function cnMouth(sp, s) {   // Maulposition (relativ zu Fuesse-Mitte, Blick nach rechts) einmal aus der echten Figur vermessen
+    var k = sp + "@" + s.toFixed(3); CN.mouth = CN.mouth || {}; if (CN.mouth[k]) return CN.mouth[k];
+    var W = 420, H = 360, X = 200, GY = 320, cv2 = document.createElement("canvas"); cv2.width = W; cv2.height = H; var g2 = cv2.getContext("2d"), sv = ctx, r = [30 * s, -45 * s];
+    try { ctx = g2; giDino({ species: sp, x: 0, hero: sp === "rex" }, X, GY, s, 1, false, 0); } catch (e) { } finally { ctx = sv; }
+    try { var d = g2.getImageData(0, 0, W, H).data, top = H, bot = 0, rows = [];
+      for (var y = 0; y < H; y++) { var mx = -1; for (var x = W - 1; x >= 0; x--) if (d[(y * W + x) * 4 + 3] > 120) { mx = x; break; } rows.push(mx); if (mx >= 0) { if (y < top) top = y; bot = y; } }
+      if (bot > top) {
+        if (sp === "jesus") { var yh = Math.round(top + (bot - top) * .12), xs = 0, n = 0; for (var x2 = 0; x2 < W; x2++) if (d[(yh * W + x2) * 4 + 3] > 120) { xs += x2; n++; } r = [(n ? xs / n : X) - X + 4 * s, yh - GY]; }
+        else { var lim = sp === "anky" ? bot : top + (bot - top) * .55, best = -1, by = top, y2; for (y2 = top; y2 <= lim; y2++) if (rows[y2] > best) { best = rows[y2]; by = y2; } var y3 = by; while (y3 + 1 <= lim && rows[y3 + 1] >= best - 1) y3++; r = [best - X - 5 * s, (by + y3) / 2 - GY + 3 * s]; }
+      } } catch (e) { }
+    return (CN.mouth[k] = r);
+  }
   function cnLeaf(x, y, w, h, rot, col) {   // grosses Blatt als Unterlage (mit Mittelrippe, weichem Licht)
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot || 0);
     var g = ctx.createLinearGradient(0, -h, 0, h); g.addColorStop(0, col ? col[0] : "#6f9a3c"); g.addColorStop(1, col ? col[1] : "#3c5f22");
@@ -27381,7 +27399,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   function cnUse(g, i, list) { if (!g._cnAll) return 0; var k = (g.out ? "o" : "i") + i; if (CN.use[k + "f"] !== g) { CN.use[k] = LVX.nocine ? 0 : cnPick(list); CN.use[k + "f"] = g; } return CN.use[k]; }   // Welt je Schnitt einmal festlegen (kein Wechsel mitten im Bild)
 
   // Bevor der Film startet: fehlende Welten fertig backen (schwarzes Bild, Stimme wartet) - so springt nie ein Schnitt zur alten Grafik
-  function cnNeed(g) { return g.out ? [1, 4, 9] : [1, 2, 5, 9]; }
+  function cnNeed(g) { return g.out ? [1, 9] : [1, 2, 5, 9]; }
   function cnHold(g) {
     if (g._cnOk) return false;
     var list = cnNeed(g), left = list.filter(function (n) { var W = cnW(n); return W && !W.ok && !W.off && W.E; }), peers = 0;
@@ -27438,7 +27456,10 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
         "@keyframes clRise{0%{transform:translate3d(0,0,0);opacity:0}12%{opacity:.85}80%{opacity:.5}100%{transform:translate3d(var(--dx),-108vh,0);opacity:0}}" +
         "@keyframes clBreathe{0%,100%{transform:translate(-50%,-50%) scale(.92);opacity:.65}50%{transform:translate(-50%,-50%) scale(1.06);opacity:1}}" +
         "@keyframes clShimmer{0%{transform:translateX(-110%)}100%{transform:translateX(280%)}}@keyframes clHop{0%,100%{transform:translateY(0)}40%{transform:translateY(-9px)}}" +
-        "@media (prefers-reduced-motion:reduce){#cnLoad .cl-d,#cnLoad .cl-halo,#cnLoad .cl-sh,#cnLoad .cl-dino i{animation:none}}";
+        "@media (prefers-reduced-motion:reduce){#cnLoad .cl-d,#cnLoad .cl-halo,#cnLoad .cl-sh,#cnLoad .cl-dino i{animation:none}}" +
+        "#cnLoad{background:#000!important}#cnLoad .cl-d,#cnLoad .cl-halo,#cnLoad .cl-k,#cnLoad .cl-t,#cnLoad .cl-dino{display:none!important}" +   // schlicht: nur Schwarz, Text und duenner Balken
+        "#cnLoad .cl-c{gap:14px}#cnLoad .cl-bar{width:min(36vw,220px);height:3px;margin-top:0;background:rgba(255,255,255,.1)}#cnLoad .cl-fill{background:rgba(255,255,255,.85);box-shadow:none}#cnLoad .cl-sh{background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent)}" +
+        "#cnLoad .cl-s{font-weight:500;font-size:clamp(12px,1.6vw,14px);letter-spacing:.06em;color:rgba(255,255,255,.6)}";
       document.head.appendChild(st);
       el = document.createElement("div"); el.id = "cnLoad"; el.setAttribute("aria-live", "polite");
       var dots = ""; for (var i = 0; i < 34; i++) { var h1 = W1E.hh(i, 901), h2 = W1E.hh(i, 907), sz = (2 + h2 * 4).toFixed(1); dots += '<span class="cl-d" style="left:' + (4 + 92 * W1E.hh(i, 913)).toFixed(1) + '%;width:' + sz + 'px;height:' + sz + 'px;--dx:' + Math.round((h1 - .5) * 120) + 'px;animation-duration:' + (5 + h2 * 6).toFixed(2) + 's;animation-delay:-' + (h1 * 10).toFixed(2) + 's"></span>'; }
@@ -27470,7 +27491,6 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     };
     cnBg(c); CN.sky = null;
     cnOn(c); cnGround(c, 3, .62);
-    var C = WD.c; if (C.gshroom) { ctx.save(); for (var i = Math.floor((c.cx - 300) / 140); i <= Math.floor((c.cx + VIEW_W + 300) / 140); i++) { var gx = i * 140 + W1E.hh(i, 77) * 80, s = .8 + W1E.hh(i, 79) * .5; ctx.drawImage(C.gshroom, gx - 25 * s, GROUND_Y - 27 * s, 50 * s, 30 * s); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .6 + .3 * Math.sin(t * 1.6 + i); ctx.drawImage(C.gglow, gx - 64 * s, GROUND_Y - 80 * s, 128 * s, 128 * s); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; } ctx.restore(); }
     cnOff();
     cnGrade("rgba(105,125,200,1)", "rgba(80,96,165,1)", "multiply");
     cnGrade("rgba(120,150,255,.14)", "rgba(20,30,60,0)", "screen", 0, VIEW_H * .7);
@@ -27534,34 +27554,50 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     if (f > 130 && f < 330) cnBubbleAt(c, "Das Fleisch gehört MIR!", sx0 - 70, ry - 185, Math.min(1, (f - 130) / 10) * Math.min(1, (330 - f) / 12), "#7A1E10");
     giCapAt([[10, 122, "Bis eines Tages ein Schatten über den Sumpf fiel."], [135, 290, "Spinosaurus. Er wollte alles. Und er wollte es allein."], [305, 415, (GI_HERO_TX[g.hero] || GI_HERO_TX.rex)[2]]], f, bar);
   }
-  function cnI3(g, f, d, bar) {   // Gewitternacht: der Indominus auf der Klippe, Langi im Kaefig, nur die Blitze zeigen alles
-    var t = G.time, X = 8000, push = cnE((f - 380) / 340), cl = X + 250, ch = GROUND_Y - 92, lx = X - 60;
-    var c0 = cnCam(X + 40, VIEW_H * .8, 1.15), lp = cnS(c0, lx, GROUND_Y - 60);
-    var c = cnCam(X + 40 + Math.sin(f * .004) * 20, VIEW_H * .8, cnL(1.15, 1.34, push), cnL(VIEW_W / 2, lp[0], push * .5), VIEW_H * .8, .3);
+  function cnI3(g, f, d, bar) {   // Gewitternacht: der Indominus auf der Klippe brüllt in den Sturm, Raptoren lauern, Langi im Kaefig
+    var t = G.time, X = 8000, cl = X + 250, ch = GROUND_Y - 92, lx = X - 60, cl01 = function (v) { return Math.max(0, Math.min(1, v)); };
+    var R1 = f < 196 ? 0 : f < 214 ? cnE((f - 196) / 18) : f < 268 ? 1 : cl01(1 - (f - 268) / 26), R2 = f < 560 ? 0 : f < 574 ? cnE((f - 560) / 14) * .85 : f < 612 ? .85 : cl01(.85 * (1 - (f - 612) / 20)), roar = Math.max(R1, R2);
+    var XF = [34, 92, 168, 200, 212, 224, 250, 300, 360, 430, 470, 520, 566, 580, 640], xf = 0, xb = -1;   // eigene Blitze: Doppelschlaege, beim Bruellen ein Gewitter-Stakkato
+    XF.forEach(function (q, k) { var e = f - q; if (e >= 0 && e < 40) { var v = Math.exp(-e / 5) * (k % 3 === 1 ? .7 : 1); if (v > xf) { xf = v; xb = k; } } });
+    var FL = Math.max(g.fl, xf), shk = REDUCED ? 0 : roar * 5 + xf * 2.5, sx0 = Math.sin(t * 53) * shk, sy0 = Math.cos(t * 41) * shk * .7;
+    var c0 = cnCam(X + 40, VIEW_H * .8, 1.15), lp = cnS(c0, lx, GROUND_Y - 60), ip = cnS(c0, cl + 70, ch - 70);
+    var pI = cnE(cl01((f - 130) / 110)) * (1 - cnE(cl01((f - 300) / 90))), push = cnE(cl01((f - 380) / 300));   // erst ran an den Indominus, dann rueber zu Langi
+    var z = 1.15 + .32 * pI + .19 * push, ax = cnL(cnL(VIEW_W / 2, ip[0], pI * .7), lp[0], push * .5), ay = cnL(VIEW_H * .8, ip[1], pI * .45);
+    var c = cnCam(X + 40 + Math.sin(f * .004) * 20, VIEW_H * .8, z, ax, ay, .3);
     G._lightT = g.fl * 12; G._lightCd = Math.floor(f / 140);
-    CN.sky = null;
-    cnBg(c);
+    ctx.save(); ctx.translate(sx0, sy0);
+    CN.sky = function (cx, cy, ys, ph) { if (!ph) return;   // Blitze hinter dem Wald, Wolken leuchten mit
+      if (FL > .05) { var cg = ctx.createRadialGradient(VIEW_W * (.2 + .6 * W1E.hh(Math.max(0, xb), 71)), VIEW_H * .1, 10, VIEW_W * .5, VIEW_H * .2, VIEW_W * .8); cg.addColorStop(0, "rgba(200,215,255," + (FL * .5).toFixed(3) + ")"); cg.addColorStop(1, "rgba(160,180,255,0)"); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = cg; ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 3, VIEW_H * 3); ctx.restore(); }
+      if (g.fl > .25 && g.bolt) ouBolt(g.bolt.x, -40, VIEW_H * .62, g.bolt.s, Math.min(1, g.fl));
+      if (xf > .3 && xb >= 0) ouBolt(VIEW_W * (.08 + .84 * W1E.hh(xb, 71)), -40, VIEW_H * (.5 + .15 * W1E.hh(xb, 73)), xb * 17 + 5, Math.min(1, xf));
+    };
+    cnBg(c); CN.sky = null;
     cnOn(c); cnGround(c, 41, .45, function (x) { return x > cl - 220 && x < cl + 280; });
     var RP = cnRock(cl + 30, ch, 520, 96, 14, "rgba(170,190,255,.18)", "rgba(170,190,255,.4)");
     var L = w1ChrBegin("cn");
-    giBoss("indom", cl + 70, cnTopAt(RP, cl + 70, 50) + 6, 1.45, -1, f > 380 ? "intro" : "idle", t);
-    [[cl - 90, 1.05, .3], [cl + 210, .95, 1.6]].forEach(function (R) { var ry = cnTopAt(RP, R[0], 24) + 3; try { drawRaptor({ type: "raptor", x: R[0] - 19, y: ry - 30, w: 38, h: 30, dir: -1, homeX: R[0], alive: true, t: R[2], indo: true, lungeT: 0 }, R[0]); } catch (e) { giRaptor(R[0], ry, R[1], -1, t + R[2]); } });
+    giBoss("indom", cl + 70, cnTopAt(RP, cl + 70, 50) + 6, 1.45, -1, "idle", t, { _cnRoar: roar * 1.15 });
+    [[cl - 90, .3], [cl + 210, 1.6]].forEach(function (R, n) {   // Raptoren lauern geduckt, wippen, schauen sich um und fauchen mit
+      var ry = cnTopAt(RP, R[0], 24) + 3, look = Math.sin(t * .9 + R[1] * 3), hiss = Math.max(roar * .8, Math.max(0, Math.sin(t * .7 + R[1] * 5) - .85) * 4);
+      try { drawRaptor({ type: "raptor", x: R[0] - 19, y: ry - 30, w: 38, h: 30, dir: -1, homeX: R[0], alive: true, t: R[1], indo: true, lungeT: 0, _cnPose: "stand", _cnLean: .22 + .06 * look, _cnMo: .2, _cnRo: Math.min(.8, hiss), _cnYo: Math.abs(Math.sin(t * 2.2 + R[1])) * 1.2 }, R[0]); } catch (e) { giRaptor(R[0], ry, 1, -1, t + R[1]); }
+    });
     if (f > 430) { ctx.save(); ctx.globalAlpha = Math.min(1, (f - 430) / 40); try { drawCutNpc({ type: "langi", x: lx - 30, y: GROUND_Y - 96, w: 60, h: 96, t: f, caged: true, cry: 1, facing: 1 }); } catch (e) { } ctx.restore(); }
     cnHero(g, X - 300, GROUND_Y + 3, 1, 1, false, 0);
-    var FLc = Math.min(1, g.fl * 1.4);
-    cnChrEnd(L, { relight: { map: [[0, "rgb(" + Math.round(228 + 27 * FLc) + "," + Math.round(232 + 23 * FLc) + ",252)"], [.55, "rgb(" + Math.round(168 + 70 * FLc) + "," + Math.round(176 + 66 * FLc) + "," + Math.round(214 + 30 * FLc) + ")"], [1, "rgb(" + Math.round(118 + 90 * FLc) + "," + Math.round(126 + 90 * FLc) + "," + Math.round(170 + 60 * FLc) + ")"]], x: VIEW_W * .88, y: -VIEW_H * .1, r: VIEW_W * 1.15, col: "170,190,255", a: 0 }, rim: "200,220,255", rimA: .55 + .3 * FLc, z: c.z });   // Mondlicht von oben rechts, Blitz hellt auf (ohne Ueberblenden)
+    var FLc = Math.min(1, FL * 1.4);
+    cnChrEnd(L, { relight: { map: [[0, "rgb(" + Math.round(228 + 27 * FLc) + "," + Math.round(232 + 23 * FLc) + ",252)"], [.55, "rgb(" + Math.round(168 + 70 * FLc) + "," + Math.round(176 + 66 * FLc) + "," + Math.round(214 + 30 * FLc) + ")"], [1, "rgb(" + Math.round(118 + 90 * FLc) + "," + Math.round(126 + 90 * FLc) + "," + Math.round(170 + 60 * FLc) + ")"]], x: VIEW_W * .88, y: -VIEW_H * .1, r: VIEW_W * 1.15, col: "200,215,255", a: .08 + .25 * FLc }, rim: "190,210,255", rimA: .45 + .5 * FLc, z: c.z });
+    if (roar > .05) { var hp = cnS(c, cl + 70 - 60, ch - 70); ctx.save(); ctx.globalCompositeOperation = "lighter"; for (var w = 0; w < 3; w++) { var ph2 = ((f * .045 + w / 3) % 1), rr = 30 + ph2 * 220; ctx.strokeStyle = "rgba(200,215,255," + (roar * .22 * (1 - ph2)).toFixed(3) + ")"; ctx.lineWidth = 3 * (1 - ph2) + .5; ctx.beginPath(); ctx.arc(hp[0], hp[1], rr * c.z * .5, Math.PI * .6, Math.PI * 1.4); ctx.stroke(); } ctx.restore(); }   // Bruell-Schallwellen
     cnOff();
     cnGrade("rgba(92,112,182,1)", "rgba(42,52,104,1)", "multiply");   // Umgebung: kuehle Nacht mit Kontrast
     var mg = ctx.createRadialGradient(VIEW_W * .85, VIEW_H * .08, 10, VIEW_W * .85, VIEW_H * .08, VIEW_W * .7); mg.addColorStop(0, "rgba(160,185,255,.16)"); mg.addColorStop(1, "rgba(160,185,255,0)"); ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = mg; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
-    if (f < 60) { ctx.fillStyle = "rgba(2,3,10," + (.6 * (1 - f / 60)).toFixed(3) + ")"; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40); }
-    if (g.fl > .05) { ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = "rgba(170,190,255," + (g.fl * .28).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore(); }
+    if (FL > .05) { ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = "rgba(170,190,255," + (FL * .32).toFixed(3) + ")"; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40); ctx.restore(); }
     cnFog(c.gy - 4, 34, "110,130,180", .1, t, 14);
-    cnRain(t, 260, 1.1, c.gy, .9, null, g.fl);
-    cnBloom(.25); cnVig(.5, "0,2,10"); cnGrain(.09);
+    cnRain(t, 280, 1.2 + roar * .4, c.gy, .9, null, FL);
+    ctx.restore();
+    if (f < 60) { ctx.fillStyle = "rgba(2,3,10," + (.6 * (1 - f / 60)).toFixed(3) + ")"; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40); }
+    cnBloom(.25 + .15 * FL); cnVig(.5 + .15 * pI, "0,2,10"); cnGrain(.09);
     if (f > 450 && f < 640) cnBubbleAt(c, "Hilfe! Holt mich hier raus!", lx, GROUND_Y - 170, Math.min(1, (f - 450) / 10) * Math.min(1, (640 - f) / 12), "#2B3F78");
     giCapAt([[18, 135, "Und als wäre das nicht genug ..."], [148, 280, "... kroch mit der Nacht ein zweiter Schatten heran: der Indominus Rex."], [288, 505, "Er nahm sich, was er wollte. Und diesmal war es Langi."], [562, 680, "Seitdem fehlt von Langi jede Spur."]], f, bar);
   }
-  function cnBgVolc(c, drop, sky) {   // Blick auf den Vulkan: Himmel, Vulkan, davor nur ein niedriger Waldsaum (keine Staemme vor dem Berg)
+  function cnBgVolc(c, drop, sky, after) {   // Blick auf den Vulkan: Himmel, Vulkan, davor nur ein niedriger Waldsaum (keine Staemme vor dem Berg)
     var C = WD.c, zb = 1 + (c.z - 1) * c.bk, gs = GROUND_Y - c.cy;
     ctx.save(); ctx.translate(c.ax, c.ay); ctx.scale(zb, zb); ctx.translate(-c.ax, -c.ay);
     cxCache = c.cx; cyCache = c.cy;
@@ -27570,21 +27606,70 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       var ys = w1Layer(C.sky, C.skyW, C.skyG, 1, c.cx, gs, .04, .12);
       if (sky) sky(ys);
       volcDraw(c.cx, c.cy, true, ys);
-      var yf = w1Layer(C.far, C.farW, C.farG, 1, c.cx, gs + drop, .18, .3);
-      w1Floor(yf + C.farG, WD.p.farB, 50, 60);
+      var gsv = (typeof ys === "number" && C.skyG) ? ys + C.skyG : GROUND_Y - c.cy, scv = .6, sxv = VIEW_W * (.42 + .22 * Math.sin(c.cx * .00022)) - 500 * scv, oyv = gsv - 470 * scv - 40 + (volcDraw.off || 0) + 66 * scv;
+      CN.crater = [c.ax + (sxv + 500 * scv - c.ax) * zb, c.ay + (oyv - c.ay) * zb, zb, c.ay + (gsv - c.ay) * zb];
+      if (after) after();
+      if (drop != null) { var yf = w1Layer(C.far, C.farW, C.farG, 1, c.cx, gs + drop, .18, .3); w1Floor(yf + C.farG, WD.p.farB, 50, 60); }
     } catch (e) { cnErr("cnBgVolc " + e.message); }
     ctx.restore();
   }
-  function cnI4(g, f, d, bar) {   // tief im Berg grollt es: die Kamera faehrt an den Vulkan heran, dann bricht er aus
-    var t = G.time, u = cnE(f / d), er = f > 250 ? Math.min(1, (f - 250) / 60) : 0;
+  function cnRidge(y, amp, seed, col, tw) {   // scharfe Wald-/Felssilhouette (Bildschirm-Koordinaten)
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-20, VIEW_H + 20); ctx.lineTo(-20, y);
+    for (var x = -20; x <= VIEW_W + 20; x += 6) { var h = Math.sin(x * .011 + seed) * amp * .5 + Math.sin(x * .031 + seed * 2) * amp * .25, tr = tw ? Math.pow(Math.abs(Math.sin(x * .09 + seed * 3)), 6) * tw * (W1E.hh(Math.floor(x / 22), seed) + .3) : 0; ctx.lineTo(x, y - h - tr); }
+    ctx.lineTo(VIEW_W + 20, VIEW_H + 20); ctx.closePath(); ctx.fill();
+  }
+  function cnPlume(cx, cy, z, t, grow, lit, seed) {   // Aschesaeule aus aufsteigenden, wachsenden Rauchballen (unten gluehend, oben dunkel, Wind nach rechts)
+    var N = 72, H = VIEW_H * .95, arr = [];
+    for (var i = 0; i < N; i++) { var h1 = W1E.hh(i, seed), h2 = W1E.hh(i, seed + 3), a = (t * .09 + h1) % 1; if (a > grow) continue; arr.push([a, h1, h2, i]); }
+    arr.sort(function (p, q) { return q[0] - p[0]; });
+    arr.forEach(function (P) { var a = P[0], h1 = P[1], h2 = P[2], yy = cy - a * H * (.8 + .3 * h2), xx = cx + (h1 - .5) * (30 + a * 260) * z + a * a * 140 * z + Math.sin(t * .7 + P[3]) * 10 * z, r = (28 + a * 200) * z * (.75 + .4 * h2);
+      var L2 = lit * Math.pow(1 - a, 2.2), al = Math.min(1, a * 10) * (1 - Math.pow(a, 3) * .6);
+      var lg = ctx.createRadialGradient(xx, yy + r * .2, 0, xx, yy, r);
+      lg.addColorStop(0, "rgba(" + Math.round(60 + 150 * L2) + "," + Math.round(46 + 64 * L2) + "," + Math.round(44 + 22 * L2) + "," + (.95 * al).toFixed(3) + ")");
+      lg.addColorStop(.55, "rgba(" + Math.round(42 + 90 * L2) + "," + Math.round(34 + 34 * L2) + "," + Math.round(36 + 10 * L2) + "," + (.8 * al).toFixed(3) + ")");
+      lg.addColorStop(1, "rgba(30,24,26,0)"); ctx.fillStyle = lg; ctx.beginPath(); ctx.arc(xx, yy, r, 0, 7); ctx.fill(); });
+  }
+  function cnFountain(cx, cy, z, t, k, seed) {   // Lavafontaene: gluehende Brocken in Parabeln mit Bewegungsunschaerfe
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+    for (var i = 0; i < 110; i++) { var h1 = W1E.hh(i, seed), h2 = W1E.hh(i, seed + 1), h3 = W1E.hh(i, seed + 2), life = 1.3 + h3 * 1.2, a = ((t + h1 * 9) % life) / life;
+      var vx = (h2 - .5) * 330 * z, vy = -(260 + h1 * 380) * z * (.55 + .45 * k), tt = a * life, gg = 420 * z, x = cx + vx * tt, y = cy + vy * tt + gg * tt * tt, x2 = cx + vx * (tt - .025), y2 = cy + vy * (tt - .025) + gg * (tt - .025) * (tt - .025);
+      var heat = 1 - a, r = (1.2 + h3 * 2.6) * z; ctx.strokeStyle = "rgba(255," + Math.round(120 + 130 * heat) + "," + Math.round(40 + 160 * heat * heat) + "," + (k * (.35 + .65 * heat)).toFixed(3) + ")"; ctx.lineWidth = r; ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke(); }
+    ctx.restore();
+  }
+  function cnI4(g, f, d, bar) {   // tief im Berg grollt es: Nacht, Aschewolken, die Kamera faehrt heran - dann bricht er gewaltig aus
+    var t = G.time, u = cnE(f / d), er = f > 250 ? Math.min(1, (f - 250) / 40) : 0, ek = f > 250 ? f - 250 : -1, rumble = f > 150 && f < 250 ? (f - 150) / 100 : 0;
     G._volcCalm = 1 - er; G._eruptBig = er * 1.1; G._eruptT = f > 250 ? Math.min(110, 20 + (f - 250) * 1.4) : 0;
-    var c = cnCam(1696 + VIEW_W / 2, VIEW_H * .92, cnL(1, 1.3, u), VIEW_W * .5, VIEW_H * .3, 1);
-    cnBgVolc(c, 240, function (ys) { cnGrade("rgba(20,6,10,.55)", "rgba(80,20,14,0)", "source-over", 0, VIEW_H * .6); giStars(t, 50, .5 * (1 - er)); });
-    cnGrade("rgba(255,110,50," + (.08 + .14 * er).toFixed(3) + ")", "rgba(40,6,6,.3)", "soft-light");
-    if (er > 0) { var gl = ctx.createRadialGradient(VIEW_W / 2, VIEW_H * .3, 10, VIEW_W / 2, VIEW_H * .3, VIEW_H); gl.addColorStop(0, "rgba(255,170,80," + (.16 * er).toFixed(3) + ")"); gl.addColorStop(1, "rgba(255,80,30,0)"); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = gl; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore(); }
-    cnMotes(Math.round(10 + 40 * er), 331, "#ff9a40", .8, 4 + 3 * er, .4 + er, VIEW_H * .05, VIEW_H, t, 1 + 3 * er);
-    cnFog(VIEW_H * .8, 60, "60,24,18", .35, t, 7);
-    cnBloom(.45 + .3 * er); cnVig(.5, "20,2,0"); cnGrain(.11);
+    var shk = REDUCED ? 0 : (rumble * 2.5 + (ek >= 0 ? 10 * Math.exp(-ek / 25) + 2.2 * er : 0)), ox = Math.sin(t * 47) * shk, oy = Math.cos(t * 39) * shk * .7;
+    ctx.save(); ctx.translate(ox, oy);
+    var c = cnCam(1696 + VIEW_W / 2, VIEW_H * .95, cnL(.95, 1.12, u) + (ek >= 0 ? .04 * cnE(Math.min(1, ek / 160)) : 0), VIEW_W * .5, VIEW_H * .5, 1);
+    var pulse = .5 + .5 * Math.sin(t * 2.2), cr = CN.crater || [VIEW_W / 2, VIEW_H * .3, 1, VIEW_H * .8];
+    var DY = VIEW_H * .2; ctx.save(); ctx.translate(0, DY);   // Vulkan tiefer ins Bild: Platz fuer die Aschesaeule
+    cnBgVolc(c, null, function (ys) {
+      giSky([[0, "#05040a"], [.5, "#120a14"], [.8, "#2a1014"], [1, "#4a1a12"]]); ctx.fillStyle = "#05040a"; ctx.fillRect(-60, -VIEW_H, VIEW_W + 120, VIEW_H); giStars(t, 70, .6 * (1 - er));
+      for (var k = 0; k < 7; k++) { var cx2 = ((k * 260 + t * (6 + k)) % (VIEW_W + 500)) - 250, cy2 = VIEW_H * (.1 + (k % 3) * .06), rr = 160 + (k % 4) * 50, L = (.25 + .2 * rumble * pulse + .75 * er);   // Wolkendecke, von unten angeglueht
+        var cg = ctx.createRadialGradient(cx2, cy2 + rr * .35, rr * .1, cx2, cy2, rr); cg.addColorStop(0, "rgba(" + Math.round(60 + 140 * L) + "," + Math.round(28 + 50 * L) + ",24,.75)"); cg.addColorStop(1, "rgba(20,12,16,0)"); ctx.fillStyle = cg; ctx.fillRect(cx2 - rr, cy2 - rr, rr * 2, rr * 2); }
+    });
+    ctx.restore();
+    if (CN.crater) cr = [CN.crater[0], CN.crater[1] + DY, CN.crater[2], CN.crater[3] + DY];
+    var dk = ctx.createLinearGradient(0, 0, 0, cr[1] + 40); dk.addColorStop(0, "rgb(55,40,58)"); dk.addColorStop(.6, "rgb(140,110,120)"); dk.addColorStop(1, "rgb(255,255,255)"); ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = dk; ctx.fillRect(-20, -20, VIEW_W + 40, cr[1] + 60); ctx.restore();   // Himmel oben dunkel: Kontrast fuer die Aschesaeule
+    (function () { var z = cr[2];
+      if (er > 0) { cnPlume(cr[0], cr[1], z, t, cnE(Math.min(1, ek / 160)), er, 31); cnFountain(cr[0], cr[1] + 4 * z, z, t, er, 41); }
+      else { ctx.save(); ctx.globalCompositeOperation = "lighter"; var pg = ctx.createRadialGradient(cr[0], cr[1], 2, cr[0], cr[1], 90 * z); pg.addColorStop(0, "rgba(255,150,60," + (.25 + .35 * rumble * pulse).toFixed(3) + ")"); pg.addColorStop(1, "rgba(255,80,20,0)"); ctx.fillStyle = pg; ctx.fillRect(cr[0] - 100 * z, cr[1] - 100 * z, 200 * z, 200 * z); ctx.restore();
+        for (var p = 0; p < 4; p++) { var pu = ((t * .25 + p * .25) % 1); cnSmoke(cr[0] + Math.sin(p * 2) * 8, cr[1] - pu * 160 * z, 4, (14 + pu * 30) * z, t + p, "70,60,62", .25 * (1 - pu), .04, 20); } }
+    })();
+    cnRidge(VIEW_H * .84, 26, 2.1, "#1a0d0d", 0); cnRidge(VIEW_H * .9, 30, 4.7, "#0c0607", 46);   // scharfe Vordergrund-Silhouetten statt unscharfer Baumschicht
+    if (er > 0) {   // Glut faerbt Himmel und Rauch, Blitze in der Aschewolke, Lavabomben
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; var gl = ctx.createRadialGradient(cr[0], cr[1], 10, cr[0], cr[1], VIEW_H * .65); gl.addColorStop(0, "rgba(255,150,60," + (.16 * er + .25 * Math.exp(-ek / 18)).toFixed(3) + ")"); gl.addColorStop(.35, "rgba(255,80,30," + (.05 * er).toFixed(3) + ")"); gl.addColorStop(1, "rgba(255,60,20,0)"); ctx.fillStyle = gl; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();
+      if (ek < 30) { ctx.save(); ctx.globalCompositeOperation = "lighter"; var R0 = 30 + ek * 24, wg = ctx.createRadialGradient(cr[0], cr[1], R0 * .7, cr[0], cr[1], R0); wg.addColorStop(0, "rgba(255,200,140,0)"); wg.addColorStop(.75, "rgba(255,210,160," + (.35 * (1 - ek / 30)).toFixed(3) + ")"); wg.addColorStop(1, "rgba(255,200,140,0)"); ctx.translate(cr[0], cr[1]); ctx.scale(1, .32); ctx.translate(-cr[0], -cr[1]); ctx.fillStyle = wg; ctx.beginPath(); ctx.arc(cr[0], cr[1], R0, 0, 7); ctx.fill(); ctx.restore(); ctx.fillStyle = "rgba(255,236,200," + (.55 * Math.max(0, 1 - ek / 12)).toFixed(3) + ")"; ctx.fillRect(-20, -20, VIEW_W + 40, VIEW_H + 40); }   // Druckwelle + Blitz
+      [40, 95, 128, 160].forEach(function (q, n) { var e2 = ek - q; if (e2 >= 0 && e2 < 10) { ctx.save(); ctx.setTransform(SX, 0, 0, SY, 0, 0); ouBolt(cr[0] + (W1E.hh(n, 91) - .5) * 260, cr[1] - VIEW_H * .55, cr[1] - 40, n * 7 + 3, 1 - e2 / 10); ctx.restore(); } });
+      for (var b = 0; b < 7; b++) { var h1 = W1E.hh(b, 77), life = 2.2, a = ((t * .8 + h1 * 5) % life) / life, z2 = cr[2], vx = (h1 - .5) * 500 * z2, tt = a * life, bx = cr[0] + vx * tt, by = cr[1] - 340 * z2 * tt + 300 * z2 * tt * tt;
+        for (var tr = 0; tr < 6; tr++) { var t2 = tt - tr * .06; if (t2 < 0) break; cnSmoke(cr[0] + vx * t2, cr[1] - 340 * z2 * t2 + 300 * z2 * t2 * t2, 1, (4 + tr * 3) * z2, t, "60,50,50", .15 * er * (1 - tr / 6), 0, 6); }
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "rgba(255,200,110," + (er * .9).toFixed(3) + ")"; ctx.beginPath(); ctx.arc(bx, by, 3.5 * z2, 0, 7); ctx.fill(); ctx.restore(); }
+    }
+    ctx.restore();
+    cnGrade("rgba(255,110,50," + (.04 + .06 * er).toFixed(3) + ")", "rgba(30,4,4,.35)", "soft-light");
+    cnMotes(Math.round(10 + 22 * er), 331, "#ffb060", .8, 2.5 + 1.5 * er, .3 + .5 * er, VIEW_H * .05, VIEW_H, t, 1 + 1.5 * er);
+    cnBloom(.3 + .15 * er); cnVig(.55, "12,2,0"); cnGrain(.1);
     giCapAt([[20, 150, "Währenddessen begann tief im Berg ein Grollen."], [172, 290, "Etwas dort unten war aufgewacht."], [304, 415, "Und es hatte Hunger."]], f, bar);
   }
   function cnI5(g, f, d, bar) {   // heller Tag: Rexy gibt nicht auf - Heldenblick von unten, dann der Titel
@@ -27634,24 +27719,38 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   }
 
   // ================== ABSPANN ==================
-  function cnO0(g, f, d, bar, W) {   // Morgen nach dem Ausbruch: Nebel, kalte Lava dampft, die Sonne steigt, Rexy kommt ins Bild
-    var t = G.time, u = cnE(f / 470), c = cnCam(2600, cnL(VIEW_H * .62, VIEW_H * .8, cnE(f / d)), cnL(1.45, 1.25, cnE(f / d)), VIEW_W / 2, null, .3);
+  function cnO0(g, f, d, bar, W) {   // Morgen nach dem Ausbruch, im Stil der Vulkan-Level: Sonne geht hinter dem schlafenden Vulkan auf, Rexy kommt und schaut hin
+    var t = G.time, u = cnE(f / d), X = 5200;
     G._volcCalm = 1; G._eruptBig = 0; G._eruptT = 0;
-    var sx = VIEW_W * .7, sy = VIEW_H * .62 - u * VIEW_H * .3;
-    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#2c2350"], [.38, "#9a5a78"], [.7, "#f2a066"], [1, "#f8d29a"]]); var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 330); sg.addColorStop(0, "rgba(255,246,220,1)"); sg.addColorStop(.1, "rgba(255,220,160,.85)"); sg.addColorStop(1, "rgba(255,170,110,0)"); ctx.fillStyle = sg; ctx.fillRect(sx - 330, sy - 330, 660, 660); };
-    cnBg(c); CN.sky = null;
-    var lf = f - 30, rx = 2600 + (lf < 0 ? -VIEW_W : (-.6 + .6 * Math.min(1, lf / 170)) * VIEW_W / c.z);
-    cnOn(c); cnGround(c, 71, .45);
-    var L = w1ChrBegin("cn"); if (lf >= 0) cnDino(g, "rex", rx, GROUND_Y + 3, 1.05, 1, false, 0);
-    cnChrEnd(L, { air: [120, 70, 60, .1], rim: "255,210,160", rimA: .7, rimDx: -1.4, z: c.z });
+    var c = cnCam(X + f * .12, VIEW_H * .8, cnL(1.18, 1.3, u), VIEW_W * .42, VIEW_H * .8, .3);
+    var sun = cnE(Math.min(1, f / 420)), sx = VIEW_W * .18, sy = cnL(VIEW_H * .6, VIEW_H * .27, sun);
+    G._volcCool = 1;
+    cnBgVolc(c, null, function (ys) {   // Morgenhimmel: Sonne steht hinter dem Vulkan, Licht faechert drumherum
+      giSky([[0, "#5d7fae"], [.42, "#b9a9b4"], [.7, "#f4c294"], [1, "#ffe0b0"]]);
+      var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .7); sg.addColorStop(0, "rgba(255,246,214,.95)"); sg.addColorStop(.06, "rgba(255,224,160,.75)"); sg.addColorStop(.3, "rgba(255,190,120,.25)"); sg.addColorStop(1, "rgba(255,170,110,0)"); ctx.fillStyle = sg; ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 3, VIEW_H * 3);
+      var dg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 34); dg.addColorStop(0, "#fffef4"); dg.addColorStop(.7, "#ffe9a8"); dg.addColorStop(1, "rgba(255,210,130,0)"); ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(sx, sy, 34, 0, 7); ctx.fill();
+      for (var k = 0; k < 5; k++) { var cx2 = ((k * 330 + t * 5) % (VIEW_W + 700)) - 350, cy2 = VIEW_H * (.12 + (k % 3) * .06), w = 200 + (k % 3) * 90; var cg = ctx.createLinearGradient(0, cy2 - 18, 0, cy2 + 20); cg.addColorStop(0, "rgba(255,214,170,.45)"); cg.addColorStop(1, "rgba(190,150,170,.2)"); ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx2, cy2, w, 13 + (k % 2) * 7, 0, 0, 7); ctx.fill(); }
+    }, function () {
+      var cr = CN.crater, z = cr[2];
+      for (var p = 0; p < 5; p++) { var pu = ((t * .1 + p * .2) % 1); cnSmoke(cr[0] + Math.sin(t * .3 + p) * 10 + pu * pu * 90 * z, cr[1] - pu * 200 * z, 4, (14 + pu * 46) * z, t + p, "255,236,226", .3 * (1 - pu), .03, 20); }   // nur noch weisser Dampf
+      var rim = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .35); rim.addColorStop(0, "rgba(255,230,180,.35)"); rim.addColorStop(1, "rgba(255,210,150,0)"); ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = rim; ctx.fillRect(-VIEW_W, -VIEW_H, VIEW_W * 3, VIEW_H * 3); ctx.restore();   // Gegenlicht ueberstrahlt die Vulkankante
+    });
+    G._volcCool = 0;
+    cnRidge(VIEW_H * .7, 22, 1.7, "#b7949a", 0);    // ferne Huegel im Dunst
+    cnRidge(VIEW_H * .76, 18, 4.2, "#7c5c66", 30);  // naeherer Waldsaum, scharf
+    var hz = ctx.createLinearGradient(0, VIEW_H * .45, 0, VIEW_H * .82); hz.addColorStop(0, "rgba(255,214,176,0)"); hz.addColorStop(1, "rgba(255,206,170,.28)"); ctx.fillStyle = hz; ctx.fillRect(0, VIEW_H * .45, VIEW_W, VIEW_H * .4);   // Morgendunst im Tal
+    cnOn(c); cnGround(c, 57, .4);
+    var lf = f - 40, wk = cnE(Math.min(1, Math.max(0, lf) / 220)), rx = cnL(cnOX(c, -.12), cnOX(c, .3), wk);
+    var L = w1ChrBegin("cn");
+    if (lf >= 0) cnDino(g, "rex", rx, GROUND_Y + 3, 1.15, 1, lf < 220, 0);
+    cnChrEnd(L, { relight: { map: [[0, "rgb(255,236,206)"], [.45, "rgb(236,206,186)"], [1, "rgb(170,160,190)"]], x: sx, y: sy, r: VIEW_W * .9, col: "255,214,160", a: .06 }, rim: "255,222,170", rimA: .9, z: c.z });
     cnOff();
-    for (var i = 0; i < 5; i++) { var p = cnS(c, 2200 + i * 230, GROUND_Y + 4); cnSmoke(p[0], p[1], 5, 16 * c.z, t + i, "255,240,230", .18, .05, 24); }
-    cnGrade("rgba(255,170,150,.14)", "rgba(90,60,90,.12)", "soft-light");
-    cnSun(sx, sy, 18, "rgba(255,250,236,.95)", "rgba(255,190,130,.3)", .9);
-    cnRays(sx, sy - 30, 1.0, VIEW_H * 1.5, 320, .2, 4);
-    cnFog(c.gy - 16, 64, "255,226,210", .22, t, 4);
-    cnMotes(20, 501, null, .45, 6, .2, VIEW_H * .2, VIEW_H * .8, t, 0);
-    cnBloom(.55); cnVig(.3, "40,16,30"); cnGrain(.08);
+    cnGrade("rgba(255,200,160,.12)", "rgba(60,40,80,.22)", "soft-light");
+    cnRays(sx, sy, .55, VIEW_H * 1.4, 340, .12, 5);
+    cnFog(VIEW_H * .8, 40, "255,226,200", .12, t, 6);
+    cnMotes(18, 501, "#ffe6b8", .5, 5, .2, VIEW_H * .2, VIEW_H * .85, t, 0);
+    cnFore(c, 1.05, 0);
+    cnBloom(.3); cnVig(.3, "40,24,40"); cnGrain(.06);
     giCapAt([[158, 224, "Die Lava war erloschen."], [320, 488, "Der Vulkan schlief wieder, und über dem Tal ging die Sonne auf."]], f, bar);
     ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 50).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
@@ -27666,35 +27765,65 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   }
   function cnO1(g, f, d, bar) {   // alle zusammen im Dschungel: Essen fuer alle, Sonnenstrahlen durchs Blaetterdach
     var t = G.time, z = 1.28, c0 = cnCam(6000, VIEW_H * .78, z), c = cnCam(6000 + Math.sin(f * .004) * 24, VIEW_H * .78, cnL(1.28, 1.34, cnE(f / d)), VIEW_W / 2, null, .3);
-    CN.sky = null; cnBg(c);
+    CN.sky = function (cx, cy, ys, ph) { if (ph) return; giSky([[0, "#7fb6d8"], [.55, "#cfe3c8"], [1, "#f6e2a8"]]); };   // heller Nachmittagshimmel hinter dem Wald
+    cnBg(c); CN.sky = null;
+    var sw = ctx.createRadialGradient(VIEW_W * .3, -VIEW_H * .15, 20, VIEW_W * .3, -VIEW_H * .15, VIEW_W * 1.05); sw.addColorStop(0, "rgba(255,226,160,.42)"); sw.addColorStop(.5, "rgba(255,210,140,.16)"); sw.addColorStop(1, "rgba(255,200,130,0)"); ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = sw; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();   // warmes Sonnenlicht faellt durchs Blaetterdach
     cnOn(c); cnGround(c, 81, .42, function (x) { return x > cnOX(c0, 0) && x < cnOX(c0, 1) && W1E.hh(Math.floor(x), 3) < .6; });
-    // Essen: ein Haufen auf grossen Blaettern liegt von Anfang an da; Rexy reicht jedem eine Portion (Bogenflug), dann wird in drei Bissen gegessen
-    var px = cnOX(c0, .42), KD = ["leaf", "meat", "bread", "leaf", "meat"], SLOT = [[-16, 0], [-2, -1], [13, 0], [-9, -11], [6, -12]], EXTRA = [["meat", 22, -3], ["bread", -24, -2], ["leaf", 1, -21]];
-    var mouth = function (i) { var C = CN_OCAST[i], fc = C[5], sp = C[0], h = { langhals: 90, rex: 60, jesus: 36, anky: 24, spino: 48 }[sp] || 48, fw = { langhals: 38, rex: 44, jesus: 9, anky: 46, spino: 38 }[sp] || 26; return [hx[i] + fc * fw, GROUND_Y - h - (C[6] ? 6 : 0)]; };
-    cnLeaf(px - 18, GROUND_Y - 2, 34, 9, .1); cnLeaf(px + 16, GROUND_Y - 1, 30, 8, -.15, ["#7da445", "#46692a"]);
-    EXTRA.forEach(function (e, k) { cnMeat(px + e[1], GROUND_Y - 10 + e[2], .62, t * .5 + k, e[0]); });
-    KD.forEach(function (kd, i) { if (f < 270 + i * 40) cnMeat(px + SLOT[i][0], GROUND_Y - 10 + SLOT[i][1], .62, t * .5 + i, kd); });
-    var hx = [], L = w1ChrBegin("cn");
-    [0, 2, 4, 1, 3].forEach(function (i) {
-      var C = CN_OCAST[i], hop = 0, k, ch = 0;
-      if (C[0] === "rex") { if (f > 795 && f < 838) hop = Math.sin((f - 795) / 43 * Math.PI) * 34; for (k = 0; k < 5; k++) { var q = f - (270 + k * 40); if (q > 0 && q < 14) hop = Math.max(hop, Math.sin(q / 14 * Math.PI) * 7); } }
-      var eq = f - (270 + i * 40) - 40; if (eq > 0 && eq < 40) ch = Math.abs(Math.sin(eq / 40 * Math.PI * 3)) * 2.5;   // kauen: kleines Nicken
-      hx[i] = cnOuDino(g, c0, C[0], f, C[2], C[3], C[1], C[4], C[5], hop + ch, C[6]);
-    });
-    cnChrEnd(L, { air: [40, 80, 40, .05], rim: "255,244,200", rimA: .5, z: c.z });
-    CN_OCAST.forEach(function (C, i) {
-      var st = 270 + i * 40, lf = f - st; if (lf < 0 || lf > 92 || hx[i] == null) return;
-      var M = mouth(i), x0 = px + SLOT[i][0], y0 = GROUND_Y - 10 + SLOT[i][1];
-      if (lf <= 40) {   // Bogenflug mit leichtem Drehen, landet genau am Maul
-        var u = cnE(lf / 40), x = x0 + (M[0] - x0) * u, y = y0 + (M[1] - y0) * u - Math.sin(u * Math.PI) * (70 + Math.abs(M[0] - x0) * .18);
-        cnMeat(x, y, .62 + .14 * u, t * .5 + i + u * 5, KD[i]);
-      } else {   // drei Bissen: wird kleiner, Kruemel fallen
-        var e = lf - 40, bites = Math.min(3, Math.floor(e / 13)), sc = .76 * (1 - bites / 3);
-        if (sc > .02) cnMeat(M[0], M[1] + 4, sc, t * .5 + i, KD[i]);
-        var cc = { meat: "#8a4a2a", bread: "#d9b06a", leaf: "#7fae46" }[KD[i]];
-        for (var b2 = 0; b2 < 3; b2++) { var be = e - b2 * 13; if (be < 0 || be > 22) continue; for (var q2 = 0; q2 < 4; q2++) { var vx = (W1E.hh(i * 9 + b2 * 4 + q2, 51) - .5) * 1.6, py = M[1] + 6 + be * be * .06 + be * .3, pxx = M[0] + vx * be * 1.6; ctx.globalAlpha = Math.max(0, 1 - be / 22); ctx.fillStyle = cc; ctx.beginPath(); ctx.arc(pxx, py, 1.6, 0, 7); ctx.fill(); } }
-        ctx.globalAlpha = 1;
+    // Essen teilen: Rexy steht am Haufen, nimmt jede Portion mit dem Maul, wirft sie im Bogen; der Freund reisst das Maul auf, schnappt zu, kaut und schluckt
+    var KD = ["leaf", "meat", "bread", "leaf", "meat"], ORD = [0, 2, 4, 3, 1], T0 = 270, GAP = 44;
+    var stOf = function (i) { return T0 + ORD.indexOf(i) * GAP; };
+    var rexRot = function (lf) {   // bueckt sich (aufnehmen), lehnt sich zurueck (ausholen), schnellt nach vorn (Wurf), richtet sich auf
+      if (lf < 0 || lf > 28) return 0; if (lf <= 6) return .42 * cnE(lf / 6); if (lf <= 13) return .42 - .72 * cnE((lf - 6) / 7); if (lf <= 17) return -.3 + .55 * cnE((lf - 13) / 4); return .25 * (1 - cnE((lf - 17) / 11)); };
+    var rotM = function (M, hxx, gy, rot, s1) { var px0 = hxx, py0 = gy - 22 * s1, dx = M[0] - px0, dy = M[1] - py0, cs = Math.cos(rot), sn = Math.sin(rot); return [px0 + dx * cs - dy * sn, py0 + dx * sn + dy * cs]; };
+    var rexX = cnOX(c0, .25), px = rexX + 62, SLOT = [[-14, 0], [-6, 0], [13, 0], [-7, -10], [7, -11]];
+    var mouthW = function (i) { var C = CN_OCAST[i], s0 = ({ rex: 1.05, spino: .92, langhals: .62, anky: .9, jesus: 1 }[C[0]] || 1) * (C[6] ? .9 : 1), m = cnMouth(C[0], s0); return [hx[i] + C[5] * m[0], GROUND_Y + (C[6] ? -4 : 3) + m[1]]; };
+    cnLeaf(px - 16, GROUND_Y - 2, 32, 9, .1); cnLeaf(px + 14, GROUND_Y - 1, 28, 8, -.15, ["#7da445", "#46692a"]);
+    KD.forEach(function (kd, i) { if (f < stOf(i) + (i === 1 ? 0 : 6)) cnMeat(px + SLOT[i][0], GROUND_Y - 10 + SLOT[i][1], i === 1 ? .75 : .6, t * .5 + i, kd); });
+    var mo = {}, hx = [];
+    CN_OCAST.forEach(function (C, i) {   // Maul-Steuerung je Figur fuer diesen Frame
+      var lf = f - stOf(i), o = giDinoOf(g, C[0], C[0] === "rex"), q = null;
+      if (C[0] !== "rex") {
+        if (lf > 20 && lf <= 40) q = { _cnMo: cnE(Math.min(1, (lf - 20) / 10)), _cnUp: .7, _cnYo: -1, _cnRo: .55 * cnE(Math.min(1, (lf - 20) / 10)) };                     // Maul auf, Kopf hoch
+        else if (lf > 40 && lf <= 44) q = { _cnMo: lf < 42 ? 1 : .05, _cnUp: .5, _cnRo: lf < 42 ? .3 : 0 };                              // schnapp!
+        else if (lf > 44 && lf <= 104) { var ch = Math.abs(Math.sin((lf - 44) * .28)); q = { _cnMo: ch > .5 ? .5 + .5 * ch : .04, _cnRo: ch > .5 ? .22 * ch : 0, _cnYo: ch * 2.2, _cnUp: .2 + .15 * ch }; }   // kauen
+        else if (lf > 104 && lf <= 118) q = { _cnMo: 0, _cnUp: .6 * Math.sin((lf - 104) / 14 * Math.PI), _cnYo: -2 * Math.sin((lf - 104) / 14 * Math.PI) };   // schlucken
       }
+      o._cn = q;
+    });
+    var rx = giDinoOf(g, "rex", true), rq = null;   // Rexy: buecken, aufnehmen, werfen; zuletzt selbst essen
+    ORD.forEach(function (i, n) { var lf = f - stOf(i); if (lf < 0 || lf > 118) return;
+      if (i === 1) {   // Rexy frisst selbst vom Blatt: runterbeugen, abbeissen, hochkommen und kauen (3 Bissen), dann schlucken
+        if (lf <= 84) { var bp = (lf % 28) / 28, dn = bp < .3 ? cnE(bp / .3) : bp < .45 ? 1 : 1 - cnE((bp - .45) / .3), chw = bp > .45 ? Math.abs(Math.sin(lf * .5)) : 0; rq = { _cnRot: .48 * dn + .08, _cnMo: bp < .3 ? 1 : bp < .45 ? .04 : (chw > .5 ? .5 + .5 * chw : .04), _cnRo: bp < .3 ? .25 : 0, _cnYo: chw * 1.5, _cnTuck: .25 * dn }; }
+        else if (lf <= 100) rq = { _cnMo: .04, _cnUp: .7 * Math.sin((lf - 84) / 16 * Math.PI), _cnRot: -.12 * Math.sin((lf - 84) / 16 * Math.PI) };
+        return; }
+      var RR = rexRot(lf); if (lf <= 28) rq = { _cnRot: RR, _cnMo: lf <= 6 ? 1 : lf <= 13 ? .7 : lf <= 22 ? 1 : .04, _cnRo: lf <= 6 ? .25 : lf > 13 && lf <= 22 ? .35 : 0, _cnArm: lf > 7 && lf <= 13 ? -1.3 * cnE((lf - 7) / 6) : lf > 13 && lf <= 22 ? 1.5 - 2.8 * (1 - cnE((lf - 13) / 4)) * (lf < 17 ? 1 : 0) : 0, _cnUp: lf > 13 && lf <= 22 ? 1 : 0, _cnTuck: lf <= 13 ? .35 * Math.sin(lf / 13 * Math.PI) : 0, _cnYo: lf > 13 && lf < 18 ? -3 : 0 }; });   // buecken, ausholen, mit ganzem Koerper werfen
+    rx._cn = rq;
+    var L = w1ChrBegin("cn");
+    [0, 2, 4, 1, 3].forEach(function (i) { var C = CN_OCAST[i], hop = 0; if (C[0] === "rex" && f > 795 && f < 838) hop = Math.sin((f - 795) / 43 * Math.PI) * 34;
+      hx[i] = cnOuDino(g, c0, C[0], f, C[2], C[3], C[1], C[4], C[5], hop, C[6]); });
+    cnChrEnd(L, { relight: { map: [[0, "rgb(255,248,226)"], [.5, "rgb(246,238,214)"], [1, "rgb(196,200,186)"]], x: VIEW_W * .3, y: -VIEW_H * .15, r: VIEW_W * 1.2, col: "255,226,170", a: .1 }, rim: "255,236,190", rimA: .55, z: c.z });
+    CN_OCAST.forEach(function (C, i) { giDinoOf(g, C[0], C[0] === "rex")._cn = null; });
+    var rexRotNow = 0; ORD.forEach(function (i) { if (i !== 1) { var r0 = rexRot(f - stOf(i)); if (r0) rexRotNow = r0; } });
+    var RM = hx[1] != null ? rotM(mouthW(1), hx[1], GROUND_Y + 3, rexRotNow, 1.05) : null;
+    CN_OCAST.forEach(function (C, i) {
+      var lf = f - stOf(i); if (lf < 0 || lf > 104 || hx[i] == null || !RM) return;
+      var x0 = px + SLOT[i][0], y0 = GROUND_Y - 10 + SLOT[i][1], kd = KD[i], sc = 1.15, M = mouthW(i);
+      if (i === 1) {   // Rexy selbst: frisst direkt vom Blatt, jeder Biss macht das Stueck kleiner
+        var b = Math.min(3, Math.floor((lf + 20) / 28)); if (b < 3) cnMeat(x0, y0 + 2, .75 * (1 - b * .27), t, kd);
+        if (lf > 8 && lf < 84) cnCrumbs([x0, y0 - 4], (lf - 8) % 28, kd, i);
+        return;
+      }
+      if (lf <= 6) { var u1 = cnE(lf / 6); cnMeat(x0 + (RM[0] - x0) * u1, y0 + (RM[1] - y0) * u1, sc, t, kd); return; }   // Rexy schnappt es vom Blatt
+      if (lf <= 15) { cnMeat(RM[0], RM[1], sc, t, kd); return; }   // im Maul beim Ausholen
+      var RL = rotM(mouthW(1), hx[1], GROUND_Y + 3, rexRot(15), 1.05);
+      if (lf <= 42) {   // Bogenflug genau ins Maul, dreht sich
+        var u = (lf - 15) / 27, sx = RL[0], sy = RL[1], dx = M[0] - sx, hgt = 45 + Math.abs(dx) * .13;
+        var x = sx + dx * u, y = sy + (M[1] - sy) * u - 4 * hgt * u * (1 - u);
+        ctx.save(); ctx.globalAlpha = .25; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(x, GROUND_Y + 2, 7 * (1 - .4 * Math.sin(u * Math.PI)), 2, 0, 0, 7); ctx.fill(); ctx.restore();   // Schatten am Boden
+        ctx.save(); ctx.globalCompositeOperation = "lighter"; var hg = ctx.createRadialGradient(x, y - 4, 0, x, y - 4, 20); hg.addColorStop(0, "rgba(255,240,190,.28)"); hg.addColorStop(1, "rgba(255,240,190,0)"); ctx.fillStyle = hg; ctx.fillRect(x - 20, y - 24, 40, 40); ctx.restore();   // leichter Lichtschein, damit man es im Flug sieht
+        cnMeat(x, y, sc * (lf > 39 ? 1 - (lf - 39) / 3 * .6 : 1), t + u * 7, kd); return;
+      }
+      cnCrumbs(M, lf - 44, kd, i);   // gefangen: verschwindet im Maul, beim Kauen fallen Kruemel
     });
     cnOff();
     cnRays(VIEW_W * .32, -40, -.35, VIEW_H * 1.5, 260, .2, 3); cnRays(VIEW_W * .78, -40, .25, VIEW_H * 1.5, 200, .14, 2);
@@ -27786,7 +27915,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.restore();
     if (tt > 90) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 90) / 30); ctx.textAlign = "center"; ctx.font = "700 " + Math.max(13, Math.min(18, VIEW_W / 28)) + "px " + FF; try { ctx.letterSpacing = "2px"; } catch (e) { } ctx.fillStyle = "rgba(200,255,61,.9)"; ctx.fillText("FORTSETZUNG FOLGT", VIEW_W / 2, VIEW_H * .44 + fs * 1.95); ctx.restore(); }
   }
-  var CN_OW = [[8, 10, 1], [4, 1], [1, 4], [1, 4]];
+  var CN_OW = [[9], [1], [1, 4], [1, 4]];
   function cnOutro(g, sc, bar) {
     if (LPC) return false;
     if (!g._cnOk) { cnHoldDraw(g); return true; }
