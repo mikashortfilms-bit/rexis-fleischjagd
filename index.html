@@ -383,6 +383,8 @@
   .mapbot { flex: none; padding: 8px 16px max(14px, env(safe-area-inset-bottom)); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .maphint { font-size: .8rem; color: #C9B79A; min-height: 1.1em; max-width: 100%; margin: 0; }
   .savenote { font-size: .66rem; color: #7F9E6A; max-width: 40ch; margin: 0; line-height: 1.45; }
+  .vibbtn { display: none !important; font-size: .74rem; white-space: nowrap; padding: 7px 14px !important; min-height: 0 !important; align-self: center; }
+  body.pad .vibbtn { display: inline-flex !important; }
   .linkbtn { background: none; border: none; color: #C9B79A; font: inherit; font-size: .72rem; text-decoration: underline; opacity: .7; cursor: pointer; padding: 4px; margin-top: 2px; }
   .linkbtn:hover { opacity: 1; }
   #saveCodeIn { width: min(88vw, 360px); font: 600 .82rem ui-monospace, Menlo, monospace; text-align: center; padding: 9px 10px; border-radius: 10px; border: 2px solid #6B5844; background: #201812; color: #F2E4C6; }
@@ -1118,6 +1120,7 @@
         <button class="btn big" id="playBtn">Abenteuer starten</button>
         <button class="btn big" id="friendsBtn" hidden>Mit Freunden spielen</button>
         <button class="btn big" id="localBtn" hidden>&#127918;&nbsp; Zusammen am Laptop</button>
+        <button class="btn ghost vibbtn" id="vibBtn">&#127918; Vibration</button>
       </div>
 
       <div class="menu-actions" id="mpBlock" hidden>
@@ -1338,6 +1341,9 @@
       <div class="minirow" hidden style="display:none">
         <button class="btn ghost" id="soundBtn2">Ton: an</button>
         <button class="btn ghost" id="musicBtn2">Musik: an</button>
+      </div>
+      <div class="minirow">
+        <button class="btn ghost vibbtn" id="vibBtn2">&#127918; Vibration</button>
       </div>
       <div class="minirow">
         <button class="btn ghost" id="menuBtn">Hauptmen&uuml;</button>
@@ -11732,6 +11738,60 @@
     }
   }
 
+  // ---- Vibration pro Controller: "aus" gilt nur fuer genau diesen einen Controller ----
+  var _rxNoVibIdx = {}, _rxVibT = {};
+  function rxVibPads() { var g = []; try { g = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { } var a = []; for (var i = 0; g && i < g.length; i++) if (g[i] && g[i].connected !== false) a.push(g[i]); return a; }
+  function rxVibIds() { try { var v = JSON.parse(loadPref("rexi_novib", "[]")); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function rxVibUnique(gp) { var n = 0; rxVibPads().forEach(function (q) { if (q.id === gp.id) n++; }); return n <= 1; }
+  function rxVibOff(gp) {   // soll dieser Controller still bleiben?
+    if (!gp) return false;
+    if (_rxNoVibIdx[gp.index] === 1) return true;
+    if (_rxNoVibIdx[gp.index] === 0) return false;
+    return rxVibIds().indexOf(gp.id) >= 0 && rxVibUnique(gp);   // gemerkt fuer das Modell nur, wenn kein gleicher Controller daneben haengt
+  }
+  function rxVibSet(gp, off) {
+    if (!gp) return;
+    _rxNoVibIdx[gp.index] = off ? 1 : 0;
+    var ids = rxVibIds().filter(function (x) { return x !== gp.id; });
+    if (off && rxVibUnique(gp)) ids.push(gp.id);
+    if (!off || rxVibUnique(gp)) savePref("rexi_novib", JSON.stringify(ids));
+  }
+  function rxVibFx(va, o) {   // alle Controller-Vibrationen laufen hier durch
+    var gp = null; rxVibPads().forEach(function (q) { if (q.vibrationActuator === va) gp = q; });
+    if (gp && rxVibOff(gp)) return null;
+    if (gp) _rxVibT[gp.index] = performance.now();
+    try { return va.playEffect("dual-rumble", o); } catch (e) { return null; }
+  }
+  window.rxVibFx = rxVibFx;
+  // Sicherheitsnetz: geht ein Controller direkt beim Vibrieren aus, bleibt genau er ab jetzt still
+  window.addEventListener("gamepaddisconnected", function (e) {
+    var gp = e.gamepad; if (!gp || LPC) return;
+    var t = _rxVibT[gp.index]; if (t && performance.now() - t < 2500) {
+      _rxNoVibIdx[gp.index] = 1; _rxVibAuto[gp.index] = 1;
+      if (rxVibIds().indexOf(gp.id) < 0 && !rxVibPads().some(function (q) { return q.id === gp.id && q.index !== gp.index; })) { var ids = rxVibIds(); ids.push(gp.id); savePref("rexi_novib", JSON.stringify(ids)); }
+      try { toast("\uD83C\uDFAE Controller " + (gp.index + 1) + " ist beim Vibrieren ausgegangen \u2013 er vibriert ab jetzt nicht mehr (die anderen schon)"); } catch (er) { }
+    }
+  });
+  var _rxVibAuto = {};
+  window.addEventListener("gamepadconnected", function (e) { var gp = e.gamepad; if (gp && _rxVibAuto[gp.index]) _rxNoVibIdx[gp.index] = 1; });
+  function rxVibCur() { var idx = (typeof PAD !== "undefined" && PAD) ? PAD.lastIdx : -1, gp = null; rxVibPads().forEach(function (q) { if (q.index === idx) gp = q; }); if (!gp) { var a = rxVibPads(); if (a.length === 1) gp = a[0]; } return gp; }
+  function rxVibPaint() {
+    var gp = rxVibCur();
+    ["vibBtn", "vibBtn2"].forEach(function (id) {
+      var b = document.getElementById(id); if (!b) return;
+      b.textContent = gp ? ("\uD83C\uDFAE Vibration Controller " + (gp.index + 1) + ": " + (rxVibOff(gp) ? "aus" : "an")) : "\uD83C\uDFAE Vibration";
+    });
+  }
+  window.rxVibPaint = rxVibPaint;
+  (function () {
+    function hook(id) { var b = document.getElementById(id); if (!b) return; b.addEventListener("click", function () {
+      var gp = rxVibCur(); if (!gp) { toast("Kein Controller gefunden"); return; }
+      var off = !rxVibOff(gp); rxVibSet(gp, off); rxVibPaint();
+      toast(off ? ("Controller " + (gp.index + 1) + " vibriert nicht mehr \u2013 die anderen Controller vibrieren weiter") : ("Controller " + (gp.index + 1) + " vibriert wieder"));
+    }); }
+    hook("vibBtn"); hook("vibBtn2");
+    var last = null; setInterval(function () { var k = (typeof PAD !== "undefined" && PAD ? PAD.lastIdx : -1) + "|" + rxVibPads().length; if (k !== last) { last = k; rxVibPaint(); } }, 400);
+  })();
   function rxRumble(st, wk, ms) {   // Controller vibrieren lassen; Mitspieler am Laptop: ihr eigener Controller
     try {
       if (loadPref("rexi_rumble", "1") === "0") return;
@@ -11741,7 +11801,7 @@
       var gps = navigator.getGamepads ? navigator.getGamepads() : [], gp = null;
       for (var i = 0; gps && i < gps.length; i++) if (gps[i] && gps[i].index === idx) gp = gps[i];
       var va = gp && gp.vibrationActuator;
-      if (va && va.playEffect) { var pr = va.playEffect("dual-rumble", { startDelay: 0, duration: ms, strongMagnitude: st, weakMagnitude: wk }); if (pr && pr.catch) pr.catch(function () { }); }
+      if (va && va.playEffect) { var pr = rxVibFx(va, { startDelay: 0, duration: ms, strongMagnitude: st, weakMagnitude: wk }); if (pr && pr.catch) pr.catch(function () { }); }
     } catch (e) { }
   }
   function rxRageRumble(p) {   // solange die Wut haelt: kraeftig und durchgehend, am Ende kurz ausklingen
@@ -16039,7 +16099,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     if (LPC) { try { LPC.hub.rumble(LPC.slot, strong, weak, ms); } catch (e) { } return; }
     if (!PAD.on) return;
     var ps = padList();
-    for (var i = 0; i < ps.length; i++) { if (LP.on && ps[i].index !== LP.p1) continue; var va = ps[i].vibrationActuator; if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { } } }
+    for (var i = 0; i < ps.length; i++) { if (LP.on && ps[i].index !== LP.p1) continue; var va = ps[i].vibrationActuator; if (va && va.playEffect) { try { rxVibFx(va, { duration: ms, strongMagnitude: strong, weakMagnitude: weak }); } catch (e) { } } }
   }
   function padTick() {
     var s = padState(), pv = PAD.prev, now = performance.now(), down = function (k) { return s.b[k] && !pv[k]; }, up = function (k) { return !s.b[k] && pv[k]; };
@@ -16270,7 +16330,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     H.rumble = function (slot, s, w, ms) {
       var idx = -1; LP.kids.forEach(function (k) { if (k.slot === slot) idx = k.pad; });
       var gp = lpPadMap()[idx], va = gp && gp.vibrationActuator;
-      if (va && va.playEffect) { try { va.playEffect("dual-rumble", { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) { } }
+      if (va && va.playEffect) { try { rxVibFx(va, { duration: ms, strongMagnitude: s, weakMagnitude: w }); } catch (e) { } }
     };
     // Ton: alle Geraeusche laufen ueber den Laptop-Ton von Spieler 1; gleiche Geraeusche kurz hintereinander nur einmal
     H.last = {};
@@ -16334,7 +16394,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     LP.on = true; LP.p1 = (typeof p1 === "number" && p1 >= 0) ? p1 : -1; LP.kids = []; LP.gx = LP.gy = null; LP.lead = null; LP.hold = {}; LP.prevB = {}; LP.sig = ""; LP.lostT = {};
     // ein Controller, der gerade "Start" gedrueckt hat, soll nicht sofort als Spieler 2 beitreten
     var pm = lpPadMap(); for (var ix in pm) LP.prevB["j" + ix] = lpBtn(pm[ix], 0);
-    try { var _bz1 = pm[LP.p1], _bv1 = _bz1 && _bz1.vibrationActuator; if (_bv1 && _bv1.playEffect && loadPref("rexi_rumble", "1") !== "0") _bv1.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { }
+    try { var _bz1 = pm[LP.p1], _bv1 = _bz1 && _bz1.vibrationActuator; if (_bv1 && _bv1.playEffect && loadPref("rexi_rumble", "1") !== "0") rxVibFx(_bv1, { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { }
     document.body.classList.add("lpOn");
     lpBarInit();
     startCoop();
@@ -16361,9 +16421,9 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
   function lpJoin(idx) {
     var pads = lpPadMap(), i;
     // wer seinen Controller verloren hat, bekommt den neuen zurueck (statt eines neuen Spielers)
-    if (LP.p1 >= 0 && !pads[LP.p1]) { LP.p1 = idx; toast("Spieler 1: Controller ist wieder da"); try { var _bq = pads[idx] && pads[idx].vibrationActuator; if (_bq && _bq.playEffect && loadPref("rexi_rumble", "1") !== "0") _bq.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { } return; }
+    if (LP.p1 >= 0 && !pads[LP.p1]) { LP.p1 = idx; toast("Spieler 1: Controller ist wieder da"); try { var _bq = pads[idx] && pads[idx].vibrationActuator; if (_bq && _bq.playEffect && loadPref("rexi_rumble", "1") !== "0") rxVibFx(_bq, { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { } return; }
     for (i = 0; i < LP.kids.length; i++) if (!pads[LP.kids[i].pad]) { LP.kids[i].pad = idx; toast(LP.kids[i].cfg.nm + ": Controller ist wieder da"); return; }
-    if (LP.p1 < 0) { LP.p1 = idx; toast("Controller geh\u00f6rt jetzt Spieler 1"); try { var _bq = pads[idx] && pads[idx].vibrationActuator; if (_bq && _bq.playEffect && loadPref("rexi_rumble", "1") !== "0") _bq.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { } return; }
+    if (LP.p1 < 0) { LP.p1 = idx; toast("Controller geh\u00f6rt jetzt Spieler 1"); try { var _bq = pads[idx] && pads[idx].vibrationActuator; if (_bq && _bq.playEffect && loadPref("rexi_rumble", "1") !== "0") rxVibFx(_bq, { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { } return; }
     if (LP.kids.length >= LP_MAX_KIDS) { toast("Mehr als 4 Spieler gehen nicht"); return; }
     if (!(G.state === "lobby" || G.state === "map")) { toast("Neue Mitspieler steigen im Wartezimmer ein (nach dem Level)"); return; }
     var used = {}; LP.kids.forEach(function (k) { used[k.slot] = 1; });
@@ -16377,7 +16437,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     fr.style.cssText = "position:fixed;left:0;top:0;width:0;height:0;border:0;display:none";
     var kid = { slot: slot, pad: idx, id: id, cfg: cfg, el: fr, win: null, t0: Date.now(), hello: 0 };
     LP.kids.push(kid);
-    try { var _bz = lpPadMap()[idx], _bv = _bz && _bz.vibrationActuator; if (_bv && _bv.playEffect && loadPref("rexi_rumble", "1") !== "0") _bv.playEffect("dual-rumble", { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { }   // kurzes Brummen: dieser Controller ist dabei
+    try { var _bz = lpPadMap()[idx], _bv = _bz && _bz.vibrationActuator; if (_bv && _bv.playEffect && loadPref("rexi_rumble", "1") !== "0") rxVibFx(_bv, { duration: 300, strongMagnitude: 0.8, weakMagnitude: 1 }); } catch (e) { }   // kurzes Brummen: dieser Controller ist dabei
     fr.src = location.href.split("#")[0] + "#rexlp=" + slot;
     document.body.appendChild(fr);
     toast(cfg.nm + " kommt dazu \u2026");
