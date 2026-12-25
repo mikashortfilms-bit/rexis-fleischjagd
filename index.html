@@ -27405,7 +27405,11 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   }
   function cnHero(g, x, gy, s, face, walk, lift) { var h = g.hero || "rex"; giDino(giDinoOf(g, h, true), x, gy, s * (h === "langhals" ? .62 : h === "anky" ? .9 : 1), face, walk, lift || 0); }
   function cnDino(g, sp, x, gy, s, face, walk, lift) { giDino(giDinoOf(g, sp, sp === "rex"), x, gy, s, face, walk, lift || 0); }
-  function cnBubbleAt(c, txt, wx, wy, a, col) { var p = cnS(c, wx, wy); giBubble(txt, p[0], Math.max(VIEW_H * .1 + Math.max(13, Math.min(22, VIEW_W / 34)) + 30, p[1]), a, col); }
+  function cnBubbleAt(c, txt, wx, wy, a, col, side) {   // Sprechblase ueber dem Kopf; stoesst sie oben an, rutscht sie zur Seite (side) statt ins Gesicht
+    var p = cnS(c, wx, wy), fs = Math.max(13, Math.min(22, VIEW_W / 34)), mn = VIEW_H * .1 + fs + 30;
+    if (side && p[1] < mn) { ctx.save(); ctx.font = "800 " + fs + "px 'Bricolage Grotesque','Baloo 2',system-ui,sans-serif"; var w = ctx.measureText(txt).width + 26; ctx.restore(); p[0] += side * (w / 2 + 34) * Math.min(1, (mn - p[1]) / 30); }
+    giBubble(txt, p[0], Math.max(mn, p[1]), a, col);
+  }
   function cnUse(g, i, list) { if (!g._cnAll) return 0; var k = (g.out ? "o" : "i") + i; if (CN.use[k + "f"] !== g) { CN.use[k] = LVX.nocine ? 0 : cnPick(list); CN.use[k + "f"] = g; } return CN.use[k]; }   // Welt je Schnitt einmal festlegen (kein Wechsel mitten im Bild)
 
   // Bevor der Film startet: fehlende Welten fertig backen (schwarzes Bild, Stimme wartet) - so springt nie ein Schnitt zur alten Grafik
@@ -27561,7 +27565,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnMotes(22, 301, "#ffb070", .5, 4, .6, VIEW_H * .15, VIEW_H * .85, t, 1);
     cnFog(c.gy - 10, 40, "200,110,70", .14, t, 9);
     cnBloom(.5); cnVig(.45, "30,4,4"); cnGrain(.1);
-    if (f > 130 && f < 330) cnBubbleAt(c, "Das Fleisch gehört MIR!", sx0 - 70, ry - 185, Math.min(1, (f - 130) / 10) * Math.min(1, (330 - f) / 12), "#7A1E10");
+    if (f > 130 && f < 330) cnBubbleAt(c, "Das Fleisch gehört MIR!", sx0 - 90, ry - 185, Math.min(1, (f - 130) / 10) * Math.min(1, (330 - f) / 12), "#7A1E10", -1);
     giCapAt([[10, 122, "Bis eines Tages ein Schatten über den Sumpf fiel."], [135, 290, "Spinosaurus. Er wollte alles. Und er wollte es allein."], [305, 415, (GI_HERO_TX[g.hero] || GI_HERO_TX.rex)[2]]], f, bar);
   }
   function cnI3(g, f, d, bar) {   // Gewitternacht: der Indominus auf der Klippe brüllt in den Sturm, Raptoren lauern, Langi im Kaefig
@@ -27884,7 +27888,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnFore(c, 1.05, 0);
     cnBloom(.42); cnVig(.3, "10,20,6"); cnGrain(.07);
     var bub = [[490, 568, 0, "Das war knapp!", 120], [572, 648, 3, "Nie wieder Lava!", 72], [652, 728, 2, "Wer teilt, hat mehr.", 100], [732, 790, 4, "Beste Freunde!", 100], [796, 838, 1, "RAAAWR!", 74]];
-    bub.forEach(function (b) { if (f < b[0] || f > b[1] || hx[b[2]] == null) return; var a = Math.min(1, (f - b[0]) / 8, (b[1] - f) / 12); cnBubbleAt(c, b[3], hx[b[2]], GROUND_Y - b[4], a); });
+    bub.forEach(function (b) { if (f < b[0] || f > b[1] || hx[b[2]] == null) return; var a = Math.min(1, (f - b[0]) / 8, (b[1] - f) / 12); cnBubbleAt(c, b[3], hx[b[2]], GROUND_Y - b[4], a, null, hx[b[2]] > c.cx + VIEW_W / (2 * c.z) ? -1 : 1); });
     giCapAt([[46, 145, "Und dann kamen sie alle zusammen."], [218, 373, "Rexy, Langi, Anky, Jesus und Spino."], [505, 670, "Es gab Fleisch, Pflanzen und Brot für alle."], [716, 815, "Denn geteilt schmeckt es am besten."]], f, bar);
     ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 14).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
