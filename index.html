@@ -27733,47 +27733,63 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       ctx.lineWidth = w * .45; for (var b = 0; b < 3; b++) { var by = y - h * (.4 + b * .2), bx = x + lean * h * (.4 + b * .2), dir = (b + i) % 2 ? 1 : -1, bl = (8 + W1E.hh(i * 3 + b, seed + 4) * 14) * sc; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + dir * bl, by - bl * .7); ctx.stroke(); }
       if (lit) { ctx.strokeStyle = lit; ctx.lineWidth = Math.max(1, w * .3); ctx.beginPath(); ctx.moveTo(x + w * .35, y + 4); ctx.lineTo(x + lean * h + w * .35, y - h); ctx.stroke(); } }
   }
-  function cnO0(g, f, d, bar, W) {   // goldener Morgen ueber dem Tal: Huegelketten im Dunst, fern schlaeft der Vulkan, die Sonne geht auf, Rexy tritt ins Gegenlicht
-    var t = G.time, u = cnE(f / d), X = 2400, pan = f * .25;
+  function cnTrunk(x, y, h, w, col, lit, sd) {   // verkohlter Dschungelstamm: verjuengt, leicht gebogen, oben abgebrochen, Aststummel, Lichtkante
+    var hh = W1E.hh, bend = (hh(sd, 1) - .5) * h * .12, top = y - h, tw = w * .55;
+    ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x - w * .5 - w * .25, y + 4); ctx.quadraticCurveTo(x - w * .5, y - h * .1, x - w * .5 + 1, y - h * .2);
+    ctx.quadraticCurveTo(x - tw * .5 + bend * .6, y - h * .6, x - tw * .5 + bend, top + 6);
+    var nj = 4; for (var k = 0; k <= nj; k++) { var px = x - tw * .5 + bend + tw * k / nj, py = top - (k % 2 ? hh(sd + k, 3) * w * 1.4 : 0) + (k === 0 || k === nj ? 6 : 0); ctx.lineTo(px, py); }   // gezackte Bruchkante
+    ctx.quadraticCurveTo(x + tw * .5 + bend * .6, y - h * .6, x + w * .5 - 1, y - h * .2); ctx.quadraticCurveTo(x + w * .5, y - h * .1, x + w * .5 + w * .25, y + 4); ctx.closePath(); ctx.fill();
+    ctx.lineCap = "round"; ctx.strokeStyle = col;
+    for (var b = 0; b < 2; b++) { if (hh(sd, 5 + b) < .35) continue; var by = y - h * (.45 + b * .22), bx = x + bend * (.45 + b * .22), dir = b ? 1 : -1, bl = w * (1.2 + hh(sd, 7 + b) * 1.6); ctx.lineWidth = w * .28; ctx.beginPath(); ctx.moveTo(bx, by); ctx.quadraticCurveTo(bx + dir * bl * .6, by - bl * .2, bx + dir * bl, by - bl * .55); ctx.stroke(); }
+    if (lit) { var lg = ctx.createLinearGradient(0, top, 0, y); lg.addColorStop(0, lit); lg.addColorStop(1, "rgba(0,0,0,0)"); ctx.strokeStyle = lg; ctx.lineWidth = Math.max(1.2, w * .12); ctx.beginPath(); ctx.moveTo(x + tw * .5 + bend - 1, top + 8); ctx.quadraticCurveTo(x + tw * .5 + bend * .6 - 1, y - h * .6, x + w * .5 - 2, y - h * .2); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1; for (var r = 0; r < 3; r++) { var rx = x + (r - 1) * w * .22; ctx.beginPath(); ctx.moveTo(rx, y); ctx.quadraticCurveTo(rx + bend * .3, y - h * .5, rx + bend * .8, top + 12); ctx.stroke(); }   // Rindenrisse
+  }
+  function cnTrunks(y, n, sd, col, lit, h0, h1, w0, w1, off, gapX, gapW) {
+    var span = VIEW_W + 400;
+    for (var i = 0; i < n; i++) { var x = ((i + .5) / n * span + (W1E.hh(i, sd) - .5) * span / n * .8 - (off || 0)) % span; if (x < 0) x += span; x -= 200;
+      if (gapW && Math.abs(x - gapX) < gapW) continue;   // Luecke fuer den Blick auf den Vulkan
+      cnTrunk(x, y + W1E.hh(i, sd + 2) * 6, h0 + W1E.hh(i, sd + 3) * (h1 - h0), w0 + W1E.hh(i, sd + 4) * (w1 - w0), col, lit, i * 7 + sd); }
+  }
+  function cnHaze(y0, y1, col, a) { var hz = ctx.createLinearGradient(0, y0, 0, y1); hz.addColorStop(0, "rgba(" + col + ",0)"); hz.addColorStop(1, "rgba(" + col + "," + a + ")"); ctx.fillStyle = hz; ctx.fillRect(0, y0, VIEW_W, VIEW_H - y0); }
+  function cnO0(g, f, d, bar, W) {   // zerstoerter Dschungel nach dem Ausbruch: verkohlte Staemme in Tiefenschichten, Rauch, Asche; in der Luecke schlaeft der Vulkan, die Sonne bricht durch
+    var t = G.time, u = cnE(f / d), X = 2400, pan = f * .3;
     var c = cnCam(X + f * .16, VIEW_H * .8, cnL(1.2, 1.3, u), VIEW_W * .4, null, .3);
-    var sun = cnE(Math.min(1, f / 440)), sx = VIEW_W * .7, sy = cnL(VIEW_H * .56, VIEW_H * .3, sun), hor = VIEW_H * .6;
-    giSky([[0, "#1b1d28"], [.35, "#3e3a46"], [.6, "#8a5c48"], [.8, "#c4804f"], [1, "#dc9a62"]]);   // Rauchschleier: duesterer Morgen
-    var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .8); sg.addColorStop(0, "rgba(255,232,190,.9)"); sg.addColorStop(.04, "rgba(255,190,120,.7)"); sg.addColorStop(.18, "rgba(240,140,80,.3)"); sg.addColorStop(.55, "rgba(200,110,70,.08)"); sg.addColorStop(1, "rgba(255,170,120,0)"); ctx.fillStyle = sg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    var dg = ctx.createRadialGradient(sx, sy, 0, sx, sy, 30); dg.addColorStop(0, "rgba(255,236,200,.95)"); dg.addColorStop(.75, "rgba(255,190,120,.8)"); dg.addColorStop(1, "rgba(255,160,90,0)"); ctx.fillStyle = dg; ctx.beginPath(); ctx.arc(sx, sy, 30, 0, 7); ctx.fill();
-    for (var k = 0; k < 6; k++) { var cx2 = ((k * 310 + t * 6) % (VIEW_W + 700)) - 350, cy2 = VIEW_H * (.1 + (k % 3) * .07), w = 180 + (k % 3) * 90, lit = Math.max(0, 1 - Math.abs(cx2 - sx) / (VIEW_W * .6)); var cg = ctx.createLinearGradient(0, cy2 - 16, 0, cy2 + 18); cg.addColorStop(0, "rgba(" + Math.round(90 + 120 * lit) + "," + Math.round(70 + 60 * lit) + "," + Math.round(60 + 30 * lit) + ",.7)"); cg.addColorStop(1, "rgba(40,34,40,.55)"); ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx2, cy2, w, 12 + (k % 2) * 7, 0, 0, 7); ctx.fill(); }   // Wolkenbaender, zur Sonne hin golden
-    // ferne Bergkette + kleiner schlafender Vulkan mit duenner Dampffahne
-    cnHill(hor - 20, 26, 1.1 + pan * .0004, "#5c5462", "rgba(240,170,110,.4)", 0);
-    var vx = VIEW_W * .32 - pan * .05, vy = hor + 4, vw = 310, vh = 175;
-    ctx.fillStyle = "#3a3240"; ctx.beginPath(); ctx.moveTo(vx - vw, vy + 10); ctx.bezierCurveTo(vx - vw * .45, vy - vh * .3, vx - vw * .18, vy - vh, vx - 22, vy - vh); ctx.quadraticCurveTo(vx, vy - vh + 6, vx + 22, vy - vh); ctx.bezierCurveTo(vx + vw * .18, vy - vh, vx + vw * .45, vy - vh * .3, vx + vw, vy + 10); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.lineCap = "round"; for (var q = 0; q < 4; q++) { var qx = vx - 12 + q * 8, sp = [-1.6, -.5, .6, 1.5][q], wv = (W1E.hh(q, 5) - .5) * 40; ctx.strokeStyle = "rgba(30,24,34,.5)"; ctx.lineWidth = 5 - q * .5; ctx.beginPath(); ctx.moveTo(qx, vy - vh + 4); ctx.bezierCurveTo(qx + sp * 18 + wv, vy - vh * .62, qx + sp * 40 - wv, vy - vh * .32, qx + sp * 62 + wv * .5, vy + 6); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,110,40," + (.18 * (1 - sun) * (.6 + .4 * Math.sin(t * 2 + q))).toFixed(3) + ")"; ctx.lineWidth = 1.4; ctx.stroke(); } ctx.restore();   // erkaltete Lavastroeme, letzte Glut erlischt
-    ctx.strokeStyle = "rgba(255,224,180,.65)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(vx + 22, vy - vh); ctx.bezierCurveTo(vx + vw * .18, vy - vh, vx + vw * .45, vy - vh * .3, vx + vw, vy + 10); ctx.stroke();   // Sonnenkante an der Flanke
-    cnSmoke(vx, vy - vh - 2, 9, 30, t, "150,140,140", .7, .05, 90);   // Dampffahne aus dem Krater
-    cnHill(hor + 12, 22, 2.6 + pan * .0008, "#47404c", "rgba(240,170,110,.35)", 0);
-    cnBurnt(hor + 14, 40, 11, "#38323c", .55, null, pan * .3);
-    var hz = ctx.createLinearGradient(0, hor - 60, 0, hor + 40); hz.addColorStop(0, "rgba(170,120,100,0)"); hz.addColorStop(1, "rgba(170,120,100,.45)"); ctx.fillStyle = hz; ctx.fillRect(0, hor - 60, VIEW_W, 120);   // Taldunst
-    for (var sv = 0; sv < 4; sv++) cnSmoke(VIEW_W * (.15 + .25 * sv) - (pan * .4) % 300, hor + 30, 5, 34, t + sv * 1.7, "70,62,64", .45, .03, 60);   // dunkle Rauchsaeulen hinter dem Wald
-    cnHill(hor + 44, 20, 4.1 + pan * .0014, "#2c262c", "rgba(240,160,100,.4)", 0);   // verbrannte Huegel
-    cnBurnt(hor + 46, 30, 23, "#1c181c", .85, "rgba(240,150,90,.3)", pan * .6);
-    ctx.save(); for (var lg = 0; lg < 6; lg++) { var lx2 = ((lg * 260 + W1E.hh(lg, 3) * 120 - pan * .7) % (VIEW_W + 300)) - 150, ly2 = hor + 60 + W1E.hh(lg, 4) * 8, ll = 50 + W1E.hh(lg, 6) * 60, la = (W1E.hh(lg, 7) - .5) * .3; ctx.translate(lx2, ly2); ctx.rotate(la); ctx.fillStyle = "#151215"; ctx.fillRect(-ll / 2, -5, ll, 10); ctx.fillStyle = "rgba(255,110,40," + (.35 * (1 - .7 * sun) * (.6 + .4 * Math.sin(t * 2 + lg))).toFixed(3) + ")"; ctx.fillRect(-ll / 2 + 6, -1, ll * .4, 2); ctx.setTransform(SX, 0, 0, SY, 0, 0); } ctx.restore();   // umgestuerzte verkohlte Staemme mit Restglut
-    cnHill(hor + 70, 16, 5.3 + pan * .0022, "#191518", "rgba(240,150,90,.45)", 0);
-    cnBurnt(hor + 74, 9, 37, "#0f0c0f", 1.5, "rgba(240,150,90,.35)", pan * 1.1);   // grosse tote Baeume ganz nah
-    for (var sv2 = 0; sv2 < 6; sv2++) cnSmoke(VIEW_W * (.08 + .17 * sv2) - (pan * .8) % 200, hor + 70, 3, 18, t + sv2, "120,110,110", .2, .03, 30);   // Rauch steigt aus der Asche
-    cnOn(c); cnGround(c, 23, .15); cnOff();
-    ctx.save(); ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "rgba(128,128,128,.75)"; ctx.fillRect(0, c.gy - 40, VIEW_W, VIEW_H); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "rgba(105,96,98,1)"; ctx.fillRect(0, c.gy - 40, VIEW_W, VIEW_H); ctx.restore();   // Boden voller Asche: grau statt gruen
+    var sun = cnE(Math.min(1, f / 440)), sx = VIEW_W * .7, sy = cnL(VIEW_H * .5, VIEW_H * .24, sun), gy = c.gy, hor = gy - VIEW_H * .2;
+    giSky([[0, "#1f2029"], [.35, "#463b42"], [.6, "#94604a"], [.8, "#cf8a54"], [1, "#e6a86c"]]);
+    var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .75); sg.addColorStop(0, "rgba(255,240,204,1)"); sg.addColorStop(.04, "rgba(255,206,140,.85)"); sg.addColorStop(.18, "rgba(244,156,86,.38)"); sg.addColorStop(.55, "rgba(200,110,70,.1)"); sg.addColorStop(1, "rgba(200,110,70,0)"); ctx.fillStyle = sg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+    for (var k = 0; k < 7; k++) { var cx2 = ((k * 290 + t * 5) % (VIEW_W + 700)) - 350, cy2 = VIEW_H * (.08 + (k % 3) * .08), w = 200 + (k % 3) * 100, lit = Math.max(0, 1 - Math.abs(cx2 - sx) / (VIEW_W * .55)); var cg = ctx.createLinearGradient(0, cy2 - 20, 0, cy2 + 22); cg.addColorStop(0, "rgba(" + Math.round(80 + 150 * lit) + "," + Math.round(64 + 90 * lit) + "," + Math.round(60 + 40 * lit) + ",.75)"); cg.addColorStop(1, "rgba(36,30,34,.6)"); ctx.fillStyle = cg; ctx.beginPath(); ctx.ellipse(cx2, cy2, w, 16 + (k % 2) * 8, 0, 0, 7); ctx.fill(); }   // Rauchwolken
+    // Vulkan: schattige linke Flanke, sonnige rechte Kante, erkaltete Lavarinnen, Dampf
+    var vx = VIEW_W * .34 - pan * .06, vy = hor + 30, vw = 360, vh = Math.min(200, hor + 30 - VIEW_H * .2);
+    var vg = ctx.createLinearGradient(vx - vw, 0, vx + vw, 0); vg.addColorStop(0, "#1c161d"); vg.addColorStop(.55, "#2a2128"); vg.addColorStop(1, "#4f3832"); ctx.fillStyle = vg;
+    ctx.beginPath(); ctx.moveTo(vx - vw, vy + 10); ctx.bezierCurveTo(vx - vw * .45, vy - vh * .28, vx - vw * .16, vy - vh, vx - 26, vy - vh); ctx.lineTo(vx - 12, vy - vh + 8); ctx.lineTo(vx + 4, vy - vh + 2); ctx.lineTo(vx + 26, vy - vh); ctx.bezierCurveTo(vx + vw * .16, vy - vh, vx + vw * .45, vy - vh * .28, vx + vw, vy + 10); ctx.closePath(); ctx.fill();
+    ctx.save(); ctx.clip(); ctx.lineCap = "round"; for (var q = 0; q < 4; q++) { var sp = [-.9, -.35, .25, .8][q], wv = (W1E.hh(q, 5) - .5) * 60, qx = vx + sp * 14, ln = .55 + W1E.hh(q, 8) * .4; ctx.strokeStyle = "rgba(14,10,14,.4)"; ctx.lineWidth = 7 - Math.abs(sp) * 2; ctx.beginPath(); ctx.moveTo(qx, vy - vh + 8); ctx.bezierCurveTo(qx + sp * 30 + wv, vy - vh * (1 - ln * .35), qx + sp * 90 - wv, vy - vh * (1 - ln * .7), qx + sp * 150 + wv * .5, vy - vh * (1 - ln)); ctx.stroke();
+      ctx.strokeStyle = "rgba(255,100,40," + (.22 * (1 - .8 * sun) * (.6 + .4 * Math.sin(t * 2 + q))).toFixed(3) + ")"; ctx.lineWidth = 1.5; ctx.stroke(); } ctx.restore();
+    ctx.strokeStyle = "rgba(255,190,130,.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(vx + 26, vy - vh); ctx.bezierCurveTo(vx + vw * .16, vy - vh, vx + vw * .45, vy - vh * .28, vx + vw, vy + 10); ctx.stroke();
+    cnSmoke(vx, vy - vh - 2, 9, 32, t, "96,88,90", .7, .05, 110);
+    cnHaze(hor - 40, hor + 30, "176,112,90", .55);
+    var gx = vx, gw = VIEW_W * .2;   // Blickachse auf den Vulkan freihalten
+    cnTrunks(hor + 24, 26, 3, "#5a4a52", "rgba(255,190,130,.4)", 120, 230, 6, 11, pan * .25, gx, gw * .7);   // ferne tote Staemme im Dunst
+    cnHaze(hor - 80, hor + 40, "150,100,90", .55);
+    for (var sv = 0; sv < 4; sv++) cnSmoke(VIEW_W * (.12 + .26 * sv) - (pan * .4) % 300, hor + 20, 5, 34, t + sv * 1.7, "70,62,66", .5, .03, 60);   // Rauchsaeulen
+    cnTrunks(hor + 70, 13, 17, "#2c2228", "rgba(255,170,110,.55)", 230, 380, 13, 22, pan * .55, gx, gw);   // mittlere verkohlte Staemme
+    cnHaze(hor - 40, gy, "110,74,70", .45);
+    ctx.save(); for (var lg = 0; lg < 4; lg++) { var lx2 = ((lg * 380 + W1E.hh(lg, 3) * 140 - pan * .85) % (VIEW_W + 300)) - 150, ll = 110 + W1E.hh(lg, 6) * 90, la = (W1E.hh(lg, 7) - .5) * .22; ctx.translate(lx2, gy - 8); ctx.rotate(la); ctx.fillStyle = "#130e11"; ctx.beginPath(); ctx.ellipse(0, 0, ll / 2, 9, 0, 0, 7); ctx.fill(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "rgba(255,110,40," + (.42 * (1 - .6 * sun) * (.6 + .4 * Math.sin(t * 2 + lg))).toFixed(3) + ")"; ctx.fillRect(-ll * .3, -1, ll * .35, 2); ctx.globalCompositeOperation = "source-over"; ctx.setTransform(SX, 0, 0, SY, 0, 0); } ctx.restore();   // umgestuerzte Staemme mit Restglut
+    cnTrunks(gy + 4, 5, 29, "#120c10", "rgba(255,160,100,.6)", 520, 640, 28, 40, pan * 1.05, gx, gw * 1.1);   // grosse nahe Staemme, oben aus dem Bild
+    var sw = ctx.createRadialGradient(sx, sy, 10, sx, sy, VIEW_W * .8); sw.addColorStop(0, "rgba(255,206,140,.5)"); sw.addColorStop(.35, "rgba(240,150,90,.15)"); sw.addColorStop(1, "rgba(240,150,90,0)"); ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = sw; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();   // Sonne bricht durch
+    cnOn(c); cnGround(c, 23, .12); cnOff();
+    ctx.save(); ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "rgba(128,128,128,.75)"; ctx.fillRect(0, gy - 30, VIEW_W, VIEW_H); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "rgba(112,100,102,1)"; ctx.fillRect(0, gy - 30, VIEW_W, VIEW_H); ctx.restore();   // Boden voller Asche
     cnOn(c);
-    ctx.save(); ctx.globalCompositeOperation = "lighter"; for (var cr2 = 0; cr2 < 10; cr2++) { var qx2 = c.cx + 60 + cr2 * 160 + W1E.hh(cr2, 9) * 70, gl2 = .4 * (1 - .8 * sun) * (.6 + .4 * Math.sin(t * 2 + cr2)); ctx.strokeStyle = "rgba(255,110,40," + gl2.toFixed(3) + ")"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(qx2 - 26, GROUND_Y + 10); ctx.lineTo(qx2 - 6, GROUND_Y + 15); ctx.lineTo(qx2 + 12, GROUND_Y + 9); ctx.lineTo(qx2 + 30, GROUND_Y + 14); ctx.stroke(); } ctx.restore();   // Glutrisse in der Asche
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; for (var cr2 = 0; cr2 < 10; cr2++) { var qx2 = c.cx + 60 + cr2 * 160 + W1E.hh(cr2, 9) * 70, gl2 = .45 * (1 - .7 * sun) * (.6 + .4 * Math.sin(t * 2 + cr2)); ctx.strokeStyle = "rgba(255,110,40," + gl2.toFixed(3) + ")"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(qx2 - 26, GROUND_Y + 10); ctx.lineTo(qx2 - 6, GROUND_Y + 15); ctx.lineTo(qx2 + 12, GROUND_Y + 9); ctx.lineTo(qx2 + 30, GROUND_Y + 14); ctx.stroke(); } ctx.restore();   // Glutrisse
     var lf = f - 40, wk = cnE(Math.min(1, Math.max(0, lf) / 230)), rx = cnL(cnOX(c, -.1), cnOX(c, .3), wk);
-    if (lf >= 0) { ctx.save(); ctx.translate(rx - 46, GROUND_Y + 2); ctx.scale(1, .13); var shg = ctx.createRadialGradient(0, 0, 2, 0, 0, 80); shg.addColorStop(0, "rgba(30,40,80,.45)"); shg.addColorStop(1, "rgba(30,40,80,0)"); ctx.fillStyle = shg; ctx.beginPath(); ctx.arc(0, 0, 80, 0, 7); ctx.fill(); ctx.restore(); }   // langer Schatten von der Sonne weg
+    if (lf >= 0) { ctx.save(); ctx.translate(rx - 46, GROUND_Y + 2); ctx.scale(1, .13); var shg = ctx.createRadialGradient(0, 0, 2, 0, 0, 80); shg.addColorStop(0, "rgba(20,16,24,.5)"); shg.addColorStop(1, "rgba(20,16,24,0)"); ctx.fillStyle = shg; ctx.beginPath(); ctx.arc(0, 0, 80, 0, 7); ctx.fill(); ctx.restore(); }
     var L = w1ChrBegin("cn");
     if (lf >= 0) cnDino(g, "rex", rx, GROUND_Y + 3, 1.15, 1, lf < 230, 0);
-    cnChrEnd(L, { relight: { map: [[0, "rgb(246,214,180)"], [.45, "rgb(214,182,164)"], [1, "rgb(150,138,156)"]], x: sx, y: sy, r: VIEW_W * .9, col: "255,180,120", a: .05 }, rim: "255,190,120", rimA: .9, z: c.z });
+    cnChrEnd(L, { relight: { map: [[0, "rgb(255,228,194)"], [.45, "rgb(228,196,174)"], [1, "rgb(164,150,164)"]], x: sx, y: sy, r: VIEW_W * .9, col: "255,180,120", a: .06 }, rim: "255,190,120", rimA: .95, z: c.z });
     cnOff();
-    cnGrade("rgba(255,236,200,1)", "rgba(196,190,214,1)", "multiply", c.gy - 40, VIEW_H);   // Boden: warm, nach vorn kuehler
-    cnRays(sx, sy, .5, VIEW_H * 1.5, 360, .09, 6);
-    cnMotes(30, 501, "#d8d0cc", .55, 4, .35, VIEW_H * .1, c.gy, t, 1);   // Asche rieselt
-    cnMotes(14, 503, "#fff0c0", .6, 5, .2, VIEW_H * .25, c.gy, t, 0);
-    cnBloom(.26); cnVig(.5, "20,10,14"); cnGrain(.07);
+    cnRays(sx, sy, .5, VIEW_H * 1.5, 360, .16, 7);
+    cnMotes(34, 501, "#cfc6c2", .55, 4, .35, VIEW_H * .1, gy, t, 1);   // Asche rieselt
+    cnMotes(16, 503, "#ff9a50", .7, 3, .2, VIEW_H * .3, gy, t, 0);   // Funken
+    cnBloom(.3); cnVig(.45, "20,10,14"); cnGrain(.07);
     giCapAt([[158, 224, "Die Lava war erloschen."], [320, 488, "Der Vulkan schlief wieder, und über dem Tal ging die Sonne auf."]], f, bar);
     ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 50).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
@@ -27938,7 +27954,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.restore();
     if (tt > 90) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 90) / 30); ctx.textAlign = "center"; ctx.font = "700 " + Math.max(13, Math.min(18, VIEW_W / 28)) + "px " + FF; try { ctx.letterSpacing = "2px"; } catch (e) { } ctx.fillStyle = "rgba(200,255,61,.9)"; ctx.fillText("FORTSETZUNG FOLGT", VIEW_W / 2, VIEW_H * .44 + fs * 1.95); ctx.restore(); }
   }
-  var CN_OW = [[9], [1], [1, 4], [1, 4]];
+  var CN_OW = [[1], [1], [1, 4], [1, 4]];
   function cnOutro(g, sc, bar) {
     if (LPC) return false;
     if (!g._cnOk) { cnHoldDraw(g); return true; }
