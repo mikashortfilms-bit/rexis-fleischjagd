@@ -385,6 +385,11 @@
   .savenote { font-size: .66rem; color: #7F9E6A; max-width: 40ch; margin: 0; line-height: 1.45; }
   .vibbtn { display: none !important; font-size: .74rem; white-space: nowrap; padding: 7px 14px !important; min-height: 0 !important; align-self: center; }
   body.pad .vibbtn { display: inline-flex !important; }
+  body.pad #vibBtn { display: none !important; }
+  #ctlBtn { position: fixed; top: calc(max(14px, env(safe-area-inset-top)) + 54px); right: max(14px, env(safe-area-inset-right)); z-index: 57; width: 44px; height: 44px; border-radius: 50%; display: none; place-items: center; padding: 0; cursor: pointer; color: #F5F7F6; background: rgba(24,28,30,.5); border: 1px solid rgba(255,255,255,.18); backdrop-filter: blur(20px) saturate(1.8); -webkit-backdrop-filter: blur(20px) saturate(1.8); transition: background .15s, transform .15s; }
+  #ctlBtn:hover { background: rgba(24,28,30,.72); transform: scale(1.06); }
+  #ctlBtn:focus-visible { outline: 3px solid #C8FF3D; outline-offset: 2px; }
+  #ctlBtn.show { display: grid; }
   #rxCtl { position: fixed; z-index: 61; }
   #rxCtl .card { max-width: min(92vw, 520px); max-height: 92vh; overflow-y: auto; gap: 10px; }
   .rxc-hint { font-size: .8rem; line-height: 1.45; color: #E9DCC6; margin: 0; max-width: 44ch; text-align: center; }
@@ -12023,6 +12028,16 @@
   }
   function rxcClose() { if (_rxcEl) _rxcEl.hidden = true; RXL.panel = false; RXL.devs.forEach(function (D) { D.last = ""; }); if (_rxcT) { clearInterval(_rxcT); _rxcT = null; } }
   window.__rxcOpen = rxcOpen; window.__rxlOpen = rxlOpen;
+  if (!LPC) (function () {   // runder Knopf oben rechts auf der Startseite (gleicher Stil wie der Vollbild-Knopf)
+    var b = document.createElement("button"); b.id = "ctlBtn"; b.type = "button"; b.title = "Controller einstellen"; b.setAttribute("aria-label", "Controller einstellen");
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.5 15h-7l-1.8 2.4a2.6 2.6 0 0 1-4.5-2.2l.9-4.6A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/><circle cx="15.5" cy="10.6" r=".6" fill="currentColor"/><circle cx="17.3" cy="12.4" r=".6" fill="currentColor"/></svg>';
+    document.body.appendChild(b);
+    b.addEventListener("click", function () { rxcOpen(); });
+    setInterval(function () {
+      var vis = G.state === "menu" && !elMenu.hidden && elCustom.hidden && document.body.classList.contains("pad") && (!_rxcEl || _rxcEl.hidden);
+      if (b.classList.contains("show") !== vis) b.classList.toggle("show", vis);
+    }, 250);
+  })();
   function rxRumble(st, wk, ms) {   // Controller vibrieren lassen; Mitspieler am Laptop: ihr eigener Controller
     try {
       if (loadPref("rexi_rumble", "1") === "0") return;
