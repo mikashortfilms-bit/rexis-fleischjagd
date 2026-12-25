@@ -404,6 +404,32 @@
   .rxc-st { font-size: .8rem; font-weight: 700; white-space: nowrap; }
   .rxc-st.off { color: #F0A090; }
   .rxc-empty { font-size: .8rem; opacity: .7; text-align: center; padding: 8px; }
+  #rxCtl .rxc-card { width: min(92vw, 480px); gap: 14px; padding-top: 26px; }
+  #rxCtl .rxc-card h2 { margin: 0; letter-spacing: .01em; }
+  .rxc-lead { margin: -4px 0 2px; font-size: .84rem; line-height: 1.5; color: rgba(238,246,240,.78); text-align: center; max-width: 36ch; text-wrap: balance; }
+  .rxc-key { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; margin: 0 .15em; border-radius: 50%; background: rgba(200,255,61,.16); border: 1.5px solid #C8FF3D; color: #C8FF3D; font-weight: 800; font-size: .9em; vertical-align: -.25em; }
+  #rxCtl .rxc-row { gap: 14px; padding: 12px 14px; border-radius: 18px; background: rgba(255,255,255,.05); border: 1.5px solid rgba(255,255,255,.07); }
+  #rxCtl .rxc-row:hover { background: rgba(255,255,255,.08); }
+  #rxCtl .rxc-row.hit { transform: scale(1.03); border-color: #C8FF3D; background: rgba(200,255,61,.12); box-shadow: 0 0 0 4px rgba(200,255,61,.12); }
+  .rxc-ic { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 18%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 55%, transparent); }
+  #rxCtl .rxc-nm { font-size: .92rem; line-height: 1.25; }
+  #rxCtl .rxc-nm small { margin-top: 2px; font-size: .72rem; opacity: .62; }
+  .rxc-vib { display: flex; align-items: center; gap: 9px; flex: none; }
+  .rxc-vib em { font-style: normal; font-size: .72rem; font-weight: 700; color: rgba(238,246,240,.7); white-space: nowrap; }
+  .rxc-vib.off em { color: #F0A090; }
+  .rxc-sw { position: relative; display: block; width: 40px; height: 24px; border-radius: 999px; background: rgba(255,255,255,.16); transition: background .18s; flex: none; }
+  .rxc-sw b { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #E9EFEA; box-shadow: 0 1px 3px rgba(0,0,0,.4); transition: transform .18s; }
+  .rxc-sw.on { background: #8BD32A; }
+  .rxc-sw.on b { transform: translateX(16px); }
+  .rxc-light { display: flex; flex-direction: column; gap: 8px; width: 100%; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.08); }
+  .rxc-lrow { display: flex; align-items: center; gap: 12px; padding: 4px 4px 0; }
+  .rxc-lic { flex: none; width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center; font-size: 1.15rem; background: rgba(255,255,255,.06); }
+  .rxc-mini { appearance: none; border: 1.5px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #F5F7F6; font: inherit; font-size: .76rem; font-weight: 700; padding: 7px 13px; border-radius: 999px; cursor: pointer; flex: none; }
+  .rxc-mini:hover { background: rgba(255,255,255,.12); }
+  .rxc-swb { appearance: none; border: 0; background: none; padding: 4px; cursor: pointer; flex: none; border-radius: 999px; }
+  .rxc-mini:focus-visible, .rxc-swb:focus-visible, #rxCtl .rxc-row:focus-visible { outline: 3px solid #C8FF3D; outline-offset: 2px; }
+  #rxCtl #rxcDiag { font-size: .62rem; }
+  #rxCtl #rxcDone { margin-top: 2px; }
   .linkbtn { background: none; border: none; color: #C9B79A; font: inherit; font-size: .72rem; text-decoration: underline; opacity: .7; cursor: pointer; padding: 4px; margin-top: 2px; }
   .linkbtn:hover { opacity: 1; }
   #saveCodeIn { width: min(88vw, 360px); font: 600 .82rem ui-monospace, Menlo, monospace; text-align: center; padding: 9px 10px; border-radius: 10px; border: 2px solid #6B5844; background: #201812; color: #F2E4C6; }
@@ -11986,7 +12012,7 @@
   }
   // ---- Fenster "Controller einstellen" ----
   var _rxcEl = null, _rxcT = null, _rxcTri = {}, _rxcHit = {};
-  function rxcModel(id) { id = String(id || ""); if (/0ce6|0df2|dualsense/i.test(id)) return "PS5-Controller (DualSense)"; if (/05c4|09cc|0ba0|dualshock|wireless controller/i.test(id)) return "PS4-Controller (DualShock 4)"; return "Controller"; }
+  function rxcModel(id) { id = String(id || ""); if (/0ce6|0df2|dualsense/i.test(id)) return "PS5-Controller"; if (/05c4|09cc|0ba0|dualshock|wireless controller/i.test(id)) return "PS4-Controller"; return "Controller"; }
   function rxcPadName(gp) {   // "Mikas Controller" statt "PS4-Controller", falls der Mac den eigenen Namen weitergibt
     var gen = /^(wireless controller|dualsense wireless controller|dualsense edge wireless controller|dualshock ?4?.*|sony.*controller|controller|gamepad|usb gamepad)?$/i;
     function clean(t) { t = String(t || "").replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim(); return gen.test(t) ? "" : t; }
@@ -11998,13 +12024,12 @@
   function rxcBuild() {
     if (_rxcEl) return _rxcEl;
     var el = document.createElement("div"); el.className = "confirmrow overlay"; el.id = "rxCtl"; el.hidden = true;
-    el.innerHTML = '<div class="card"><span class="kicker">Controller</span><h2>Controller einstellen</h2>' +
-      '<p class="rxc-hint">Nimm den Controller, den du einstellen willst, und dr\u00fcck darauf die Taste <b>\u25B3 Dreieck</b>. Dann vibriert genau dieser Controller nicht mehr \u2013 nochmal dr\u00fccken, und er vibriert wieder.</p>' +
+    el.innerHTML = '<div class="card rxc-card"><h2>Controller</h2>' +
+      '<p class="rxc-lead">Dr\u00fcck <span class="rxc-key">\u25B3</span> auf einem Controller \u2013 seine Karte leuchtet auf und die Vibration schaltet um.</p>' +
       '<div class="rxc-list" id="rxcList"></div>' +
-      '<div class="divider"></div>' +
-      '<div id="rxcLight" style="display:flex;flex-direction:column;gap:8px;align-items:center">' +
-      '<p class="rxc-hint">\uD83D\uDCA1 <b>Leuchten</b>: Jeder Controller leuchtet in der Farbe seines Dinos \u2013 im Partyraum und bei der Party-Taste bunt, bei Wut rot, bei einem Treffer blitzt er.</p>' +
-      '<div class="minirow"><button class="btn ghost" id="rxcAdd">Controller zum Leuchten verbinden</button><button class="btn ghost" id="rxcLOn">Leuchten: an</button></div>' +
+      '<div id="rxcLight" class="rxc-light">' +
+      '<div class="rxc-lrow"><span class="rxc-lic">\uD83D\uDCA1</span><span class="rxc-nm">Leuchten in Dino-Farbe<small>Am Mac nur mit USB-Kabel</small></span>' +
+      '<button class="rxc-mini" id="rxcAdd" type="button">Verbinden</button><button class="rxc-swb on" id="rxcLOn" type="button" aria-label="Leuchten an"><i class="rxc-sw on"><b></b></i></button></div>' +
       '<p class="rxc-hint" id="rxcPair" style="display:none"></p>' +
       '<p class="rxc-small" id="rxcLStat"></p><p class="rxc-small" id="rxcDiag" style="opacity:.6"></p></div>' +
       '<button class="btn big" id="rxcDone">Fertig</button></div>';
@@ -12033,21 +12058,23 @@
       var lit = RXL.devs.some(function (D) { return D.idx === gp.index && D.ok && D.fail < 5 && D.sent > 0 && !D.err; });
       var nm = pl ? (pl.nm + (pl.n ? " \u00b7 Spieler " + pl.n : "")) : rxcPadName(gp);
       h += '<div class="rxc-row' + ((_rxcHit[gp.index] || 0) > now ? ' hit' : '') + '" data-i="' + gp.index + '">' +
-        '<span class="rxc-dot" style="background:' + col + ';color:' + col + '"></span>' +
-        '<span class="rxc-nm">' + nm.replace(/</g, "&lt;") + '<small>' + (pl ? rxcPadName(gp).replace(/</g, "&lt;") + ' \u00b7 ' : '') + (lit ? 'leuchtet ' + (pl ? 'in seiner Farbe' : RXC_CNM[i % 4].toLowerCase()) : '\u25B3 dr\u00fccken, um ihn zu finden') + '</small></span>' +
-        '<span class="rxc-st' + (off ? ' off' : '') + '">' + (off ? '\uD83D\uDD15 still' : '\uD83D\uDCF3 vibriert') + '</span></div>';
+        '<span class="rxc-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7h9a4.5 4.5 0 0 1 4.4 3.6l.9 4.6a2.6 2.6 0 0 1-4.5 2.2L15.5 15h-7l-1.8 2.4a2.6 2.6 0 0 1-4.5-2.2l.9-4.6A4.5 4.5 0 0 1 7.5 7z"/><path d="M8 10v3M6.5 11.5h3"/></svg></span>' +
+        '<span class="rxc-nm">' + nm.replace(/</g, "&lt;") + '<small>' + (pl ? rxcPadName(gp).replace(/</g, "&lt;") + ' \u00b7 ' : '') + (lit ? 'leuchtet ' + (pl ? 'in seiner Farbe' : RXC_CNM[i % 4].toLowerCase()) : (pl ? 'im Spiel' : 'bereit')) + '</small></span>' +
+        '<span class="rxc-vib' + (off ? ' off' : '') + '"><em>' + (off ? 'Vibration aus' : 'Vibration an') + '</em><i class="rxc-sw' + (off ? '' : ' on') + '"><b></b></i></span></div>';
     });
     if (!ps.length) h = '<div class="rxc-empty">Kein Controller verbunden \u2013 dr\u00fcck eine Taste auf deinem Controller.</div>';
     if (list.innerHTML !== h) list.innerHTML = h;
     var av = rxlAvail(), lb = _rxcEl.querySelector("#rxcLight");
     lb.style.display = av ? "flex" : "none";
-    var on = _rxcEl.querySelector("#rxcLOn"); on.textContent = "Leuchten: " + (RXL.on ? "an" : "aus"); on.hidden = !RXL.devs.length;
+    var on = _rxcEl.querySelector("#rxcLOn"), onC = "rxc-swb" + (RXL.on ? " on" : "");
+    if (on.className !== onC) { on.className = onC; on.innerHTML = '<i class="rxc-sw' + (RXL.on ? ' on' : '') + '"><b></b></i>'; on.setAttribute("aria-label", "Leuchten " + (RXL.on ? "an" : "aus")); }
+    on.hidden = !RXL.devs.length;
     var n = RXL.devs.filter(function (D) { return D.ok && D.fail < 5; }).length, nb = RXL.devs.filter(function (D) { return D.ok && D.fail < 5 && D.idx >= 0; }).length;
     var pe = _rxcEl.querySelector("#rxcPair");
     if (RXL.pair && RXL.on) { pe.style.display = ""; pe.innerHTML = "\uD83D\uDCA1 Ein Controller <b>blinkt jetzt wei\u00df</b> \u2013 dr\u00fcck auf genau diesem Controller <b>\u25B3</b>, dann wei\u00df das Spiel, welcher es ist."; }
     else pe.style.display = "none";
     _rxcEl.querySelector("#rxcDiag").textContent = RXL.devs.map(function (D) { return (D.kind === "ds" ? "PS5" : "PS4") + (D.bt ? " Bluetooth" : " Kabel") + ": " + (!D.ok ? "\u00f6ffnet nicht" : (D.err ? "Senden klappt nicht (" + D.err.slice(0, 60) + ")" : (D.sent ? "Senden ok" : "wartet"))) + (D.inN ? " \u00b7 Daten 0x" + ("0" + (D.rid || 0).toString(16)).slice(-2) + (D.dl ? " \u00b7 L" + D.dl : "") : " \u00b7 keine Tasten-Daten") + (D.idx >= 0 ? " \u00b7 zugeordnet" : " \u00b7 noch nicht zugeordnet"); }).join("  |  ");
-    _rxcEl.querySelector("#rxcLStat").textContent = !n ? "Einmal mit Maus oder Trackpad klicken und im Chrome-Fenster den Controller ausw\u00e4hlen \u2013 f\u00fcr jeden Controller einmal." : (n + (n === 1 ? " Controller verbunden" : " Controller verbunden") + (nb < n ? " \u2013 dr\u00fcck auf jedem einmal eine Taste, dann leuchtet er" : " \u2013 jeder leuchtet in der Farbe seines Punkts hier"));
+    _rxcEl.querySelector("#rxcLStat").textContent = !n ? "" : (n + (n === 1 ? " Controller verbunden" : " Controller verbunden") + (nb < n ? " \u2013 dr\u00fcck auf jedem einmal eine Taste, dann leuchtet er" : " \u2013 jeder leuchtet in der Farbe seines Punkts hier"));
   }
   function rxcOpen() {
     var el = rxcBuild(); el.hidden = false; RXL.panel = true; _rxcTri = {};
