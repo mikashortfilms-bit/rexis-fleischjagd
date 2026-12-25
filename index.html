@@ -28092,7 +28092,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     el.style.setProperty("--ld-c", col || "200,255,61"); el.style.setProperty("--ld-dur", dur + "ms");
     el.querySelector(".ld-k").textContent = kicker || ""; el.querySelector(".ld-t").innerHTML = titleHtml || ""; el.querySelector(".ld-s").textContent = sub || "";
     el.classList.toggle("blk", kind === "lv");
-    el.classList.remove("go", "wait"); el.style.display = "flex"; void el.offsetWidth; el.classList.add("go", "on");
+    el.classList.remove("go", "wait"); el.style.transition = "none"; el.style.display = "flex"; void el.offsetWidth; el.classList.add("go", "on"); void el.offsetWidth; el.style.transition = "";
   }
   function ldDone() { return LD.dur > 0 && performance.now() - LD.t0 >= LD.dur; }
   function ldHide() { var el = LD.el; if (!el || !el.classList.contains("on")) return; el.classList.remove("on", "blk"); LD.dur = 0; clearTimeout(LD.hT); LD.hT = setTimeout(function () { if (!el.classList.contains("on")) { el.style.display = "none"; el.classList.remove("go", "wait"); } }, 500); }
@@ -28106,6 +28106,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   function ldWorld(i) { return [W1, W2, W3, W4, W5, W6, W7, W8, W9, W10][i] || null; }
   var _ldBegin = beginLevel;
   beginLevel = function (i) {
+    if (typeof i !== "number" || i !== i) { _ldBegin(i); return; }   // ungueltiges Ziel: nie haengen bleiben
     if (LD.lvI != null) { LD.lvI = i; return; }   // es laedt schon: nur das Ziel merken
     var W = ldWorld(i), baked = !W || W.ok || W.off || !W.E;
     var retry = G.level && G.levelIndex === i && G.state !== "menu" && baked;   // Neuversuch im selben Level: sofort weiter
