@@ -8172,6 +8172,10 @@
     return true;
   }
   // laufender Dino fürs Titelbild (gleiche Form wie das Karten-Icon)
+  function nmRxDino(c, x, gy, s, t, id) {
+    if (!RX) return false;
+    try { c.save(); c.translate(x, gy); c.scale(s * .72, s * .72); RX.fig(c, id, RX.pose("walk", t), t, (t % 3.4) < 0.14 ? 0.12 : 1, null); c.restore(); return true; } catch (e) { try { c.restore(); } catch (e2) { } return false; }
+  }
   function nmDinoDraw(c, x, gy, s, t, o) {
     c.save(); c.translate(x - 50 * s, gy - 79 * s + Math.abs(Math.sin(t * 7)) * -3 * s); c.scale(s, s);
     var col = (o && o.a) || "#69C06E", dk = (o && o.b) || "#4E9E57", sw = Math.sin(t * 7) * 5, kind = (o && o.kind) || "", hy = kind === "langi" ? -26 : 0;
@@ -8304,13 +8308,13 @@
     c.strokeStyle = "rgba(255,255,255,.35)"; c.lineWidth = 2; for (y = nmGY(sx) + 10; y < ty; y += 11) { c.beginPath(); c.moveTo(sx + 3, y); c.lineTo(sx + 19, y); c.stroke(); }
     var d1 = { a: "#69C06E", b: "#4E9E57" }, d2 = { a: "#F0A63E", b: "#C77E22" };
     var sdx = W * (.7 + .08 * Math.sin(t * .5 + i));
-    nmDinoDraw(c, sdx, nmGY(sdx), .55, t, d1);
+    if (!nmRxDino(c, sdx, nmGY(sdx), .55, t, "rex")) nmDinoDraw(c, sdx, nmGY(sdx), .55, t, d1);
     var m = i % 5, dx = W * (.5 + .12 * Math.sin(t * .8)), dy = ty + th - 4, ds = .4, dt = t * .6;
     if (m === 1) dx = W * .15 + ((t * 60) % (W * .7));
     else if (m === 2) dy -= Math.abs(Math.sin(t * 3)) * 16;
     else if (m === 3) { var pr = Math.sin(t * .7) * .5 + .5; dx = sx + 11; dy = (ty + th - 4) - (ty + th - 4 - (nmGY(sx) + 24)) * pr; ds = .32; }
     else if (m === 4) { dx = W * .62; dy += Math.sin(t * 2) * 1.5; dt = t * .1; }
-    nmDinoDraw(c, dx, dy, ds, dt, d2);
+    if (!nmRxDino(c, dx, dy, ds, dt, "raptor")) nmDinoDraw(c, dx, dy, ds, dt, d2);
     nmFx(c, W, H, t, T, 10, sc); _nm.H = hh;
   }
   // ---- Tab-Leiste (Karte, Welten, Figur, Freunde, Mehr) + Seiten, wie in der Designvorlage
