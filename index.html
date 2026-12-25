@@ -6580,6 +6580,7 @@
     if (txt) { txt.textContent = solo ? "Dein Partner hat das Spiel verlassen." : ""; txt.hidden = !solo; }
     document.getElementById("resumeBtn").textContent = solo ? "Allein weiterspielen" : "Weiter";
     if (mb) mb.hidden = !solo;
+    var mnb = document.getElementById("menuBtn"); if (mnb) mnb.textContent = (typeof LP !== "undefined" && LP && LP.on) ? "Zur\u00fcck ins Wartezimmer" : "Hauptmen\u00fc";
     var sb = document.getElementById("soundBtn2"); if (sb) sb.textContent = "Ton: " + (audio.get() ? "an" : "aus");
     var mub = document.getElementById("musicBtn2"); if (mub) mub.textContent = "Musik: " + (audio.music && audio.music.getEnabled() ? "an" : "aus");
   }
@@ -6679,6 +6680,22 @@
     }
     resize();
   }
+  function rxToRoom() {   // mitten aus dem Level zurueck ins Wartezimmer (freigeschaltete Level bleiben gespeichert)
+    G._soloPrompt = false; G._wipeCard = null; wipeCardHide();
+    try { elPause.hidden = true; document.getElementById("bossbar").hidden = true; hideDialogue(); } catch (e) { }
+    G.hazards = []; G.ally = null; G.cutNpc = null; G.opening = null; G.outro = null; G._overT = 0;
+    if (G.player) { G.player._bub = null; }
+    enterRoom();
+    try { slMirror(); } catch (e) { }
+  }
+  window.__rxToRoom = rxToRoom;
+  document.getElementById("menuBtn").addEventListener("click", function (ev) {
+    if (typeof LP === "undefined" || !LP || !LP.on) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    LP.kids.forEach(function (k) { try { if (k.win && k.win.__rxToRoom) k.win.__rxToRoom(); } catch (e) { } });
+    rxToRoom();
+    toast("Zur\u00fcck im Wartezimmer \u2013 euer Fortschritt ist gespeichert");
+  }, true);
   document.getElementById("menuBtn").addEventListener("click", function () {
     netLeaveRoom();
     G.state = "menu"; G.level = null; G.spino = null; G.leftWall = null;
@@ -7750,6 +7767,7 @@
   function checkTeamDown() {
     if (!NET.on || G.state !== "play") { G._teamDownT = 0; return; }
     var me = G.player;
+    if (G._wipeCard) return;
     if (!(me.ghost || me.out || me.dead)) { G._teamDownT = 0; return; }
     var anyoneAlive = false, everyoneOut = !!me.out;
     netLivePeers().forEach(function (pe) {
@@ -7762,7 +7780,7 @@
     G._teamDownT = (G._teamDownT || 0) + 1;
     if (G._teamDownT < 45) return;           // grace: a near-simultaneous flag-revive can still land
     G._teamDownT = 0;
-    if (everyoneOut) restartLevelFromDeath();
+    if (everyoneOut) wipeThenRestart();
     else teamRespawnAtCheckpoint();
   }
   // a friend restarted the level from a total wipe -> restart here too
@@ -7802,6 +7820,7 @@
     if (!fromPeer) { NET._rl = Math.max(NET._rl || 0, NET._rlSeen || 0) + 1; NET._rlSeen = NET._rl; if (withIntro) NET._ri = NET._rl; }   // tell the others to restart too
     G.totalMeat = G._meatAtLevelStart != null ? G._meatAtLevelStart : G.totalMeat;
     try { elPause.hidden = true; G._soloPrompt = false; var _ov = document.getElementById("over"); if (_ov) _ov.hidden = true; } catch (e) { }
+    G._wipeCard = null; wipeCardHide();
     if (withIntro) { G.spino = null; document.getElementById("bossbar").hidden = true; hideDialogue(); beginLevel(i); return; }   // "Level neu": mit Level-Intro (Flug + Titel) bei allen
     loadLevel(i);                 // rebuilds the level, new player at x=120, 3 fresh lives, flags reset
     G.state = "play";
@@ -7814,6 +7833,51 @@
     floatText(G.player.x + G.player.w / 2, G.player.y - 20, "Nochmal — von ganz vorn!", "#FFE07A");
   }
 
+  function wipeCardEl() {
+    var el = document.getElementById("rxWipe"); if (el) return el;
+    var st = document.createElement("style");
+    st.textContent =
+      "#rxWipe{position:fixed;inset:0;z-index:57;display:none;align-items:center;justify-content:center;opacity:0;transition:opacity .5s ease;pointer-events:auto;" +
+      "background:radial-gradient(ellipse at 50% 55%,rgba(120,28,18,.55),rgba(6,3,3,.92) 70%);color:#F7F1EA;font-family:'Bricolage Grotesque','Baloo 2',system-ui,sans-serif}" +
+      "#rxWipe.on{opacity:1}#rxWipe .wc{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:0 24px;transform:translateY(10px);transition:transform .6s ease}#rxWipe.on .wc{transform:none}" +
+      "#rxWipe .wk{font-weight:700;font-size:clamp(11px,1.5vw,14px);letter-spacing:.3em;text-transform:uppercase;color:#FFB08A}" +
+      "#rxWipe .wt{font-weight:800;font-size:clamp(34px,6.4vw,70px);line-height:1;letter-spacing:-.02em;text-shadow:0 6px 30px rgba(0,0,0,.6)}" +
+      "#rxWipe .wh{font-size:clamp(20px,3vw,30px);letter-spacing:.2em;color:#E8574A;opacity:.95}" +
+      "#rxWipe .ws{font-weight:500;font-size:clamp(13px,1.7vw,17px);color:rgba(247,241,234,.72);max-width:44ch;line-height:1.4}" +
+      "#rxWipe .wb{position:relative;width:min(46vw,340px);height:3px;margin-top:22px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}" +
+      "#rxWipe .wf{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#E8574A,#FFC15A)}#rxWipe.go .wf{transition:transform 4.1s linear;transform:scaleX(1)}" +
+      "#rxWipe .wn{font-weight:700;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:rgba(247,241,234,.55)}" +
+      "@media (prefers-reduced-motion:reduce){#rxWipe,#rxWipe .wc{transition:none}}";
+    document.head.appendChild(st);
+    el = document.createElement("div"); el.id = "rxWipe"; el.setAttribute("aria-live", "assertive");
+    el.innerHTML = '<div class="wc"><div class="wh">\u2665 \u2665 \u2665</div><div class="wk"></div><div class="wt">Alle Leben verloren!</div><div class="ws"></div><div class="wb"><div class="wf"></div></div><div class="wn">Das Level startet neu</div></div>';
+    document.body.appendChild(el);
+    return el;
+  }
+  function wipeCardShow(i, bossKind) {
+    var el = wipeCardEl(), L = LEVELS[i] || {};
+    var bn = bossKind === "indom" ? "Der Indominus Rex" : bossKind === "anky" ? "Der Ankylosaurus" : bossKind ? "Der Spinosaurus" : "";
+    el.querySelector(".wk").textContent = "Level " + (i + 1) + " \u00b7 " + (L.name || "");
+    el.querySelector(".ws").textContent = (bn ? bn + " war diesmal st\u00e4rker. " : "") + "Kein Problem: Ihr startet das Level gleich nochmal von vorn \u2013 jeder mit 3 frischen Leben.";
+    el.classList.remove("go", "on"); el.style.display = "flex"; void el.offsetWidth; el.classList.add("on", "go");
+    try { elPause.hidden = true; } catch (e) { }
+  }
+  function wipeCardHide() {
+    var el = document.getElementById("rxWipe"); if (!el || el.style.display === "none") return;
+    el.classList.remove("on"); setTimeout(function () { if (!el.classList.contains("on")) { el.style.display = "none"; el.classList.remove("go"); } }, 520);
+  }
+  function wipeThenRestart() {
+    if (G._wipeCard) return;
+    var w = G._wipeCard = { rl: NET._rlSeen || 0, lv: G.levelIndex };
+    if (!LPC) { wipeCardShow(G.levelIndex, G.state === "boss" && G.spino ? G.spino.kind : null); try { audio.hurt(); } catch (e) { } }
+    setTimeout(function () {
+      if (G._wipeCard !== w) return;   // ein Mitspieler hat schon neu gestartet
+      G._wipeCard = null;
+      if ((NET._rlSeen || 0) !== w.rl || G.levelIndex !== w.lv) { wipeCardHide(); return; }
+      restartLevelFromDeath(false, true);   // mit Level-Intro (Flug + Titel), bei allen
+      wipeCardHide();
+    }, LPC ? 4700 : 4300);   // unsichtbare Controller-Fenster warten etwas laenger: das Hauptfenster gibt den Takt vor
+  }
   function retryBoss() {
     var p = G.player, s = G.spino;
     p.dead = false; p.koT = 0; p.hearts = 3; p.invuln = 130;
@@ -8888,6 +8952,7 @@
     return b;
   }
   function enterRoom(after) {
+    try { ldRoomOnce(); } catch (e) { }
     G.mode = "co"; NET.on = true;
     G.state = "lobby"; G.level = null; G.spino = null;
     NET._mapSel = null; particles = []; floaties = []; resetMyFinds();
@@ -11692,6 +11757,7 @@
   function hurt(fromPit) {
     var p = G.player;
     if (p.ghost || p.out || p.dead) return;
+    if (p._bub) return;
     if (loadPref("rexi_god", "0") === "1") { p.hearts = 3; p.lives = Math.max(p.lives || 0, 1); if (!fromPit) return; p.hearts = 4; }   // Unsterblich: Treffer tun nichts (Loecher/Lava setzen nur zurueck, kosten aber kein Herz)
     if (p.invuln > 0 && !fromPit) return;
     if (p.rage > 0 && !fromPit) return;
@@ -12239,10 +12305,10 @@
     clubHitFoes(p); breakRocks(p);
     if (G.ally) updateAlly();
 
-    var _sr = G.level.secR, _lavaT = (_sr && p.y > _sr.y && p.x > _sr.x0 && p.x < _sr.x1) ? ((G.level.deepY || 0) + 140) : lavaTopAt(p.x + p.w / 2);   // Lava-Oberflaeche an dieser Stelle (Grube flach, Hoehle tief)
+    var _sr = G.level.secR, _lavaT = (_sr && p.y > _sr.y && p.x > _sr.x0 && p.x < _sr.x1) ? ((G.level.deepY || 0) + 140) : Math.max(lavaTopAt(p.x + 8), lavaTopAt(p.x + p.w / 2), lavaTopAt(p.x + p.w - 8));   // Lava-Oberflaeche an dieser Stelle (Grube flach, Hoehle tief)
     var _kT = (w1On() && pondAtX(p.x + p.w / 2)) ? Math.min(_lavaT, GROUND_Y + 92) : _lavaT;
     if ((p.koT > 0 || (p.out && w1On())) && p.y + 24 > _kT) { p.vy = 0; p.vx = 0; if (_kT < _lavaT) p.y += ((_kT - 18) - p.y) * 0.05; else p.y = _lavaT - 18; }   // Tod in der Grube: sinkt in die Lava und bleibt liegen
-    if (p.y + 24 > _lavaT && !(p.koT > 0)) {
+    if (p.y + 24 > _lavaT && !(p.koT > 0) && !p._bub) {
       hurt(true);
       if (!p.dead && !(p.koT > 0)) {
         p.x = (typeof p.safeX === "number" ? p.safeX : 120); p.y = (typeof p.safeY === "number" ? p.safeY : GROUND_Y - 48); p.vx = 0; p.vy = 0;
@@ -12675,7 +12741,7 @@
       if (ghost) {
         // both players down in the arena -> the whole level restarts from the top, together
         s._wipeT = netBothDownInBoss() ? (s._wipeT || 0) + 1 : 0;
-        if (s._wipeT > 70) { restartLevelFromDeath(); return; }
+        if (s._wipeT > 70) { s._wipeT = 0; wipeThenRestart(); return; }
       }
     }
 
@@ -12853,7 +12919,7 @@
     var head = { x: s.x + 4, y: s.y - 20, w: s.w - 8, h: 44 };          // generous top target, always
 
     if (ghost) { /* spectator — no contact, no hazards */ }
-    else if (p.bossCd <= 0 && p.vy > 0 && aabb(p, head) && prevBottom <= s.y + 28) {
+    else if (p.bossCd <= 0 && p.vy > 0 && ((aabb(p, head) && prevBottom <= s.y + 28) || bossHeadHit(s, p, prevBottom))) {
       p.vy = -12.5; p.onGround = false; p.bossCd = 20;
       if (vuln) damageSpino();
       else { floatText(s.x + s.w / 2, s.y - 22, "jetzt nicht!", "#FFD9CC"); audio.stomp(); }
@@ -12923,6 +12989,14 @@
     syncHud();
   }
 
+  function bossHeadZone(s) {   // wo der Kopf wirklich gezeichnet ist: vor der Koerperbox (Blickrichtung), bei Indominus/Anky auch hoeher
+    var k = s.kind, F = k === "indom" ? 62 : k === "anky" ? 68 : 56, B = 38;
+    var y0 = s.y + (k === "indom" ? -44 : k === "anky" ? -40 : -14), y1 = s.y + (k === "indom" ? 26 : k === "anky" ? 34 : 44);
+    if (s.phase === "recover") { F += 10; y0 += 6; y1 += 12; }   // benommen: Kopf haengt tiefer und weiter vorn
+    var fx = (s.facing || -1) < 0 ? s.x : s.x + s.w;
+    return (s.facing || -1) < 0 ? { x: fx - F, y: y0, w: F + B, h: y1 - y0 } : { x: fx - B, y: y0, w: F + B, h: y1 - y0 };
+  }
+  function bossHeadHit(s, p, pb) { var hz = bossHeadZone(s); return aabb(p, hz) && pb <= hz.y + 30; }
   window.__lpMainHit = function () { var s = G.spino; if (s && G.state === "boss" && s.phase === "recover") damageSpino(); };
   function damageSpino() {
     if (lpBossHit()) return;
@@ -16378,6 +16452,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
   function lpFoeSync() {
     var MG = null; try { MG = window.parent && window.parent.__G; } catch (e) { }
     if (!MG || !MG.level || !G.level || MG.levelIndex !== G.levelIndex || !(G.state === "play" || G.state === "boss")) return;
+    try { lpWorldSync(MG); } catch (e) { }
     var A = MG.level.foes, B = G.level.foes;
     if (!A || !B || A.length !== B.length) return;
     for (var i = 0; i < A.length; i++) {
@@ -16385,6 +16460,24 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       if (!a.alive) { b.alive = false; b.squish = a.squish; continue; }
       b.x = a.x; b.y = a.y; b.dir = a.dir; b.t = a.t; b.lungeT = a.lungeT; b.lungeCd = 999;   // anspringen entscheidet das Hauptfenster
     }
+  }
+  function lpWorldSync(MG) {
+    if (typeof MG.time === "number" && isFinite(MG.time)) G.time = MG.time;   // Lava-Spalten (Geysire) im selben Takt
+    var i, x, y, sa = MG.level.snappers, sb = G.level.snappers;
+    if (sa && sb && sa.length === sb.length) for (i = 0; i < sa.length; i++) {
+      x = sa[i]; y = sb[i];
+      if (y.st === 1 && x.st === 0) { x.st = 1; x.t = y.t; }   // hier ausgeloest -> auch im Hauptfenster
+      else { y.st = x.st; y.t = x.t; }
+    }
+    function plSync(pa, pb) {
+      if (!pa || !pb || pa.length !== pb.length) return;
+      for (var j = 0; j < pa.length; j++) {
+        var a = pa[j], b = pb[j];
+        if (b._crumbling && !a._crumbling && !a._gone) { a._crumbling = true; a._crumbleT = b._crumbleT; a._crumbleT0 = b._crumbleT0; continue; }
+        b._crumbling = a._crumbling; b._crumbleT = a._crumbleT; b._crumbleT0 = a._crumbleT0; b._gone = a._gone; b._rt = a._rt; b._back = a._back; b.solid = a.solid;
+      }
+    }
+    plSync(MG.level.shk, G.level.shk); plSync(MG.level.crums, G.level.crums);
   }
   // Mitspieler-Fenster: der Boss steht genau dort, wo das Hauptfenster ihn zeigt (jeder trifft, was er sieht)
   function lpBossPull(s) {
@@ -16580,6 +16673,18 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
 
   // ---------- in JEDER Instanz: Bildrand haelt alle zusammen, Verirrte kommen zum Anfuehrer ----------
   // wie weit ich mich von den anderen entfernen darf, damit alle ins Bild passen
+  function lpUnwall(p, x0) {   // nach dem Festhalten am Bildrand: steckt man jetzt in einer Wand, bleibt man davor stehen
+    if (!G.level || p.x === x0) return;
+    var L = G.level.plats, nx = p.x;
+    for (var i = 0; i < L.length; i++) {
+      var q = L[i]; if (!q.solid || q._gone) continue;
+      if (p.y + p.h <= q.y + 6 || p.y >= q.y + q.h) continue;
+      var inN = nx + p.w > q.x && nx < q.x + q.w, in0 = x0 + p.w > q.x && x0 < q.x + q.w;
+      if (!inN || in0) continue;
+      nx = (nx > x0) ? Math.min(nx, q.x - p.w) : Math.max(nx, q.x + q.w);
+    }
+    if (nx !== p.x) { p.x = nx; p.vx = 0; }
+  }
   function lpSpan(xs, span) {
     if (!xs || span < 100) return null;
     var mn = 1e9, mx = -1e9, n = 0;
@@ -16788,7 +16893,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       return;
     }
     if (!H || !H.cam || (G.state !== "play" && G.state !== "boss")) return;
-    var c = H.cam, p = G.player;
+    var c = H.cam, p = G.player, _x0 = p ? p.x : 0;
     if (!p || !G.level || c.lvl !== G.levelIndex || c.st !== G.state) return;
     if (p.dead || p.ghost || p.out) { p._lpOff = 0; return; }
     var lo = c.lo + 34, hi = c.hi - 40 - p.w;   // Platz fuer Kopf, Schwanz und Namensschild
@@ -16805,6 +16910,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     var farX = p.x < lo - 240 || p.x > hi + 240;
     if (!farX && lpVOff(p, c, c.va, 150)) {   // oben/unten aus dem Bild: schwebt gleich in einer Blase zur Gruppe
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; } else if (p.x > hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
+      lpUnwall(p, _x0);
       return;
     }
     var far = farX || p.y > c.bot + 700;
@@ -16817,6 +16923,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       if (p.x < lo) { p.x = lo; if (p.vx < 0) p.vx = 0; }
       else if (p.x > hi) { p.x = hi; if (p.vx > 0) p.vx = 0; }
       p._lpOff = 0;
+      lpUnwall(p, _x0);
       return;
     }
     p._lpOff = (p._lpOff || 0) + 1;
@@ -23664,7 +23771,7 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
       if (!live || p.koT > 0) continue;
       var hit = false;
       if (st.s === 2) { var dx = pcx - b.x, dy = pcy - st.y; hit = dx * dx + dy * dy < (b.r + 16) * (b.r + 16); }
-      else if (st.s === 3 && st.k < 0.15) { hit = Math.abs(pcx - b.x) < b.r + 10 && p.y + p.h > b.y - b.r * 2 + 6; }
+      else if (st.s === 3 && st.k < 0.15) { hit = Math.abs(pcx - b.x) < b.r + 10 && p.y + p.h > b.y - b.r * 2 + 6 && p.y < b.y + 8; }
       if (hit) { var hb = p.hearts; hurt(); if (p.hearts < hb && p.hearts > 0) { p.vy = -9; p.onGround = false; p.vx = pcx < b.x ? -5 : 5; } }
     }
   }
@@ -28096,6 +28203,27 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnCardOut(g); return true;
   }
   window.__CN = { ready: cnReady, pump: cnPump, use: CN.use };
+  function ldBlockClicks(e) { if (LD.el && LD.el.classList.contains("on") && (LD.kind === "boot" || LD.kind === "room")) { e.stopPropagation(); e.preventDefault(); } }
+  window.addEventListener("click", ldBlockClicks, true);
+  function ldBoot() {   // Spielstart: erst das Ladebild, waehrenddessen die erste Welt fertig backen - dann die Titelseite
+    ldShow("boot", "Ein Dino-Abenteuer", 'Rexys <b>Fleischjagd</b>', "Die Urzeit wird geladen \u2026", 8000, "170,235,120");
+    LD.el.classList.add("blk");
+    var t0 = performance.now();
+    (function step() {
+      if (LD.kind !== "boot") return;
+      var w = ldWorld(0); if (w && !w.ok && !w.off && w.E) { try { dPump(w, 18); } catch (e) { } }
+      var ready = !w || w.ok || w.off || !w.E;
+      if (ldDone() && (ready || performance.now() - t0 > 15000)) { ldHide(); return; }
+      requestAnimationFrame(step);
+    })();
+  }
+  function ldRoomOnce() {   // Wartezimmer: nur beim ersten Mal ein Ladebild
+    if (LPC || LD.roomSeen) return; LD.roomSeen = 1;
+    if (LD.el && LD.el.classList.contains("on")) return;
+    ldShow("room", "Zusammen spielen", 'Das <b>Wartezimmer</b>', "Gleich k\u00f6nnt ihr euch umziehen und das n\u00e4chste Level w\u00e4hlen", 8000, "200,255,61");
+    LD.el.classList.add("blk");
+    setTimeout(function () { if (LD.kind === "room") ldHide(); }, 8000);
+  }
   // ======================= Ladebildschirm (vor Intro, Abspann und jedem Level) =======================
   // Feste Laenge: der Balken laeuft immer gleich lang (CSS-Animation, ruckelt also nicht, auch wenn im Hintergrund gebacken wird).
   // Ist das Laden schneller fertig, wartet er trotzdem bis zum Ende; ist es langsamer, bleibt er voll stehen, bis alles bereit ist.
@@ -28696,6 +28824,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   resize();
   drawHearts();
   if (typeof refreshLobby === "function") refreshLobby();   // sync the "Weiterspielen" button + MP availability on boot
+  if (!LPC && !/[?&]noboot/.test(location.search)) { try { ldBoot(); } catch (e) { } }
   if (LPC) lpChildBoot(); else requestAnimationFrame(frame);
 })();
 </script>
