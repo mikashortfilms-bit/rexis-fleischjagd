@@ -16898,9 +16898,24 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     LP.gy = ty;
   }
   // jeden Bildschritt im Hauptfenster: Kamera teilen, Controller verteilen, Mitspieler rechnen lassen
+  function lpGuestAbort() {   // Runde startet, waehrend ein Mitspieler noch im Schrank steht: Umziehen sauber abbrechen
+    var g = LP.guest; if (!g) return;
+    NET.name = g.save.nm; NET.colorIdx = g.save.co; NET.charType = g.save.ch; NET.xmas = g.save.xm;
+    if (G.player && g.ch0) { G.player.char = g.ch0.c; G.player._xm = g.ch0.x; }
+    var kk = document.querySelector("#custom h2"); if (kk && g.kTxt != null) kk.innerHTML = g.kTxt;
+    LP.guest = null; document.body.classList.remove("lpGuest");
+    try { if (!elCustom.hidden) elCustom.hidden = true; } catch (e) { }
+    if (!g.dead && g.cur && g.k.win && g.k.win.__lpWearDone) { try { g.k.win.__lpWearDone({ nm: g.cur.nm, co: g.cur.co, ch: g.cur.ch || "rex", xm: !!g.cur.xm }); } catch (e) { } }
+    LP.sig = "";
+  }
   function lpMainTick(now) {
     if (G.state === "menu" || G.mode === "sp" || (!NET.on && G.state !== "lobby")) { lpEnd(); return; }
+    if (LP.guest && G.state !== "lobby") lpGuestAbort();
     var H = LP.hub, pads = lpPadMap();
+    (function () {   // jeder Controller gehoert genau einem Spieler
+      var seen = {}; if (LP.p1 >= 0) seen[LP.p1] = 1;
+      LP.kids.forEach(function (k) { if (k.pad != null && k.pad >= 0) { if (seen[k.pad]) k.pad = -1; else seen[k.pad] = 1; } });
+    })();
     lpGroup();
     H.cam = (G.level && (G.state === "play" || G.state === "boss" || G.state === "paused")) ? { lvl: G.levelIndex, st: (G.state === "paused" ? (G.prevState || "play") : G.state), lo: cxCache, hi: cxCache + VIEW_W, top: cyCache, bot: cyCache + VIEW_H, lead: LP.lead, room: !!LP.split, xs: LP.split ? null : LP.ptsX, ys: LP.split ? null : LP.ptsY, va: LP.split ? null : LP.va, vh: VIEW_H, fv: lpFitV() } : null;
     H.ps = (G.state === "paused");
@@ -16960,7 +16975,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     var k = null; LP.kids.forEach(function (q) { if (q.slot === w.slot) k = q; });
     if (!k || !k.win || !w.cur) return;
     var cur = w.cur;
-    LP.guest = { k: k, save: { nm: NET.name, co: NET.colorIdx, ch: NET.charType, xm: NET.xmas }, ch0: G.player ? { c: G.player.char, x: G.player._xm } : null };
+    LP.guest = { k: k, cur: cur, save: { nm: NET.name, co: NET.colorIdx, ch: NET.charType, xm: NET.xmas }, ch0: G.player ? { c: G.player.char, x: G.player._xm } : null };
     NET.name = cur.nm; NET.colorIdx = cur.co; NET.charType = cur.ch || "rex"; NET.xmas = !!cur.xm;
     openCustom(lpGuestClose, true);
     var kk = document.querySelector("#custom h2"), col = DINO_COLORS[cur.co] || DINO_COLORS[1];
