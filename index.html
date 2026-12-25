@@ -11891,8 +11891,16 @@
       if (D.idx >= 0) return;
       var hx = ("0000" + D.dev.productId.toString(16)).slice(-4);
       var same = live.filter(function (O) { return O.dev.productId === D.dev.productId; });
-      var cand = pads.filter(function (gp) { return String(gp.id).toLowerCase().indexOf(hx) >= 0; });
-      if (same.length === 1 && cand.length === 1 && !RXL.devs.some(function (O) { return O.idx === cand[0].index; })) D.idx = cand[0].index;
+      var hs = D.dev.productId.toString(16);
+      var cand = pads.filter(function (gp) { var gi = String(gp.id).toLowerCase(); return gi.indexOf(hx) >= 0 || gi.indexOf("-" + hs + "-") >= 0; });
+      if (same.length === 1 && cand.length === 1 && !RXL.devs.some(function (O) { return O.idx === cand[0].index; })) { D.idx = cand[0].index; return; }
+      // Mac-App: der Controller-Name steht vorne im Namen des Controllers (z. B. "Controller Galaxy Extended Gamepad")
+      var pn = String(D.dev.productName || "").toLowerCase().trim();
+      if (pn) {
+        var sameN = live.filter(function (O) { return String(O.dev.productName || "").toLowerCase().trim() === pn; });
+        var candN = pads.filter(function (gp) { return String(gp.id).toLowerCase().indexOf(pn) === 0; });
+        if (sameN.length === 1 && candN.length === 1 && !RXL.devs.some(function (O) { return O.idx === candN[0].index; })) D.idx = candN[0].index;
+      }
     });
     live.forEach(function (D) {
       if (!D.rise || now - D.rise > 400) return;
@@ -12015,7 +12023,7 @@
   function rxcModel(id) { id = String(id || ""); if (/0ce6|0df2|dualsense/i.test(id)) return "PS5-Controller"; if (/05c4|09cc|0ba0|dualshock|wireless controller/i.test(id)) return "PS4-Controller"; return "Controller"; }
   function rxcPadName(gp) {   // "Mikas Controller" statt "PS4-Controller", falls der Mac den eigenen Namen weitergibt
     var gen = /^(wireless controller|dualsense wireless controller|dualsense edge wireless controller|dualshock ?4?.*|sony.*controller|controller|gamepad|usb gamepad)?$/i;
-    function clean(t) { t = String(t || "").replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim(); return gen.test(t) ? "" : t; }
+    function clean(t) { t = String(t || "").replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{1,4}-[0-9a-f]{1,4}-/i, "").replace(/\s+(extended )?gamepad$/i, "").trim(); return gen.test(t) ? "" : t; }
     var nm = "";
     try { RXL.devs.forEach(function (D) { if (!nm && D.idx === gp.index && D.dev) nm = clean(D.dev.productName); }); } catch (e) { }
     if (!nm) nm = clean(gp.id);
@@ -12066,6 +12074,7 @@
     if (list.innerHTML !== h) list.innerHTML = h;
     var av = rxlAvail(), lb = _rxcEl.querySelector("#rxcLight");
     lb.style.display = av ? "flex" : "none";
+    if (window.__rexyApp && !_rxcEl._app) { _rxcEl._app = 1; var sm = _rxcEl.querySelector(".rxc-lrow small"); if (sm) sm.textContent = "\u00dcber die Mac-App \u2013 auch ohne Kabel"; var ab = _rxcEl.querySelector("#rxcAdd"); if (ab) ab.style.display = "none"; }
     var on = _rxcEl.querySelector("#rxcLOn"), onC = "rxc-swb" + (RXL.on ? " on" : "");
     if (on.className !== onC) { on.className = onC; on.innerHTML = '<i class="rxc-sw' + (RXL.on ? ' on' : '') + '"><b></b></i>'; on.setAttribute("aria-label", "Leuchten " + (RXL.on ? "an" : "aus")); }
     on.hidden = !RXL.devs.length;
