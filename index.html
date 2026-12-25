@@ -11921,7 +11921,12 @@
       if (best >= 0 && cnt === 1) { RXL.devs.forEach(function (O) { if (O !== D && O.idx === best) O.idx = -1; }); D.idx = best; }
     });
   }
-  function rxlHex(h, k) { h = String(h || "#ffffff").replace("#", ""); var r = parseInt(h.substr(0, 2), 16) || 0, g = parseInt(h.substr(2, 2), 16) || 0, b = parseInt(h.substr(4, 2), 16) || 0, m = Math.max(r, g, b, 1), f = 255 / m * k; return [Math.round(r * f), Math.round(g * f), Math.round(b * f)]; }
+  function rxlHex(h, k) {
+    h = String(h || "#ffffff").replace("#", ""); var r = parseInt(h.substr(0, 2), 16) || 0, g = parseInt(h.substr(2, 2), 16) || 0, b = parseInt(h.substr(4, 2), 16) || 0;
+    var mx = Math.max(r, g, b, 1), mn = Math.min(r, g, b), sat = (mx - mn) / mx;
+    if (sat > 0.1) { var s2 = Math.min(1, 0.72 + sat * 0.45), lo = mx * (1 - s2); var sc = function (c) { return lo + (c - mn) * (mx - lo) / Math.max(1, mx - mn); }; r = sc(r); g = sc(g); b = sc(b); }   // kraeftiger, gleicher Farbton
+    var f = 255 / Math.max(r, g, b, 1) * k; return [Math.round(r * f), Math.round(g * f), Math.round(b * f)];
+  }
   function rxlHue(h, k) { h = ((h % 1) + 1) % 1; var i = Math.floor(h * 6), f = h * 6 - i, q = 1 - f, a = [[1, f, 0], [q, 1, 0], [0, 1, f], [0, q, 1], [f, 0, 1], [1, 0, q]][i % 6]; return [Math.round(a[0] * 255 * k), Math.round(a[1] * 255 * k), Math.round(a[2] * 255 * k)]; }
   function rxLightWant() {   // was der Controller dieses Spielers gerade zeigen soll
     var t = performance.now() / 1000, p = G.player, col = myColor().a, so = (LPC && LPC.slot) ? LPC.slot * 0.27 : 0;
@@ -11944,7 +11949,7 @@
   function rxcPads() { return rxVibPads().slice(0, 4); }
   function rxcPlayer(idx) {   // Spieler-Nummer + Farbe im Zusammen-Modus
     if (typeof LP === "undefined" || !LP || !LP.on) return null;
-    if (idx === LP.p1) return { n: 1, nm: NET.name || "Spieler 1", col: myColor().a };
+    if (idx === LP.p1) { var gs = LP.guest && LP.guest.save; return { n: 1, nm: (gs ? gs.nm : NET.name) || "Spieler 1", col: gs ? (DINO_COLORS[gs.co] || DINO_COLORS[1]).a : myColor().a }; }
     for (var i = 0; i < LP.kids.length; i++) { var k = LP.kids[i]; if (k.pad === idx) return { n: k.slot, nm: (k.cfg && k.cfg.nm) || ("Spieler " + k.slot), col: (DINO_COLORS[k.cfg.co] || DINO_COLORS[1]).a }; }
     return null;
   }
@@ -11955,6 +11960,9 @@
     if (RXL.panel) { if (RXL.pair === D) return (Math.floor(now / 260) % 2) ? [255, 255, 255] : [0, 0, 0]; return D.idx >= 0 ? rxlHex(rxcRowCol(D.idx), 1) : [50, 50, 50]; }
     if (typeof LP !== "undefined" && LP && LP.on) {
       if (D.idx < 0) return [45, 45, 45];
+      var gq = LP.guest;
+      if (gq && gq.k && D.idx === gq.k.pad) return rxlHex(myColor().a, 1);   // Gast zieht sich gerade um: seine Vorschau-Farbe
+      if (gq && D.idx === LP.p1) { if (G.state === "lobby" && G._room && G._room.party > 0) return rxlHue(performance.now() / 1000 * 0.7, 1); return rxlHex((DINO_COLORS[gq.save.co] || DINO_COLORS[1]).a, 1); }
       if (D.idx === LP.p1) return rxLightWant();
       for (var i = 0; i < LP.kids.length; i++) { var k = LP.kids[i]; if (k.pad === D.idx) { try { var c = k.win && k.win.__rxLight && k.win.__rxLight(); if (c) return c; } catch (e) { } return rxlHex((DINO_COLORS[k.cfg.co] || DINO_COLORS[1]).a, 1); } }
       return [45, 45, 45];
@@ -11969,7 +11977,8 @@
     return !gp || rxVibOff(gp);
   }
   function rxlSend(D, c, pl) {
-    var d = D.dev, r = c[0] | 0, g = c[1] | 0, b = c[2] | 0, a, n, id;
+    var gm = function (v) { v = Math.max(0, Math.min(255, v | 0)); return Math.round(255 * Math.pow(v / 255, 2)); };   // Lampen zeigen Mischtoene weisslich: Gamma
+    var d = D.dev, r = gm(c[0]), g = gm(c[1]), b = gm(c[2]), a, n, id;
     if (D.kind === "ds4") {
       if (!D.bt) { a = new Uint8Array(rxlLen(d, 0x05, 31)); a[0] = 0x02; a[5] = r; a[6] = g; a[7] = b; return d.sendReport(0x05, a); }
       id = 0x11; n = 77; D.dl = rxlLen(d, 0x11, 77); a = new Uint8Array(n); a[0] = 0xC0; a[2] = 0x07; a[7] = r; a[8] = g; a[9] = b;
@@ -11989,9 +11998,11 @@
     if (D.kind === "ds4") {
       var mw = (D.rumNow && D.rumNow[0]) || 0, ms = (D.rumNow && D.rumNow[1]) || 0;
       a[5] = mw; a[6] = ms;
+      var onMac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
       var vA = signed(0xA2);
       a[1] = 0x20; a[2] = 0xF3; a[3] = 0x04; a[20] = 0x43; a[21] = 0x43; a[23] = 0x4d; a[24] = 0x85;
-      var vC = signed(0x52);
+      if (onMac) return d.sendReport(id, signed(0x52));
+      var vC = signed(0xA2);
       return d.sendReport(id, vA).then(function () { return d.sendReport(id, vC).catch(function () { }); });
     }
     var mac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
