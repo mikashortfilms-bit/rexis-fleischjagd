@@ -19999,7 +19999,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     g.globalCompositeOperation = "destination-out"; var bf = g.createLinearGradient(0, H * .62, 0, H); bf.addColorStop(0, "rgba(0,0,0,0)"); bf.addColorStop(1, "rgba(0,0,0,1)"); g.fillStyle = bf; g.fillRect(0, H * .62, W, H * .38); g.globalCompositeOperation = "source-over";
     return (_volC[k] = c);
   }
-  function volcDraw(cx, cy, e, ys) {
+  function volcDraw(cx, cy, e, ys) { if (G._volcCool) e = false;   // erloschen: keine Glut, keine Funken
     if (volcDraw.off == null) volcDraw.off = 0;
     var tt = G.time || 0, gs = (typeof ys === "number" && WD.c.skyG) ? ys + WD.c.skyG : GROUND_Y - cy, P = 3200, sc = e ? .6 : .74, sx = VIEW_W * (.42 + .22 * Math.sin(cx * .00022)) - 500 * sc, y0 = gs - 470 * sc - 40 + volcDraw.off; volcDraw.off += (((G.state === "opening" || G.state === "intro") ? 80 : 0) - volcDraw.off) * .04;   // in Zwischenszenen (Kinobalken, Zoom) etwas tiefer, damit Krater und Fontaene im Bild sind
     if (sx > VIEW_W + 60 || sx < -1000 * sc - 60) return;
@@ -25826,7 +25826,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.translate(feetX, feetY);
     ctx.scale(p.facing, 1);
     ctx.fillStyle = "rgba(0,0,0,.16)";
-    ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, 7); ctx.fill();
+    if (!p._noSh) { ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, 7); ctx.fill(); }
     if (p.ghost || p._ghostRemote) {
       ctx.globalAlpha = 0.46 + Math.sin((p.ghostT || 0) * 0.12) * 0.08;
       ghostGlowOld();
@@ -26107,7 +26107,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.translate(feetX, feetY);
     ctx.scale(p.facing, 1);
     ctx.fillStyle = "rgba(0,0,0,.16)";
-    ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, 7); ctx.fill();
+    if (!p._noSh) { ctx.beginPath(); ctx.ellipse(0, 2, 22, 6, 0, 0, 7); ctx.fill(); }
     if (p.ghost || p._ghostRemote) {
       ctx.globalAlpha = 0.46 + Math.sin((p.ghostT || 0) * 0.12) * 0.08;
       ghostGlowOld();
@@ -26898,6 +26898,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     G.player = { x: o.x, y: -48, w: 42, h: 48, facing: face, char: o.species, blink: o.blink || 0, run: o.run, vx: mv ? 2 : 0, onGround: !(lift > 2), rage: 0, koT: 0, dead: false, ghost: false, out: false, swing: 0, invuln: 0, _remote: false, _who: "ally", _ent: o,
       _tint: o.hero ? (typeof myColor === "function" ? myColor() : null) : (COMPANION_TINT[o.species] || COMPANION_TINT.rex) };
     if (o._cn) for (var _cq in o._cn) G.player[_cq] = o._cn[_cq];
+    if (window.__giSh && !(lift > 2)) { G.player._noSh = 1; window.__giSh.push([ctx.getTransform(), sx, gy, s]); }
     ctx.save(); ctx.translate(sx, gy - (lift || 0)); ctx.scale(s, s); ctx.translate(-(o.x + 21), 0);
     try { drawChar(); } catch (e) { }
     ctx.restore(); G.player = saveP;
@@ -27186,8 +27187,11 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     return P;
   }
   // Figuren nehmen das Licht der Szene an (eigene Ebene: Grundton, Lichtquelle, Blitz, Lichtsaum von oben)
+  function cnChrBegin() { var L = w1ChrBegin("cn"); window.__giSh = L ? [] : null; return L; }
   function cnChrEnd(L, P) {
+    var shL = window.__giSh; window.__giSh = null;
     if (!L) return; ctx = L.main;
+    if (shL && shL.length) { ctx.save(); shL.forEach(function (q) { ctx.setTransform(q[0]); ctx.translate(q[1], q[2]); ctx.scale(q[3], q[3]); var sg = ctx.createRadialGradient(0, 2, 2, 0, 2, 26); sg.addColorStop(0, "rgba(10,8,12,.42)"); sg.addColorStop(1, "rgba(10,8,12,0)"); ctx.fillStyle = sg; ctx.save(); ctx.scale(1, .26); ctx.beginPath(); ctx.arc(0, 8, 26, 0, 7); ctx.fill(); ctx.restore(); }); ctx.restore(); }   // weicher dunkler Kontaktschatten unter jeder Figur
     var g = L.g, W = L.c.width, H = L.c.height;
     if (P.relight) {
       var R2 = P.relight; if (!L.m) L.m = document.createElement("canvas"); var m = L.m; if (m.width !== W || m.height !== H) { m.width = W; m.height = H; }
@@ -27200,6 +27204,10 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       g.globalCompositeOperation = "lighter"; var kg = g.createRadialGradient(R2.x, R2.y, 6, R2.x, R2.y, R2.r); kg.addColorStop(0, "rgba(" + R2.col + "," + R2.a + ")"); kg.addColorStop(.35, "rgba(" + R2.col + "," + (R2.a * .55).toFixed(3) + ")"); kg.addColorStop(1, "rgba(" + R2.col + ",0)"); g.fillStyle = kg; g.fillRect(-50, -50, VIEW_W + 100, VIEW_H + 100);   // Feuer als Licht
       if (R2.fill) { var fg2 = g.createRadialGradient(R2.x, R2.y, 6, R2.x, R2.y, R2.r * 2.2); fg2.addColorStop(0, "rgba(" + R2.col + "," + R2.fill + ")"); fg2.addColorStop(1, "rgba(" + R2.col + ",0)"); g.fillStyle = fg2; g.fillRect(-50, -50, VIEW_W + 100, VIEW_H + 100); }
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = "destination-in"; g.drawImage(m, 0, 0);   // nur wo Figuren sind
+      // halbdurchsichtige Pixel (Schatten, Staub) duerfen nicht hell umgefaerbt werden: Licht nur "atop" aufs Original legen -> fast unsichtbare Pixel bleiben dunkel
+      if (!L.m2) L.m2 = document.createElement("canvas"); var m2 = L.m2; if (m2.width !== W || m2.height !== H) { m2.width = W; m2.height = H; }
+      var m2g = m2.getContext("2d"); m2g.setTransform(1, 0, 0, 1, 0, 0); m2g.globalCompositeOperation = "copy"; m2g.drawImage(L.c, 0, 0);
+      g.globalCompositeOperation = "copy"; g.drawImage(m, 0, 0); g.globalCompositeOperation = "source-atop"; g.drawImage(m2, 0, 0);
       g.restore();
     }
     g.save(); g.setTransform(SX, 0, 0, SY, 0, 0); g.globalCompositeOperation = "source-atop";
@@ -27513,7 +27521,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnBg(c); CN.sky = null;
     cnOn(c); cnGround(c, 11, .5);
     cnLeafMeat(3560, GROUND_Y + 2, 1.25, t);   // Fleisch liegt fest am Wegrand: die Kamera bringt es ins Bild (kein Aufploppen)
-    var L = w1ChrBegin("cn"); cnHero(g, rx, GROUND_Y + 3, 1, 1, walkMove ? 1.3 * GI_SPEED * (f < 300 ? 1 : Math.max(0, 1 - (f - 300) / 50)) : 0, 0);
+    var L = cnChrBegin(); cnHero(g, rx, GROUND_Y + 3, 1, 1, walkMove ? 1.3 * GI_SPEED * (f < 300 ? 1 : Math.max(0, 1 - (f - 300) / 50)) : 0, 0);
     var spS = function (q) { return q === "langhals" ? .62 : q === "anky" ? .9 : 1; };   // die zwei Freunde kommen von rechts dazu
     if (g.fr1 && f > 330) { var xa = Math.max(.58, 1.15 - (f - 330) * 2.6 / VIEW_W); giDino(giDinoOf(g, g.fr1), cnIX(c, VIEW_W * xa), GROUND_Y + 2, .8 * spS(g.fr1), -1, xa > .58, 0); }
     if (g.fr2 && f > 470) { var xb = Math.max(.84, 1.15 - (f - 470) * 2.6 / VIEW_W); giDino(giDinoOf(g, g.fr2), cnIX(c, VIEW_W * xb), GROUND_Y + 2, .7 * spS(g.fr2), -1, xb > .84, 0); }
@@ -27542,7 +27550,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnOn(c); cnGround(c, 21, .4, function (x) { return x > X + 20 && x < X + 330; });
     var RP = cnRock(sx0, GROUND_Y - 122, 300, 126, 9, "rgba(255,170,110,.25)", "rgba(255,170,100,.55)"), ry = cnTopAt(RP, sx0, 50) + 5;
     var roar = f > 90 && f < 300;
-    var L = w1ChrBegin("cn");
+    var L = cnChrBegin();
     giBoss("spino", sx0, ry, 1.55, -1, roar ? "intro" : "idle", t);
     cnHero(g, X - 260, GROUND_Y + 3, 1.05, 1, false, 0);
     cnChrEnd(L, { air: [60, 14, 10, .32], rim: "255,150,80", rimA: .85, rimOff: 2.6, z: z });
@@ -27576,7 +27584,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnBg(c); CN.sky = null;
     cnOn(c); cnGround(c, 41, .45, function (x) { return x > cl - 220 && x < cl + 280; });
     var RP = cnRock(cl + 30, ch, 520, 96, 14, "rgba(170,190,255,.18)", "rgba(170,190,255,.4)");
-    var L = w1ChrBegin("cn");
+    var L = cnChrBegin();
     giBoss("indom", cl + 70, cnTopAt(RP, cl + 70, 50) + 6, 1.45, -1, "idle", t, { _cnRoar: roar * 1.15 });
     [[cl - 90, .3], [cl + 210, 1.6]].forEach(function (R, n) {   // Raptoren lauern geduckt, wippen, schauen sich um und fauchen mit
       var ry = cnTopAt(RP, R[0], 24) + 3, look = Math.sin(t * .9 + R[1] * 3), hiss = Math.max(roar * .8, Math.max(0, Math.sin(t * .7 + R[1] * 5) - .85) * 4);
@@ -27683,7 +27691,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     cnBg(c); CN.sky = null;
     cnOn(c); cnGround(c, 61, .55, function (x) { return Math.abs(x - X) < 120; });
     if (f < 290) for (var m = 0; m < 4; m++) { var mA = Math.min(1, f / 30) * cnE(Math.min(1, (290 - f) / 40)); ctx.save(); ctx.globalAlpha = mA; cnMeat(X - 255 + m * 170 + (m > 1 ? 40 : -40) + Math.sin(t * 1.5 + m) * 6, GROUND_Y - 150 + Math.sin(t * 2 + m * 1.4) * 8 - (m % 2) * 26 - (1 - mA) * 14 * (f > 200 ? 1 : 0), .9 * (.85 + .15 * mA), t * 2 + m); ctx.restore(); }   // sanft ein- und ausblenden
-    var L = w1ChrBegin("cn"); if (lf >= 0) cnHero(g, rx, GROUND_Y + 4, 1.12, -1, lf < 80, hop);
+    var L = cnChrBegin(); if (lf >= 0) cnHero(g, rx, GROUND_Y + 4, 1.12, -1, lf < 80, hop);
     cnChrEnd(L, { air: [255, 230, 190, .04], rim: "255,244,210", rimA: .55, z: z });
     cnOff();
     cnRays(sx + 60, sy - 60, -.55, VIEW_H * 1.5, 340, .2, 4);
@@ -27765,45 +27773,36 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       }
     }
   }
-  function cnO0(g, f, d, bar, W) {   // zerstoerter Dschungel nach dem Ausbruch: verkohlte Staemme in Tiefenschichten, Rauch, Asche; in der Luecke schlaeft der Vulkan, die Sonne bricht durch
-    var t = G.time, u = cnE(f / d), X = 2400, pan = f * .3;
-    var c = cnCam(X + f * .16, VIEW_H * .8, cnL(1.2, 1.3, u), VIEW_W * .4, null, .3);
-    var sun = cnE(Math.min(1, f / 440)), sx = VIEW_W * .7, sy = cnL(VIEW_H * .5, VIEW_H * .24, sun), gy = c.gy, hor = gy - VIEW_H * .2;
-    giSky([[0, "#1f2029"], [.35, "#463b42"], [.6, "#94604a"], [.8, "#cf8a54"], [1, "#e6a86c"]]);
-    var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .75); sg.addColorStop(0, "rgba(255,240,204,1)"); sg.addColorStop(.04, "rgba(255,206,140,.85)"); sg.addColorStop(.18, "rgba(244,156,86,.38)"); sg.addColorStop(.55, "rgba(200,110,70,.1)"); sg.addColorStop(1, "rgba(200,110,70,0)"); ctx.fillStyle = sg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    cnClouds(sx, sy, t);
-    // Vulkan: schattige linke Flanke, sonnige rechte Kante, erkaltete Lavarinnen, Dampf
-    var vx = VIEW_W * .34 - pan * .06, vy = hor + 30, vw = 360, vh = Math.min(200, hor + 30 - VIEW_H * .2);
-    var vg = ctx.createLinearGradient(vx - vw, 0, vx + vw, 0); vg.addColorStop(0, "#1c161d"); vg.addColorStop(.55, "#2a2128"); vg.addColorStop(1, "#4f3832"); ctx.fillStyle = vg;
-    ctx.beginPath(); ctx.moveTo(vx - vw, vy + 10); ctx.bezierCurveTo(vx - vw * .45, vy - vh * .28, vx - vw * .16, vy - vh, vx - 26, vy - vh); ctx.lineTo(vx - 12, vy - vh + 8); ctx.lineTo(vx + 4, vy - vh + 2); ctx.lineTo(vx + 26, vy - vh); ctx.bezierCurveTo(vx + vw * .16, vy - vh, vx + vw * .45, vy - vh * .28, vx + vw, vy + 10); ctx.closePath(); ctx.fill();
-    ctx.save(); ctx.clip(); ctx.lineCap = "round"; for (var q = 0; q < 4; q++) { var sp = [-.9, -.35, .25, .8][q], wv = (W1E.hh(q, 5) - .5) * 60, qx = vx + sp * 14, ln = .55 + W1E.hh(q, 8) * .4; ctx.strokeStyle = "rgba(14,10,14,.4)"; ctx.lineWidth = 7 - Math.abs(sp) * 2; ctx.beginPath(); ctx.moveTo(qx, vy - vh + 8); ctx.bezierCurveTo(qx + sp * 30 + wv, vy - vh * (1 - ln * .35), qx + sp * 90 - wv, vy - vh * (1 - ln * .7), qx + sp * 150 + wv * .5, vy - vh * (1 - ln)); ctx.stroke();
-      ctx.strokeStyle = "rgba(255,100,40," + (.22 * (1 - .8 * sun) * (.6 + .4 * Math.sin(t * 2 + q))).toFixed(3) + ")"; ctx.lineWidth = 1.5; ctx.stroke(); } ctx.restore();
-    ctx.strokeStyle = "rgba(255,190,130,.55)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(vx + 26, vy - vh); ctx.bezierCurveTo(vx + vw * .16, vy - vh, vx + vw * .45, vy - vh * .28, vx + vw, vy + 10); ctx.stroke();
-    cnSmoke(vx, vy - vh - 2, 9, 32, t, "96,88,90", .7, .05, 110);
-    cnHaze(hor - 40, hor + 30, "176,112,90", .55);
-    var gx = vx, gw = VIEW_W * .2;   // Blickachse auf den Vulkan freihalten
-    cnTrunks(hor + 24, 26, 3, "#5a4a52", "rgba(255,190,130,.4)", 120, 230, 6, 11, pan * .25, gx, gw * .7);   // ferne tote Staemme im Dunst
-    cnHaze(hor - 80, hor + 40, "150,100,90", .55);
-    for (var sv = 0; sv < 4; sv++) cnSmoke(VIEW_W * (.12 + .26 * sv) - (pan * .4) % 300, hor + 20, 5, 34, t + sv * 1.7, "70,62,66", .5, .03, 60);   // Rauchsaeulen
-    cnTrunks(hor + 70, 13, 17, "#2c2228", "rgba(255,170,110,.55)", 230, 380, 13, 22, pan * .55, gx, gw);   // mittlere verkohlte Staemme
-    cnHaze(hor - 40, gy, "110,74,70", .45);
-    ctx.save(); for (var lg = 0; lg < 4; lg++) { var lx2 = ((lg * 380 + W1E.hh(lg, 3) * 140 - pan * .85) % (VIEW_W + 300)) - 150, ll = 110 + W1E.hh(lg, 6) * 90, la = (W1E.hh(lg, 7) - .5) * .22; ctx.translate(lx2, gy - 8); ctx.rotate(la); ctx.fillStyle = "#130e11"; ctx.beginPath(); ctx.ellipse(0, 0, ll / 2, 9, 0, 0, 7); ctx.fill(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "rgba(255,110,40," + (.42 * (1 - .6 * sun) * (.6 + .4 * Math.sin(t * 2 + lg))).toFixed(3) + ")"; ctx.fillRect(-ll * .3, -1, ll * .35, 2); ctx.globalCompositeOperation = "source-over"; ctx.setTransform(SX, 0, 0, SY, 0, 0); } ctx.restore();   // umgestuerzte Staemme mit Restglut
-    cnTrunks(gy + 4, 5, 29, "#120c10", "rgba(255,160,100,.6)", 520, 640, 28, 40, pan * 1.05, gx, gw * 1.1);   // grosse nahe Staemme, oben aus dem Bild
+  function cnO0(g, f, d, bar, W) {   // nach dem Ausbruch: Level-10-Welt (Vulkan, Baeume, Hintergrund), aber erloschen und ausgebrannt; Sonne bricht durch den Rauch, Rexy laeuft durch die Asche
+    var t = G.time, u = cnE(f / d);
+    var c = cnCam(5200 + f * .16, VIEW_H * .8, cnL(1.18, 1.28, u), VIEW_W * .4, null, .3);
+    var sun = cnE(Math.min(1, f / 440)), sx = VIEW_W * .74, sy = cnL(VIEW_H * .5, VIEW_H * .26, sun), gy = c.gy;
+    CN.sky = function (cx, cy, ys, ph) {
+      if (ph) return;
+      ctx.save(); ctx.setTransform(SX, 0, 0, SY, 0, 0);
+      giSky([[0, "#1f2029"], [.35, "#463b42"], [.6, "#94604a"], [.8, "#cf8a54"], [1, "#e6a86c"]]);
+      var sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, VIEW_W * .75); sg.addColorStop(0, "rgba(255,240,204,1)"); sg.addColorStop(.04, "rgba(255,206,140,.85)"); sg.addColorStop(.18, "rgba(244,156,86,.38)"); sg.addColorStop(.55, "rgba(200,110,70,.1)"); sg.addColorStop(1, "rgba(200,110,70,0)"); ctx.fillStyle = sg; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      cnClouds(sx, sy, t);
+      ctx.restore();
+    };
+    G._volcCool = 1; cnBg(c); G._volcCool = 0; CN.sky = null;
+    var sa = ctx.createLinearGradient(0, VIEW_H * .12, 0, VIEW_H * .5); sa.addColorStop(0, "rgba(128,128,128,0)"); sa.addColorStop(1, "rgba(128,128,128,.85)"); ctx.save(); ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = sa; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();   // alles Gruen verbrannt
+    var bn = ctx.createLinearGradient(0, VIEW_H * .15, 0, VIEW_H); bn.addColorStop(0, "rgba(235,200,180,1)"); bn.addColorStop(1, "rgba(96,80,82,1)"); ctx.save(); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = bn; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();   // verkohlt, nach unten dunkler
+    for (var sv = 0; sv < 4; sv++) cnSmoke(VIEW_W * (.12 + .26 * sv) - (f * .3) % 300, gy - 70, 5, 34, t + sv * 1.7, "78,70,72", .45, .03, 60);   // Rauch steigt aus dem toten Wald
     var sw = ctx.createRadialGradient(sx, sy, 10, sx, sy, VIEW_W * .8); sw.addColorStop(0, "rgba(255,206,140,.5)"); sw.addColorStop(.35, "rgba(240,150,90,.15)"); sw.addColorStop(1, "rgba(240,150,90,0)"); ctx.save(); ctx.globalCompositeOperation = "screen"; ctx.fillStyle = sw; ctx.fillRect(0, 0, VIEW_W, VIEW_H); ctx.restore();   // Sonne bricht durch
-    cnOn(c); cnGround(c, 23, .12); cnOff();
-    ctx.save(); ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = "rgba(128,128,128,.75)"; ctx.fillRect(0, gy - 30, VIEW_W, VIEW_H); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = "rgba(112,100,102,1)"; ctx.fillRect(0, gy - 30, VIEW_W, VIEW_H); ctx.restore();   // Boden voller Asche
+    cnOn(c); cnGround(c, 23, 0); cnOff();
+    var ag = ctx.createLinearGradient(0, gy - 40, 0, gy + 10); ag.addColorStop(0, "rgba(128,128,128,0)"); ag.addColorStop(1, "rgba(128,128,128,.75)"); var am = ctx.createLinearGradient(0, gy - 40, 0, gy + 14); am.addColorStop(0, "rgba(255,255,255,1)"); am.addColorStop(1, "rgba(118,106,108,1)"); ctx.save(); ctx.globalCompositeOperation = "saturation"; ctx.fillStyle = ag; ctx.fillRect(0, gy - 40, VIEW_W, VIEW_H); ctx.globalCompositeOperation = "multiply"; ctx.fillStyle = am; ctx.fillRect(0, gy - 40, VIEW_W, VIEW_H); ctx.restore();   // Boden voller Asche (weich einblenden, keine Kante)
     cnOn(c);
     ctx.save(); ctx.globalCompositeOperation = "lighter"; for (var cr2 = 0; cr2 < 10; cr2++) { var qx2 = c.cx + 60 + cr2 * 160 + W1E.hh(cr2, 9) * 70, gl2 = .45 * (1 - .7 * sun) * (.6 + .4 * Math.sin(t * 2 + cr2)); ctx.strokeStyle = "rgba(255,110,40," + gl2.toFixed(3) + ")"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(qx2 - 26, GROUND_Y + 10); ctx.lineTo(qx2 - 6, GROUND_Y + 15); ctx.lineTo(qx2 + 12, GROUND_Y + 9); ctx.lineTo(qx2 + 30, GROUND_Y + 14); ctx.stroke(); } ctx.restore();   // Glutrisse
-    var lf = f - 40, wk = cnE(Math.min(1, Math.max(0, lf) / 230)), rx = cnL(cnOX(c, -.1), cnOX(c, .3), wk);
-    if (lf >= 0) { ctx.save(); ctx.translate(rx - 46, GROUND_Y + 2); ctx.scale(1, .13); var shg = ctx.createRadialGradient(0, 0, 2, 0, 0, 80); shg.addColorStop(0, "rgba(20,16,24,.5)"); shg.addColorStop(1, "rgba(20,16,24,0)"); ctx.fillStyle = shg; ctx.beginPath(); ctx.arc(0, 0, 80, 0, 7); ctx.fill(); ctx.restore(); }
-    var L = w1ChrBegin("cn");
-    if (lf >= 0) cnDino(g, "rex", rx, GROUND_Y + 3, 1.15, 1, lf < 230, 0);
-    cnChrEnd(L, { relight: { map: [[0, "rgb(255,228,194)"], [.45, "rgb(228,196,174)"], [1, "rgb(164,150,164)"]], x: sx, y: sy, r: VIEW_W * .9, col: "255,180,120", a: .06 }, rim: "255,190,120", rimA: .95, z: c.z });
+    var lf = f - 30, wk = Math.min(1, Math.max(0, lf) / (d - 60)), rx = cnL(cnOX(c, -.12), cnOX(c, .5), wk * (2 - wk) * .5 + wk * .5);   // laeuft die ganze Szene ueber
+    var L = cnChrBegin();
+    if (lf >= 0) cnDino(g, "rex", rx, GROUND_Y + 3, 1.15, 1, true, 0);
+    cnChrEnd(L, { relight: { map: [[0, "rgb(255,228,194)"], [.45, "rgb(228,196,174)"], [1, "rgb(164,150,164)"]], x: sx, y: sy, r: VIEW_W * .9, col: "255,180,120", a: .05 }, rim: "255,190,120", rimA: .9, z: c.z });
     cnOff();
     cnRays(sx, sy, .5, VIEW_H * 1.5, 360, .16, 7);
     cnMotes(34, 501, "#cfc6c2", .55, 4, .35, VIEW_H * .1, gy, t, 1);   // Asche rieselt
     cnMotes(16, 503, "#ff9a50", .7, 3, .2, VIEW_H * .3, gy, t, 0);   // Funken
-    cnBloom(.3); cnVig(.45, "20,10,14"); cnGrain(.07);
+    cnBloom(.25); cnVig(.45, "20,10,14"); cnGrain(.07);
     giCapAt([[158, 224, "Die Lava war erloschen."], [320, 488, "Der Vulkan schlief wieder, und über dem Tal ging die Sonne auf."]], f, bar);
     ctx.fillStyle = "rgba(0,0,0," + Math.max(0, 1 - f / 50).toFixed(3) + ")"; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
@@ -27851,7 +27850,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
         return; }
       var RR = rexRot(lf); if (lf <= 28) rq = { _cnRot: RR, _cnMo: lf <= 6 ? 1 : lf <= 13 ? .7 : lf <= 22 ? 1 : .04, _cnRo: lf <= 6 ? .25 : lf > 13 && lf <= 22 ? .35 : 0, _cnArm: lf > 7 && lf <= 13 ? -1.3 * cnE((lf - 7) / 6) : lf > 13 && lf <= 22 ? 1.5 - 2.8 * (1 - cnE((lf - 13) / 4)) * (lf < 17 ? 1 : 0) : 0, _cnUp: lf > 13 && lf <= 22 ? 1 : 0, _cnTuck: lf <= 13 ? .35 * Math.sin(lf / 13 * Math.PI) : 0, _cnYo: lf > 13 && lf < 18 ? -3 : 0 }; });   // buecken, ausholen, mit ganzem Koerper werfen
     rx._cn = rq;
-    var L = w1ChrBegin("cn");
+    var L = cnChrBegin();
     [0, 2, 4, 1, 3].forEach(function (i) { var C = CN_OCAST[i], hop = 0; if (C[0] === "rex" && f > 795 && f < 838) hop = Math.sin((f - 795) / 43 * Math.PI) * 34;
       hx[i] = cnOuDino(g, c0, C[0], f, C[2], C[3], C[1], C[4], C[5], hop, C[6]); });
     cnChrEnd(L, { relight: { map: [[0, "rgb(255,248,226)"], [.5, "rgb(246,238,214)"], [1, "rgb(196,200,186)"]], x: VIEW_W * .3, y: -VIEW_H * .15, r: VIEW_W * 1.2, col: "255,226,170", a: .1 }, rim: "255,236,190", rimA: .55, z: c.z });
@@ -27906,7 +27905,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       var x = cnOX(c0, C[1]), dx = x - 9000, w = C[0] === "langhals" ? 70 : 46; ctx.save(); ctx.translate(x + dx * .12, GROUND_Y + (C[2] ? -2 : 4)); ctx.scale(1, .16); var sg = ctx.createRadialGradient(0, 0, 2, 0, 0, w); sg.addColorStop(0, "rgba(0,0,0,.45)"); sg.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(0, 0, w, 0, 7); ctx.fill(); ctx.restore();
     });
     var jx = cnOX(c0, .84), jh = ctx.createRadialGradient(jx, GROUND_Y - 44, 2, jx, GROUND_Y - 44, 46); jh.addColorStop(0, "rgba(255,236,170,.22)"); jh.addColorStop(1, "rgba(255,236,170,0)"); ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = jh; ctx.fillRect(jx - 50, GROUND_Y - 94, 100, 100); ctx.restore();
-    var L = w1ChrBegin("cn"); CN.noHalo = 1;
+    var L = cnChrBegin(); CN.noHalo = 1;
     [["langhals", .14, 1], ["jesus", .84, 1], ["spino", .65, 1], ["rex", .3, 0], ["anky", .74, 0]].forEach(function (C) { var hp = 0; if (hopAt && f > hopAt && f < hopAt + 24) hp = Math.sin((f - hopAt) / 24 * Math.PI) * 16; cnOuDino(g, c0, C[0], f, -9999, C[1], C[1], 1, C[1] < .5 ? 1 : -1, hp, C[2]); }); CN.noHalo = 0;
     cnChrEnd(L, { relight: { map: [[0, "rgb(255," + Math.round(205 + 15 * fl) + ",160)"], [.28, "rgb(240,178,128)"], [.55, "rgb(150,128,140)"], [1, "rgb(70,80,132)"]], x: fpS[0], y: fpS[1] - 20 * c.z, r: 560 * c.z * (.75 + .25 * lvl), col: "255,140,60", a: (.1 * lvl * fl).toFixed(3) }, rim: "255,170,90", rimA: .3 * lvl, z: c.z });
     cnFire(9000, GROUND_Y + 2, 1.05, t, lvl);
@@ -27939,7 +27938,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
       var XF = [22, 48, 128, 150, 232, 258, 290, 322], xf = 0, xb = -1;   // zusaetzliche Blitze (Doppelschlaege, Wetterleuchten)
       XF.forEach(function (q, k) { var e = lf - q; if (e >= 0 && e < 40) { var v = Math.exp(-e / 5) * (k % 2 ? .7 : 1); if (v > xf) { xf = v; xb = k; } } });
       var FL = Math.max(g.fl, xf), wk = cnE(Math.min(1, lf / 150)), ex = ix + (1 - wk) * 230, ey = GROUND_Y + Math.abs(Math.sin(wk * Math.PI * 3)) * -4 * (1 - wk);
-      var L = w1ChrBegin("cn"); giBoss("indom", ex, ey, 1.6, -1, (lf > 110 && lf < 330) ? "intro" : wk < 1 ? "stalk" : "idle", t);
+      var L = cnChrBegin(); giBoss("indom", ex, ey, 1.6, -1, (lf > 110 && lf < 330) ? "intro" : wk < 1 ? "stalk" : "idle", t);
       var dark = .62 * (1 - Math.min(1, lf / 210)) + .12;   // anfangs nur Umriss, Blitze zeigen ihn
       var k3 = 1 - dark * .75, F3 = Math.min(1, FL * 1.3), mx3 = function (a, b) { return Math.round(Math.min(255, a * k3 + (255 - a * k3) * F3 * b)); };
       cnChrEnd(L, { relight: { map: [[0, "rgb(" + mx3(255, .6) + "," + mx3(170, .7) + "," + mx3(140, .8) + ")"], [.5, "rgb(" + mx3(185, .6) + "," + mx3(120, .7) + "," + mx3(140, .8) + ")"], [1, "rgb(" + mx3(90, .6) + "," + mx3(70, .7) + "," + mx3(110, .8) + ")"]], x: ip0[0], y: ip0[1] + 140, r: 420 * c.z, col: "255,90,40", a: 0 }, rim: "255,140,90", rimA: .7 + .3 * F3, z: c.z });   // Lavaglut von unten, Blitze zeigen ihn
@@ -27968,7 +27967,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     ctx.restore();
     if (tt > 90) { ctx.save(); ctx.globalAlpha = Math.min(1, (tt - 90) / 30); ctx.textAlign = "center"; ctx.font = "700 " + Math.max(13, Math.min(18, VIEW_W / 28)) + "px " + FF; try { ctx.letterSpacing = "2px"; } catch (e) { } ctx.fillStyle = "rgba(200,255,61,.9)"; ctx.fillText("FORTSETZUNG FOLGT", VIEW_W / 2, VIEW_H * .44 + fs * 1.95); ctx.restore(); }
   }
-  var CN_OW = [[1], [1], [1, 4], [1, 4]];
+  var CN_OW = [[9], [1], [1, 4], [1, 4]];
   function cnOutro(g, sc, bar) {
     if (LPC) return false;
     if (!g._cnOk) { cnHoldDraw(g); return true; }
