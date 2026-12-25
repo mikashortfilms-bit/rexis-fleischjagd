@@ -11987,6 +11987,14 @@
   // ---- Fenster "Controller einstellen" ----
   var _rxcEl = null, _rxcT = null, _rxcTri = {}, _rxcHit = {};
   function rxcModel(id) { id = String(id || ""); if (/0ce6|0df2|dualsense/i.test(id)) return "PS5-Controller (DualSense)"; if (/05c4|09cc|0ba0|dualshock|wireless controller/i.test(id)) return "PS4-Controller (DualShock 4)"; return "Controller"; }
+  function rxcPadName(gp) {   // "Mikas Controller" statt "PS4-Controller", falls der Mac den eigenen Namen weitergibt
+    var gen = /^(wireless controller|dualsense wireless controller|dualsense edge wireless controller|dualshock ?4?.*|sony.*controller|controller|gamepad|usb gamepad)?$/i;
+    function clean(t) { t = String(t || "").replace(/\s*\(.*$/, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim(); return gen.test(t) ? "" : t; }
+    var nm = "";
+    try { RXL.devs.forEach(function (D) { if (!nm && D.idx === gp.index && D.dev) nm = clean(D.dev.productName); }); } catch (e) { }
+    if (!nm) nm = clean(gp.id);
+    return nm ? nm.slice(0, 32) : rxcModel(gp.id);
+  }
   function rxcBuild() {
     if (_rxcEl) return _rxcEl;
     var el = document.createElement("div"); el.className = "confirmrow overlay"; el.id = "rxCtl"; el.hidden = true;
@@ -12023,10 +12031,10 @@
     ps.forEach(function (gp, i) {
       var pl = rxcPlayer(gp.index), col = rxcRowCol(gp.index), off = rxVibOff(gp);
       var lit = RXL.devs.some(function (D) { return D.idx === gp.index && D.ok && D.fail < 5 && D.sent > 0 && !D.err; });
-      var nm = pl ? (pl.nm + (pl.n ? " \u00b7 Spieler " + pl.n : "")) : rxcModel(gp.id);
+      var nm = pl ? (pl.nm + (pl.n ? " \u00b7 Spieler " + pl.n : "")) : rxcPadName(gp);
       h += '<div class="rxc-row' + ((_rxcHit[gp.index] || 0) > now ? ' hit' : '') + '" data-i="' + gp.index + '">' +
         '<span class="rxc-dot" style="background:' + col + ';color:' + col + '"></span>' +
-        '<span class="rxc-nm">' + nm.replace(/</g, "&lt;") + '<small>' + (pl ? rxcModel(gp.id) + ' \u00b7 ' : '') + (lit ? 'leuchtet ' + (pl ? 'in seiner Farbe' : RXC_CNM[i % 4].toLowerCase()) : '\u25B3 dr\u00fccken, um ihn zu finden') + '</small></span>' +
+        '<span class="rxc-nm">' + nm.replace(/</g, "&lt;") + '<small>' + (pl ? rxcPadName(gp).replace(/</g, "&lt;") + ' \u00b7 ' : '') + (lit ? 'leuchtet ' + (pl ? 'in seiner Farbe' : RXC_CNM[i % 4].toLowerCase()) : '\u25B3 dr\u00fccken, um ihn zu finden') + '</small></span>' +
         '<span class="rxc-st' + (off ? ' off' : '') + '">' + (off ? '\uD83D\uDD15 still' : '\uD83D\uDCF3 vibriert') + '</span></div>';
     });
     if (!ps.length) h = '<div class="rxc-empty">Kein Controller verbunden \u2013 dr\u00fcck eine Taste auf deinem Controller.</div>';
