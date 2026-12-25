@@ -11846,8 +11846,12 @@
     D.bt = D.kind === "ds" ? rxlRep(dev, 0x31) > 0 : rxlRep(dev, 0x11) > 0;
     RXL.devs.push(D);
     D.inN = 0; D.sent = 0; D.err = "";
-    dev.addEventListener("inputreport", function (e) { D.inN++; var p = rxlSig(D, e.reportId, e.data); if (p == null) return; if (p && !D.prs) D.rise = performance.now(); D.prs = p; });
-    (dev.opened ? Promise.resolve() : dev.open()).then(function () { D.ok = 1; try { rxcPaint(); } catch (e) { } }).catch(function () { D.fail = 99; });
+    dev.addEventListener("inputreport", function (e) { D.inN++; D.rid = e.reportId; var p = rxlSig(D, e.reportId, e.data); if (p == null) return; if (p && !D.prs) D.rise = performance.now(); D.prs = p; });
+    (dev.opened ? Promise.resolve() : dev.open()).then(function () {
+      D.ok = 1; try { rxcPaint(); } catch (e) { }
+      // PS4 ueber Bluetooth startet im Sparmodus und hoert dann nicht aufs Licht: Kalibrier-Daten lesen schaltet ihn in den vollen Modus
+      if (D.kind === "ds4" && D.bt && dev.receiveFeatureReport) { dev.receiveFeatureReport(0x02).catch(function () { return dev.receiveFeatureReport(0x05); }).catch(function () { }).then(function () { D.last = ""; D.lt = 0; }); }
+    }).catch(function () { D.fail = 99; });
   }
   var _rxlPadP = {}, _rxlPadRise = {};
   function rxlBindTick() {   // welcher Leuchtbalken gehoert zu welchem Controller? (gleichzeitig gedrueckte Taste)
@@ -11930,10 +11934,18 @@
       if (!D.bt) { a = new Uint8Array(rxlLen(d, 0x02, 47)); a.set(cm, 0); return d.sendReport(0x02, a); }
       id = 0x31; n = rxlLen(d, 0x31, 77); a = new Uint8Array(n); D.seq = (D.seq + 1) & 15; a[0] = D.seq << 4; a[1] = 0x10; a.set(cm, 2);
     }
-    var buf = new Uint8Array(n - 2); buf[0] = 0xA2; buf[1] = id; buf.set(a.subarray(0, n - 4), 2);
-    var crc = rxlCrc(buf, n - 2);
-    a[n - 4] = crc & 255; a[n - 3] = (crc >>> 8) & 255; a[n - 2] = (crc >>> 16) & 255; a[n - 1] = (crc >>> 24) & 255;
-    return d.sendReport(id, a);
+    function signed(seed) {   // gleiche Nachricht, Pruefsumme passend zum Weg, den das System benutzt
+      var o = new Uint8Array(a), buf = new Uint8Array(n - 2); buf[0] = seed; buf[1] = id; buf.set(o.subarray(0, n - 4), 2);
+      var crc = rxlCrc(buf, n - 2);
+      o[n - 4] = crc & 255; o[n - 3] = (crc >>> 8) & 255; o[n - 2] = (crc >>> 16) & 255; o[n - 1] = (crc >>> 24) & 255;
+      return o;
+    }
+    var mac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
+    var vs = [signed(mac ? 0x52 : 0xA2), signed(mac ? 0xA2 : 0x52)];
+    if (id === 0x11) { var a0 = a[0]; a[0] = 0x80; vs.push(signed(0xA2)); a[0] = a0; }   // Variante ohne Pruefsummen-Kennung
+    var pr = d.sendReport(id, vs[0]);
+    vs.slice(1).forEach(function (v) { pr = pr.then(function () { return d.sendReport(id, v).catch(function () { }); }); });
+    return pr;
   }
   function rxlPlNo(idx) { var pl = rxcPlayer(idx); return pl ? pl.n : 0; }
   function rxlTick() {
@@ -11947,7 +11959,7 @@
       else { if (rxlFragile(D)) return; c = rxlColorFor(D) || [45, 45, 45]; }
       var pl = off ? 0 : ([0, 0x04, 0x0A, 0x15, 0x1B][rxlPlNo(D.idx)] || 0);
       var key = c.join(",") + "|" + pl;
-      if ((key === D.last && now - D.lt < 2500) || now - D.lt < 45) return;
+      if ((key === D.last && now - D.lt < 2500) || now - D.lt < (D.bt ? 90 : 45)) return;
       var first = D.kind === "ds" && !D.init;
       D.busy = 1; D.lt = now;
       try { rxlSend(D, c, pl).then(function () { D.busy = 0; D.fail = 0; D.sent++; D.err = ""; }, function (er) { D.busy = 0; D.fail++; D.err = String((er && (er.name + ": " + er.message)) || "Fehler"); }); } catch (e) { D.busy = 0; D.fail++; D.err = String(e && e.message || e); }
@@ -12027,7 +12039,7 @@
     var pe = _rxcEl.querySelector("#rxcPair");
     if (RXL.pair && RXL.on) { pe.style.display = ""; pe.innerHTML = "\uD83D\uDCA1 Ein Controller <b>blinkt jetzt wei\u00df</b> \u2013 dr\u00fcck auf genau diesem Controller <b>\u25B3</b>, dann wei\u00df das Spiel, welcher es ist."; }
     else pe.style.display = "none";
-    _rxcEl.querySelector("#rxcDiag").textContent = RXL.devs.map(function (D) { return (D.kind === "ds" ? "PS5" : "PS4") + (D.bt ? " Bluetooth" : " Kabel") + ": " + (!D.ok ? "\u00f6ffnet nicht" : (D.err ? "Senden klappt nicht (" + D.err.slice(0, 60) + ")" : (D.sent ? "Senden ok" : "wartet"))) + (D.inN ? "" : " \u00b7 keine Tasten-Daten") + (D.idx >= 0 ? " \u00b7 zugeordnet" : " \u00b7 noch nicht zugeordnet"); }).join("  |  ");
+    _rxcEl.querySelector("#rxcDiag").textContent = RXL.devs.map(function (D) { return (D.kind === "ds" ? "PS5" : "PS4") + (D.bt ? " Bluetooth" : " Kabel") + ": " + (!D.ok ? "\u00f6ffnet nicht" : (D.err ? "Senden klappt nicht (" + D.err.slice(0, 60) + ")" : (D.sent ? "Senden ok" : "wartet"))) + (D.inN ? " \u00b7 Daten 0x" + ("0" + (D.rid || 0).toString(16)).slice(-2) : " \u00b7 keine Tasten-Daten") + (D.idx >= 0 ? " \u00b7 zugeordnet" : " \u00b7 noch nicht zugeordnet"); }).join("  |  ");
     _rxcEl.querySelector("#rxcLStat").textContent = !n ? "Einmal mit Maus oder Trackpad klicken und im Chrome-Fenster den Controller ausw\u00e4hlen \u2013 f\u00fcr jeden Controller einmal." : (n + (n === 1 ? " Controller verbunden" : " Controller verbunden") + (nb < n ? " \u2013 dr\u00fcck auf jedem einmal eine Taste, dann leuchtet er" : " \u2013 jeder leuchtet in der Farbe seines Punkts hier"));
   }
   function rxcOpen() {
