@@ -11845,7 +11845,8 @@
     var D = { dev: dev, kind: (dev.productId === 0x0ce6 || dev.productId === 0x0df2) ? "ds" : "ds4", bt: false, seq: 0, init: 0, last: "", lt: 0, fail: 0, prs: 0, rise: 0, idx: -1, ok: 0, busy: 0 };
     D.bt = D.kind === "ds" ? rxlRep(dev, 0x31) > 0 : rxlRep(dev, 0x11) > 0;
     RXL.devs.push(D);
-    dev.addEventListener("inputreport", function (e) { var p = rxlSig(D, e.reportId, e.data); if (p == null) return; if (p && !D.prs) D.rise = performance.now(); D.prs = p; });
+    D.inN = 0; D.sent = 0; D.err = "";
+    dev.addEventListener("inputreport", function (e) { D.inN++; var p = rxlSig(D, e.reportId, e.data); if (p == null) return; if (p && !D.prs) D.rise = performance.now(); D.prs = p; });
     (dev.opened ? Promise.resolve() : dev.open()).then(function () { D.ok = 1; try { rxcPaint(); } catch (e) { } }).catch(function () { D.fail = 99; });
   }
   var _rxlPadP = {}, _rxlPadRise = {};
@@ -11855,6 +11856,14 @@
     RXL.devs.forEach(function (D) { if (D.idx >= 0 && !pads.some(function (g) { return g.index === D.idx; })) D.idx = -1; });
     var live = RXL.devs.filter(function (D) { return D.ok && D.fail < 5; });
     if (live.length === 1 && pads.length === 1) { live[0].idx = pads[0].index; return; }
+    // gleiches Modell nur einmal da: Leuchtbalken und Controller passen eindeutig zusammen
+    live.forEach(function (D) {
+      if (D.idx >= 0) return;
+      var hx = ("0000" + D.dev.productId.toString(16)).slice(-4);
+      var same = live.filter(function (O) { return O.dev.productId === D.dev.productId; });
+      var cand = pads.filter(function (gp) { return String(gp.id).toLowerCase().indexOf(hx) >= 0; });
+      if (same.length === 1 && cand.length === 1 && !RXL.devs.some(function (O) { return O.idx === cand[0].index; })) D.idx = cand[0].index;
+    });
     live.forEach(function (D) {
       if (!D.rise || now - D.rise > 400) return;
       var best = -1, bd = 1e9, cnt = 0;
@@ -11893,7 +11902,7 @@
   function rxlColorFor(D) {
     var now = performance.now(), fl = RXL.flash[D.idx];
     if (fl && now < fl) return (Math.floor(now / 110) % 2) ? [255, 255, 255] : [0, 0, 0];
-    if (RXL.panel) return D.idx >= 0 ? rxlHex(rxcRowCol(D.idx), 1) : [50, 50, 50];
+    if (RXL.panel) { if (RXL.pair === D) return (Math.floor(now / 260) % 2) ? [255, 255, 255] : [0, 0, 0]; return D.idx >= 0 ? rxlHex(rxcRowCol(D.idx), 1) : [50, 50, 50]; }
     if (typeof LP !== "undefined" && LP && LP.on) {
       if (D.idx < 0) return [45, 45, 45];
       if (D.idx === LP.p1) return rxLightWant();
@@ -11902,7 +11911,8 @@
     }
     return rxLightWant();
   }
-  function rxlFragile(D) {   // PS4-Controller ueber Bluetooth, dessen Vibration aus ist: lieber gar nichts hinschicken
+  function rxlFragile(D) {   // (abgeschaltet: Licht braucht kaum Strom, alle Controller duerfen leuchten)
+    return false;
     if (D.kind !== "ds4" || !D.bt) return false;
     if (D.idx < 0) return true;
     var gp = null; rxVibPads().forEach(function (q) { if (q.index === D.idx) gp = q; });
@@ -11940,7 +11950,7 @@
       if ((key === D.last && now - D.lt < 2500) || now - D.lt < 45) return;
       var first = D.kind === "ds" && !D.init;
       D.busy = 1; D.lt = now;
-      try { rxlSend(D, c, pl).then(function () { D.busy = 0; D.fail = 0; }, function () { D.busy = 0; D.fail++; }); } catch (e) { D.busy = 0; D.fail++; }
+      try { rxlSend(D, c, pl).then(function () { D.busy = 0; D.fail = 0; D.sent++; D.err = ""; }, function (er) { D.busy = 0; D.fail++; D.err = String((er && (er.name + ": " + er.message)) || "Fehler"); }); } catch (e) { D.busy = 0; D.fail++; D.err = String(e && e.message || e); }
       if (!first) D.last = key;
       D.offSent = off ? 1 : 0;
     });
@@ -11976,7 +11986,8 @@
       '<div id="rxcLight" style="display:flex;flex-direction:column;gap:8px;align-items:center">' +
       '<p class="rxc-hint">\uD83D\uDCA1 <b>Leuchten</b>: Jeder Controller leuchtet in der Farbe seines Dinos \u2013 im Partyraum und bei der Party-Taste bunt, bei Wut rot, bei einem Treffer blitzt er.</p>' +
       '<div class="minirow"><button class="btn ghost" id="rxcAdd">Controller zum Leuchten verbinden</button><button class="btn ghost" id="rxcLOn">Leuchten: an</button></div>' +
-      '<p class="rxc-small" id="rxcLStat"></p></div>' +
+      '<p class="rxc-hint" id="rxcPair" style="display:none"></p>' +
+      '<p class="rxc-small" id="rxcLStat"></p><p class="rxc-small" id="rxcDiag" style="opacity:.6"></p></div>' +
       '<button class="btn big" id="rxcDone">Fertig</button></div>';
     document.body.appendChild(el); _rxcEl = el;
     el.querySelector("#rxcDone").addEventListener("click", rxcClose);
@@ -12000,7 +12011,7 @@
     var list = _rxcEl.querySelector("#rxcList"), ps = rxcPads(), now = performance.now(), h = "";
     ps.forEach(function (gp, i) {
       var pl = rxcPlayer(gp.index), col = rxcRowCol(gp.index), off = rxVibOff(gp);
-      var lit = RXL.devs.some(function (D) { return D.idx === gp.index && D.ok && D.fail < 5; });
+      var lit = RXL.devs.some(function (D) { return D.idx === gp.index && D.ok && D.fail < 5 && D.sent > 0 && !D.err; });
       var nm = pl ? (pl.nm + (pl.n ? " \u00b7 Spieler " + pl.n : "")) : rxcModel(gp.id);
       h += '<div class="rxc-row' + ((_rxcHit[gp.index] || 0) > now ? ' hit' : '') + '" data-i="' + gp.index + '">' +
         '<span class="rxc-dot" style="background:' + col + ';color:' + col + '"></span>' +
@@ -12013,18 +12024,35 @@
     lb.style.display = av ? "flex" : "none";
     var on = _rxcEl.querySelector("#rxcLOn"); on.textContent = "Leuchten: " + (RXL.on ? "an" : "aus"); on.hidden = !RXL.devs.length;
     var n = RXL.devs.filter(function (D) { return D.ok && D.fail < 5; }).length, nb = RXL.devs.filter(function (D) { return D.ok && D.fail < 5 && D.idx >= 0; }).length;
+    var pe = _rxcEl.querySelector("#rxcPair");
+    if (RXL.pair && RXL.on) { pe.style.display = ""; pe.innerHTML = "\uD83D\uDCA1 Ein Controller <b>blinkt jetzt wei\u00df</b> \u2013 dr\u00fcck auf genau diesem Controller <b>\u25B3</b>, dann wei\u00df das Spiel, welcher es ist."; }
+    else pe.style.display = "none";
+    _rxcEl.querySelector("#rxcDiag").textContent = RXL.devs.map(function (D) { return (D.kind === "ds" ? "PS5" : "PS4") + (D.bt ? " Bluetooth" : " Kabel") + ": " + (!D.ok ? "\u00f6ffnet nicht" : (D.err ? "Senden klappt nicht (" + D.err.slice(0, 60) + ")" : (D.sent ? "Senden ok" : "wartet"))) + (D.inN ? "" : " \u00b7 keine Tasten-Daten") + (D.idx >= 0 ? " \u00b7 zugeordnet" : " \u00b7 noch nicht zugeordnet"); }).join("  |  ");
     _rxcEl.querySelector("#rxcLStat").textContent = !n ? "Einmal mit Maus oder Trackpad klicken und im Chrome-Fenster den Controller ausw\u00e4hlen \u2013 f\u00fcr jeden Controller einmal." : (n + (n === 1 ? " Controller verbunden" : " Controller verbunden") + (nb < n ? " \u2013 dr\u00fcck auf jedem einmal eine Taste, dann leuchtet er" : " \u2013 jeder leuchtet in der Farbe seines Punkts hier"));
   }
   function rxcOpen() {
     var el = rxcBuild(); el.hidden = false; RXL.panel = true; _rxcTri = {};
+    RXL.devs.forEach(function (D) { if (D.fail >= 5) { D.fail = 0; D.last = ""; } });
     rxVibPads().forEach(function (gp) { _rxcTri[gp.index] = !!(gp.buttons[3] && gp.buttons[3].pressed); });
     rxcPaint();
     if (_rxcT) clearInterval(_rxcT);
     _rxcT = setInterval(function () {
       if (!_rxcEl || _rxcEl.hidden) { clearInterval(_rxcT); _rxcT = null; return; }
-      rxVibPads().forEach(function (gp) { var t = !!(gp.buttons[3] && gp.buttons[3].pressed); if (t && !_rxcTri[gp.index]) rxcToggle(gp.index, true); _rxcTri[gp.index] = t; });
+      rxcPairPick();
+      rxVibPads().forEach(function (gp) { var t = !!(gp.buttons[3] && gp.buttons[3].pressed); if (t && !_rxcTri[gp.index]) { if (!rxcPairTake(gp.index)) rxcToggle(gp.index, true); } _rxcTri[gp.index] = t; });
       rxcPaint();
     }, 33);
+  }
+  function rxcPairPick() {   // ein noch nicht zugeordneter Leuchtbalken blinkt weiss
+    var P = RXL.pair; if (P && (P.idx >= 0 || RXL.devs.indexOf(P) < 0 || !P.ok || P.fail >= 5)) P = RXL.pair = null;
+    if (!P) { var pads = rxVibPads(); RXL.pair = RXL.devs.filter(function (D) { return D.ok && D.fail < 5 && D.idx < 0; })[0] || null; if (RXL.pair && !pads.some(function (gp) { return !RXL.devs.some(function (O) { return O.idx === gp.index; }); })) RXL.pair = null; }
+  }
+  function rxcPairTake(idx) {
+    var P = RXL.pair; if (!P || !RXL.on) return false;
+    if (RXL.devs.some(function (O) { return O !== P && O.idx === idx; })) return false;   // dieser Controller leuchtet schon -> normal umschalten
+    P.idx = idx; P.last = ""; RXL.pair = null; _rxcHit[idx] = performance.now() + 900;
+    toast("Gefunden! Der Controller leuchtet jetzt in der Farbe seiner Zeile");
+    rxcPaint(); return true;
   }
   function rxcClose() { if (_rxcEl) _rxcEl.hidden = true; RXL.panel = false; RXL.devs.forEach(function (D) { D.last = ""; }); if (_rxcT) { clearInterval(_rxcT); _rxcT = null; } }
   window.__rxcOpen = rxcOpen; window.__rxlOpen = rxlOpen;
