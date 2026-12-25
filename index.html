@@ -12001,7 +12001,7 @@
       var onMac = /Mac/i.test(navigator.platform || navigator.userAgent || "");
       var vA = signed(0xA2);
       a[1] = 0x20; a[2] = 0xF3; a[3] = 0x04; a[20] = 0x43; a[21] = 0x43; a[23] = 0x4d; a[24] = 0x85;
-      if (onMac) return d.sendReport(id, signed(0x52));
+      if (onMac) { var pn = String((d && d.productName) || ""); return d.sendReport(id, (/wireless controller|dualshock/i.test(pn) && !/galaxy/i.test(pn)) || d.productId === 0x05c4 ? signed(0x52) : vA); }
       var vC = signed(0xA2);
       return d.sendReport(id, vA).then(function () { return d.sendReport(id, vC).catch(function () { }); });
     }
