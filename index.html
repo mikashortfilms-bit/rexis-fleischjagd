@@ -7436,7 +7436,15 @@
   }
   // Nach einem Neustart (alle tot / "Level neu") schickt ein Mitspieler, der noch nicht neu geladen hat, kurz noch seine ALTEN Funde
   // (Ei, Fleisch, Flaggen ...). Die duerfen nicht ins frische Level einfliessen: erst gelten sie wieder, wenn er den Neustart selbst mitgemacht hat.
-  function peerWorldStale(pe) { return typeof pe.rs === "number" && pe.rs < (NET._rlSeen || 0) && (Date.now() - (NET._rlAt || 0)) < 8000; }   // nur kurz nach dem Neustart; danach gilt wieder alles (kein Haengenbleiben)
+  function peerWorldStale(pe) {
+    if (NET._stale && pe.tag && NET._stale[pe.tag]) {
+      var _e = function (a) { return !a || !a.length; };
+      if ((_e(pe.ck) && _e(pe.mk) && _e(pe.bk) && _e(pe.fk) && _e(pe.rk) && _e(pe.ek) && _e(pe.dk) && _e(pe.wk) && !pe.gd && !pe.cg) || (Date.now() - (NET._rlAt || 0)) > 20000) delete NET._stale[pe.tag];
+      else return true;
+    }
+    return peerWorldStale0(pe);
+  }
+  function peerWorldStale0(pe) { return typeof pe.rs === "number" && pe.rs < (NET._rlSeen || 0) && (Date.now() - (NET._rlAt || 0)) < 8000; }   // nur kurz nach dem Neustart; danach gilt wieder alles (kein Haengenbleiben)
   function netMergeWorld() {
     if (!NET.on || !G.level) return;
     var M = G.level.meats, B = G.level.bones, F = G.level.foes, pr = netLivePeers();
@@ -7868,6 +7876,7 @@
   function restartLevelFromDeath(fromPeer, withIntro) {
     var i = G.levelIndex;
     NET._rlAt = Date.now();
+    NET._stale = {}; netAllPeers().forEach(function (pe) { if (pe && pe.tag) NET._stale[pe.tag] = 1; });   // alte Flaggen/Funde der anderen erst wieder, wenn sie auch neu geladen haben
     if (!fromPeer) { NET._rl = Math.max(NET._rl || 0, NET._rlSeen || 0) + 1; NET._rlSeen = NET._rl; if (withIntro) NET._ri = NET._rl; }   // tell the others to restart too
     G.totalMeat = G._meatAtLevelStart != null ? G._meatAtLevelStart : G.totalMeat;
     try { elPause.hidden = true; G._soloPrompt = false; var _ov = document.getElementById("over"); if (_ov) _ov.hidden = true; } catch (e) { }
@@ -12262,10 +12271,10 @@
 
     floatText(p.x + p.w / 2, p.y - 16, "Leben verloren", "#FFC9BC");
     if (G.state === "boss") {
-      // no flags in the arena -> co-op: ghost until the fight resolves; solo: short KO then back to the mouth
+      // keine Fahnen in der Arena: kurz K.O., dann mit frischen roten Herzen wieder am Arena-Eingang (allein UND im Team; der Boss behaelt seinen Schaden)
       p.ghost = false;
-      p.dead = !!NET.on;
-      p.koT = NET.on ? 0 : 150;
+      p.dead = false;
+      p.koT = 150;
       return;
     }
     if (!NET.on) {
@@ -13185,7 +13194,7 @@
     document.body.classList.toggle("bcine", !!G.bossCine);
     tickHealBank();
     tickJesusHeal(p);
-    var ghost = NET.on && p.dead;
+    var ghost = NET.on && (p.dead || p.koT > 0);   // Team: wer K.O. liegt, wird nicht getroffen und nicht verfolgt
     var prevBottom = p.y + p.h;
 
     // co-op: the team's hits stack — pull hp down to whatever the partner reports
@@ -13213,7 +13222,7 @@
 
     if (ghost && p.out) {
       parkOutGhost(p);
-    } else if (ghost) {
+    } else if (ghost && !(p.koT > 0)) {
       // out cold: just lie where you fell, settle onto the ground, invulnerable
       p.vx *= 0.8;
       p.vy += GRAV; if (p.vy > 16) p.vy = 16;
@@ -13222,7 +13231,7 @@
       p.invuln = 99999; p.koT = 0;
       p.blinkAt--; if (p.blinkAt <= 0) { p.blink = 7; p.blinkAt = 160; }
       if (p.blink > 0) p.blink--;
-    } else if (!NET.on && p.koT > 0) {
+    } else if (p.koT > 0) {
       // solo: lost a life in the arena -> short KO, then back at the mouth with fresh hearts (boss keeps its HP)
       p.koT--; p.vx *= 0.8; p.vy += GRAV; if (p.vy > 16) p.vy = 16;
       p.x += p.vx; p.y += p.vy; p.onGround = false; collidePlayer(p.y + p.h);
@@ -13233,7 +13242,7 @@
         burst(p.x + p.w / 2, GROUND_Y - 24, "#CDEBB0", 14, 1.6);
         floatText(p.x + p.w / 2, p.y - 20, "nochmal!", "#CDEBB0");
       }
-      fx(); syncHud(); return;
+      if (!NET.on) { fx(); syncHud(); return; }   // Team: der Kampf laeuft fuer die anderen weiter
     } else {
       // ---- player physics (bounded to arena) ----
       landTick(p);
@@ -13275,7 +13284,7 @@
     var tgt = (ghost || G._spectator) ? null : p.x + p.w / 2;
     if (NET.on) {
       netLivePeers().forEach(function (pe) {
-        if (!pe.d || pe.role === "screen" || pe.lvl !== G.levelIndex || pe.d.dead || pe.d.gh || pe.d.out) return;
+        if (!pe.d || pe.role === "screen" || pe.lvl !== G.levelIndex || pe.d.dead || pe.d.gh || pe.d.out || pe.d.ko) return;
         var _px = pe.d.x + 21;
         if (tgt === null || Math.abs(_px - sc) < Math.abs(tgt - sc)) tgt = _px;
       });
@@ -18163,7 +18172,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     ctx.fillStyle = w1Pat(C.pMoss, x, y - 7, W1E.K); ctx.fillRect(x + 2, y - 7, w - 4, 16);
   }
   function w1Plat(pl, cy) {
-    if (pl.sec || pl.brk || pl.rock || pl.crate || pl.log || (pl._crumbling && (pl.solid || !WD.ledge))) return false;   // broeckelnde Schwebeplatte behaelt ihr Aussehen (Wackeln/Ausblenden kommt von aussen)
+    if (pl.sec || pl.brk || pl.rock || pl.crate || pl.log || (pl._crumbling && pl.y >= GROUND_Y && pl.h >= 200)) return false;   // broeckelnde Platte: gemalt weiterzeichnen (Wackeln/Ausblenden kommt von aussen); nur der Boden hinter der Lava (L9) bleibt wie bisher   // broeckelnde Schwebeplatte behaelt ihr Aussehen (Wackeln/Ausblenden kommt von aussen)
     var deep = pl.y > GROUND_Y + 50;
     if (pl.zap && WD.zapPlat) { WD.zapPlat(pl, cy); return true; }   // Stromstein: immer klar als Gefahr erkennbar (auch als Saeule oder in der Hoehle)
     if (pl.solid && platBuried(pl)) {   // in der Erde vergraben: wie Erde zeichnen, nur die Unterkante als Fels
@@ -23857,13 +23866,20 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
       }
     }
   }
+  function crumChips(pl, big) {   // Broeckchen unter einer broeckelnden Platte (big = sie bricht gerade ganz ein)
+    if (Math.abs(pl.x - (G.player ? G.player.x : 0)) > VIEW_W) return;
+    var n = big ? 9 : 1, cols = ["#6E5A4A", "#8A6E58", "#4E3E32"];
+    for (var k = 0; k < n; k++) particles.push({ x: pl.x + 6 + Math.random() * (pl.w - 12), y: pl.y + (big ? Math.random() * Math.max(8, pl.h) : pl.h), vx: (Math.random() - 0.5) * (big ? 2.4 : 0.6), vy: big ? -1.5 - Math.random() * 2 : 0.4, life: big ? 46 : 28, col: cols[k % 3], r: big ? 3 + Math.random() * 3 : 1.6 + Math.random() * 1.6, g: 0.28 });
+  }
   function updateShakers(p) {
     var L = G.level; if (!L || !L.shk || !L.shk.length) return;
     for (var i = 0; i < L.shk.length; i++) {
       var pl = L.shk[i];
       if (pl._gone) { if (--pl._rt <= 0) { pl._gone = false; pl._crumbling = false; pl._crumbleT = 0; } continue; }
       if (pl._crumbling) {
+        if (pl._crumbleT % 5 === 0) crumChips(pl, false);
         if (--pl._crumbleT <= 0) {
+          crumChips(pl, true);
           pl.solid = false; pl._gone = true; pl._rt = 210;
           if (Math.abs(pl.x - p.x) < 520) { dust(pl.x + pl.w / 2, pl.y + 8); burst(pl.x + pl.w / 2, pl.y + 6, "#B4552B", 8, 1.6); }
         }
@@ -24343,7 +24359,8 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     for (var i = 0; i < cs.length; i++) {
       var pl = cs[i];
       if (pl._gone) { if (--pl._back <= 0) { pl._gone = false; pl._crumbling = false; } }
-      else if (pl._crumbling && --pl._crumbleT <= 0) {
+      else if (pl._crumbling && (pl._crumbleT % 5 === 0 ? (crumChips(pl, false), true) : true) && --pl._crumbleT <= 0) {
+        crumChips(pl, true);
         pl._gone = true; pl._back = 200;
         if (Math.abs(pl.x - G.player.x) < 500) { dust(pl.x + pl.w / 2, pl.y); burst(pl.x + pl.w / 2, pl.y, "#6E5A4A", 7, 1.6); }
       }
@@ -28775,6 +28792,7 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
     var W = ldWorld(i), baked = !W || W.ok || W.off || !W.E;
     var retry = G.level && G.levelIndex === i && G.state !== "menu" && baked;   // Neuversuch im selben Level: sofort weiter
     if (retry) { _ldBegin(i); return; }
+    if (LPC && G.level && G.levelIndex === i && G.state !== "menu") { _ldBegin(i); return; }   // Controller-Fenster: Neustart im selben Level sofort (sonst 6 s im alten Level mit alten Flaggen)
     if (LPC) { LD.lvI = i; setTimeout(function () { var j = LD.lvI; LD.lvI = null; if (j != null) _ldBegin(j); }, 6000); return; }   // unsichtbare Controller-Instanz: gleich lange warten wie das Hauptfenster
     LD.lvI = i;
     var L = LEVELS[i] || {}, sub = (L.text && L.text.length < 110) ? L.text : "";
