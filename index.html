@@ -7454,7 +7454,7 @@
       var pe = pr[q];
       if (pe.lvl !== G.levelIndex || peerWorldStale(pe)) continue;
       var a, ix, it, herb = (pe.ch === "langhals" || pe.ch === "anky");
-      if (pe.pk && G.level.pushes) for (a = 0; a < pe.pk.length && a < G.level.pushes.length; a++) {
+      if (pe.pk && G.level.pushes && !LPC && !(typeof LP !== "undefined" && LP && LP.on)) for (a = 0; a < pe.pk.length && a < G.level.pushes.length; a++) {
         var pc2 = G.level.pushes[a], pv = pe.pk[a];
         if (pc2.done || pc2._fill) continue;
         if (pv >= 100000) { if (pc2.gap && pc2.gap.filled <= pv - 100000) { while (pc2.gap.filled < pv - 100000) { pc2.gap.filled++; pc2.gap.front += pc2.gap.w; } crateFillStart(pc2); } }
@@ -7702,7 +7702,19 @@
               g.prog[sI] = g.lat[sI] ? 1 : (g.pt[sI] || 0) / 180;
               if (g.lat[sI]) lit[sI] = true; else ready = false;
             }
-          } else { g.prog = null; var needM = Math.min(g.plates.length, Math.max(1, gb.length)); ready = coveredCount >= needM; }
+          } else {
+            g.pt = g.pt || []; g.lat = g.lat || []; g.prog = []; var litN = 0;
+            for (var mI = 0; mI < g.plates.length; mI++) {
+              if (!g.lat[mI]) {
+                if (lit[mI]) { g.pt[mI] = (g.pt[mI] || 0) + 1; if (g.pt[mI] >= 90) { g.lat[mI] = true; var mpl = g.plates[mI]; burst(mpl.x + mpl.w / 2, mpl.y, "#FFD873", 14, 1.8); floatText(mpl.x + mpl.w / 2, mpl.y - 26, "Platte aktiv!", "#FFE7A6"); try { audio.power(); } catch (e) { } } }
+                else g.pt[mI] = Math.max(0, (g.pt[mI] || 0) - 1);
+              }
+              g.prog[mI] = g.lat[mI] ? 1 : (g.pt[mI] || 0) / 90;
+              if (g.lat[mI]) lit[mI] = true;
+              if (lit[mI]) litN++;
+            }
+            var needM = Math.min(g.plates.length, Math.max(1, gb.length)); ready = litN >= needM;
+          }
           g.plateLit = lit;
           if (ready) {
             g.holdT = (g.holdT || 0) + 1;
@@ -13081,8 +13093,13 @@
       else {
         // Raptoren laufen nur auf festem Boden: vor einer Kante (Grube) drehen sie um
         var _h6 = G.levelIndex >= 5, _fx = _h6 ? (f.dir > 0 ? f.x + f.w - 8 : f.x + 8) : f.x + f.w / 2 + f.dir * 10, _fb = f.y + f.h, _best = null, _pl = G.level.plats;
-        for (var _q = 0; _q < _pl.length; _q++) { var _pp = _pl[_q]; if (_pp.slab && !(_h6 && _pp.y >= _fb - 26 && _pp.y <= _fb + 8)) continue; if (_fx >= _pp.x && _fx <= _pp.x + _pp.w && _pp.y >= _fb - 26 && _pp.y <= _fb + (_h6 ? 14 : 260) && (_best === null || _pp.y < _best)) _best = _pp.y; }
-        if (_best === null) { f.x -= f.dir * sp; f.dir = -f.dir; f.lungeT = 0; }
+        for (var _q = 0; _q < _pl.length; _q++) { var _pp = _pl[_q]; if (_pp._gone) continue; if (_pp.slab && !(_h6 && _pp.y >= _fb - 26 && _pp.y <= _fb + 8)) continue; if (_fx >= _pp.x && _fx <= _pp.x + _pp.w && _pp.y >= _fb - 26 && _pp.y <= _fb + (_h6 ? 14 : 260) && (_best === null || _pp.y < _best)) _best = _pp.y; }
+        if (_best === null) {
+          var _sup = false, _fcx = f.x + f.w / 2;
+          for (var _q2 = 0; _q2 < _pl.length; _q2++) { var _p2 = _pl[_q2]; if (_p2._gone) continue; if (_fcx >= _p2.x - 6 && _fcx <= _p2.x + _p2.w + 6 && _p2.y >= _fb - 6 && _p2.y <= _fb + 10) { _sup = true; break; } }
+          if (_sup) { f.x -= f.dir * sp; f.dir = -f.dir; f.lungeT = 0; }
+          else { f.x -= f.dir * sp; f.y += 8; if (f.y > (G.level.deathY || 2400)) { f.alive = false; f.squish = 0; } }   // Boden weg: faellt runter statt in der Luft zu haengen
+        }
         else if (_best - f.h > f.y) f.y = Math.min(_best - f.h, f.y + 7);        // faellt auf den Boden
         else if (_best - f.h < f.y) f.y = Math.max(_best - f.h, f.y - 7);        // kleine Stufe hoch
       }
@@ -16951,7 +16968,8 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     var A = MG.level.foes, B = G.level.foes;
     if (!A || !B || A.length !== B.length) return;
     for (var i = 0; i < A.length; i++) {
-      var a = A[i], b = B[i]; if (!b.alive || a.type !== b.type) continue;
+      var a = A[i], b = B[i]; if (a.type !== b.type) continue;
+      if (!b.alive) { if (a.alive && b.squish > 0) { a.alive = false; a.squish = b.squish; a._fx = 1; } continue; }
       if (!a.alive) { b.alive = false; b.squish = a.squish; continue; }
       b.x = a.x; b.y = a.y; b.dir = a.dir; b.t = a.t; b.lungeT = a.lungeT; b.lungeCd = 999;   // anspringen entscheidet das Hauptfenster
     }
@@ -16968,11 +16986,19 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       if (!pa || !pb || pa.length !== pb.length) return;
       for (var j = 0; j < pa.length; j++) {
         var a = pa[j], b = pb[j];
-        if (b._crumbling && !a._crumbling && !a._gone) { a._crumbling = true; a._crumbleT = b._crumbleT; a._crumbleT0 = b._crumbleT0; continue; }
-        b._crumbling = a._crumbling; b._crumbleT = a._crumbleT; b._crumbleT0 = a._crumbleT0; b._gone = a._gone; b._rt = a._rt; b._back = a._back; b.solid = a.solid;
+        if (b._crumbling && !b._lpC && !b._gone && b._crumbleT > 0 && !a._crumbling && !a._gone) { a._crumbling = true; a._crumbleT = b._crumbleT; a._crumbleT0 = b._crumbleT0; b._lpC = true; continue; }
+        b._crumbling = a._crumbling; b._crumbleT = a._crumbleT; b._crumbleT0 = a._crumbleT0; b._gone = a._gone; b._rt = a._rt; b._back = a._back; b.solid = a.solid; b._lpC = !!a._crumbling;
       }
     }
     plSync(MG.level.shk, G.level.shk); plSync(MG.level.crums, G.level.crums);
+    var ca = MG.level.pushes, cb = G.level.pushes;
+    if (ca && cb && ca.length === cb.length) for (i = 0; i < ca.length; i++) {
+      x = ca[i]; y = cb[i];
+      if (y._lpX != null && Math.abs(y.x - y._lpX) > 0.01 && !x.done && !x._fill && !y.done && !y._fill) x.x = y.x;   // hier geschoben -> auch im Hauptfenster
+      y.x = x.x; y.y = x.y; y.solid = x.solid; y.done = x.done; y._fill = x._fill; y._ft = x._ft; y._fx0 = x._fx0; y._fx1 = x._fx1; y._fy0 = x._fy0; y._fy1 = x._fy1; y._slot = x._slot;
+      if (x.gap && y.gap) { y.gap.filled = x.gap.filled; y.gap.front = x.gap.front; }
+      y._lpX = y.x;
+    }
   }
   // Mitspieler-Fenster: der Boss steht genau dort, wo das Hauptfenster ihn zeigt (jeder trifft, was er sieht)
   function lpBossPull(s) {
@@ -23986,9 +24012,9 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
     var live = !(p.ghost || p.dead || p.out), pcx = p.x + p.w / 2;
     for (var i = 0; i < L.snappers.length; i++) {
       var s = L.snappers[i], dx = Math.abs(pcx - s.x);
-      if (dx > 900) continue;
+      if (dx > 900 && s.st === 0) continue;
       if (s.st === 0) {
-        if (live && dx < 120 && p.y + p.h > s.y - 230 && p.y + p.h < s.y + 40) { s.st = 1; s.t = NET.on ? 48 : 32; if (dx < 600) { try { audio.snap(0); } catch (e) { } } }
+        if (live && dx < 120 && p.y + p.h > s.y - 230 && p.y + p.h < s.y + 40) { s.st = 1; s.t = NET.on ? 48 : 32; s._t0 = s.t; if (dx < 600) { try { audio.snap(0); } catch (e) { } } }
       } else if (s.st === 1) {
         if (--s.t <= 0) { s.st = 2; s.t = 20; if (dx < 600) { try { audio.snap(1); } catch (e) { } } }
       } else if (s.st === 2) {
@@ -24025,7 +24051,7 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
       var s = ss[i]; if (s.x - cx > VIEW_W + 100 || s.x - cx < -100) continue;
       var h = 46, open = 0.12, tilt = 0, shake = 0, k;
       if (s.st === 0) { h = 46 + Math.sin(t * 2 + s.ph) * 4; open = 0.1 + 0.05 * Math.sin(t * 3 + s.ph); tilt = Math.sin(t * 1.4 + s.ph) * 0.1; }
-      else if (s.st === 1) { k = 1 - s.t / 32; h = 46 - k * 16; open = 0.2 + k * 0.9; tilt = -0.25 * k; shake = REDUCED ? 0 : (Math.random() - 0.5) * 3 * k; }
+      else if (s.st === 1) { k = Math.max(0, 1 - s.t / (s._t0 || 32)); h = 46 - k * 16; open = 0.2 + k * 0.9; tilt = -0.25 * k; shake = REDUCED ? 0 : (Math.random() - 0.5) * 3 * k; }
       else if (s.st === 2) { k = Math.min(1, (20 - s.t) / 4); h = 30 + 100 * k; open = s.t > 9 ? 1.1 : Math.max(0, (s.t / 9) * 1.1); tilt = 0; }
       else { k = Math.min(1, s.t / 40); h = 46 + 84 * Math.max(0, (s.t - 45) / 40); if (s.t < 45) h = 40 + 6 * (1 - s.t / 45); open = 0.05; tilt = 0.12 * k; }
       var bx = s.x, by = s.y, hx = bx + tilt * 60 + shake, hy = by - h;
@@ -24233,11 +24259,20 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
           }
         }
       }
-      if (c.gap && c.gap.filled < c.gap.n && c.x + c.w / 2 >= c.gap.front) crateFillStart(c);
+      if (!LPC && c.gap && c.gap.filled < c.gap.n && c.x + c.w / 2 >= c.gap.front) crateFillStart(c);
+    }
+    // zwei Bloecke ineinander (z. B. gleichzeitig von zwei Spielern geschoben): auseinanderruecken, sonst klemmen sie fuer immer
+    if (!LPC) for (var ia = 0; ia < cs.length; ia++) for (var ib = ia + 1; ib < cs.length; ib++) {
+      var A1 = cs[ia], B1 = cs[ib];
+      if (A1.done || A1._fill || B1.done || B1._fill || Math.abs(A1.y - B1.y) > 8) continue;
+      if (A1.x < B1.x + B1.w - 0.5 && A1.x + A1.w > B1.x + 0.5) {
+        var Lc = A1.x <= B1.x ? A1 : B1, Rc = Lc === A1 ? B1 : A1, ov = Lc.x + Lc.w - Rc.x;
+        if (Rc.maxX == null || Rc.x + ov <= Rc.maxX) Rc.x += ov; else Lc.x = Math.max(Lc.minX, Lc.x - ov);
+      }
     }
   }
   function updatePushAnim() {
-    var L = G.level, cs = L && L.pushes; if (!cs || !cs.length) return;
+    var L = G.level, cs = L && L.pushes; if (!cs || !cs.length || LPC) return;
     for (var i = 0; i < cs.length; i++) {
       var c = cs[i]; if (!c._fill) continue;
       c._ft++; var t = Math.min(1, c._ft / 24);
