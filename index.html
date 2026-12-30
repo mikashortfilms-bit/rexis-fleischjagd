@@ -7813,6 +7813,24 @@
       ty = _gf + lift;
     }
     else { tx = (typeof G._cpX === "number" ? G._cpX : p.x); ty = GROUND_Y - 60; }
+    if (NET.on && !p.out) {   // Geist ein bisschen selbst steuern (Stick/Steuerkreuz), loslassen = schwebt langsam zurueck zum Freund
+      var _gL = anyKey(LEFT_C), _gR = anyKey(RIGHT_C), _gU = anyKey(JUMP_C), _gD = anyKey(DOWN_C);
+      p._gOx = Math.max(-240, Math.min(240, (p._gOx || 0) + ((_gR ? 1 : 0) - (_gL ? 1 : 0)) * 6));
+      p._gOy = Math.max(-170, Math.min(70, (p._gOy || 0) + ((_gD ? 1 : 0) - (_gU ? 1 : 0)) * 5));
+      if (!_gL && !_gR) p._gOx *= 0.985; if (!_gU && !_gD) p._gOy *= 0.985;
+      tx += p._gOx; ty += p._gOy;
+      if (p.ghost && p.ghostT > 360 && G.state === "play") {   // nach 6 s: direkt beim Freund wieder ins Spiel (nicht erst an der naechsten Fahne)
+        var _gc = ghostPick(p);
+        if (_gc.n > 0 && _gc.og && !_gc.ko) {
+          p.ghost = false; p.dead = false; p.koT = 0; p.hearts = 3; p.ghostT = 0; p._gOx = 0; p._gOy = 0;
+          p.x = _gc.x; p.y = _gc.y; p.vx = 0; p.vy = 0; p.invuln = 150;
+          drawHearts(); syncHud();
+          burst(p.x + p.w / 2, p.y + p.h / 2, "#CDEBB0", 16, 1.8);
+          floatText(p.x + p.w / 2, p.y - 20, "zurück im Spiel!", "#CDEBB0");
+          return;
+        }
+      }
+    }
     if (p.ghostT < 26) { if (p.blink > 0) p.blink--; return; }   // erst auf der Stelle umkippen, dann loest sich der Geist und schwebt los
     if (Math.abs(tx - p.x) > 14) p.facing = tx > p.x ? 1 : -1;
     var _gd = Math.abs(tx - p.x) + Math.abs(ty - lift - p.y), _gk = Math.min(0.16, _gd / 5000);   // weit weg: schneller hinterher (sonst haengt der Geist ewig hinten)
@@ -7820,7 +7838,7 @@
     p.x += (tx - p.x) * (0.05 + _gk);
     p.y += ((ty - lift + Math.sin(p.ghostT * 0.08) * 9) - p.y) * (0.08 + _gk);
     if (p.blink > 0) p.blink--; p.blinkAt--; if (p.blinkAt <= 0) { p.blink = 7; p.blinkAt = 150; }
-    if (!p.out && p.ghostT % 90 === 30) floatText(p.x + p.w / 2, p.y - 12, "warte auf die Fahne", "#CFE8FF");
+    if (!p.out && p.ghostT % 90 === 30) floatText(p.x + p.w / 2, p.y - 12, NET.on ? "gleich wieder da ..." : "warte auf die Fahne", "#CFE8FF");
   }
   // co-op: whole team down at once -> back to the last flag; everyone out of lives -> level from the top
   function checkTeamDown() {
@@ -9041,7 +9059,7 @@
     document.body.classList.remove("bcine");
     NET._jt = NET._jt || Date.now();
     try { audio.resume(); } catch (e) { }
-    G._room = { x: 380 + Math.floor(Math.random() * 6) * 34, y: GROUND_Y - 48, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0, bAt: 90, cy: 8, cam: null, idle: 0, near: false, ward: 0, pr: null, go: 0, gt: 0, zt: 0, wLock: false, pn: 0, party: 0, conf: [], puffs: [], gr: [], gw: 0, cush: 0, bpr: 0, after: (typeof after === "number") ? after : -1 };
+    G._room = { x: (typeof LP !== "undefined" && LP && LP.on && !LPC) ? 400 : 380 + Math.floor(Math.random() * 6) * 34, y: GROUND_Y - 48, vx: 0, vy: 0, f: 1, run: 0, og: true, sq: 1, bl: 0, bAt: 90, cy: 8, cam: null, idle: 0, near: false, ward: 0, pr: null, go: 0, gt: 0, zt: 0, wLock: false, pn: 0, party: 0, conf: [], puffs: [], gr: [], gw: 0, cush: 0, bpr: 0, after: (typeof after === "number") ? after : -1 };
     NET._roomSig = "";
     if (elRoom) elRoom.hidden = false;
     roomUiTick(true);
@@ -12237,7 +12255,7 @@
     if (p.invuln > 0 && !fromPit) return;
     if (p.rage > 0 && !fromPit) return;
     p.hearts--;
-    p.invuln = 100;
+    p.invuln = NET.on ? 150 : 100;   // Team: etwas laengere Schonzeit nach einem Treffer
     audio.hurt(); rxRumble(0.9, 1, 320);
     shake = REDUCED ? 0 : 8;
     burst(p.x + p.w / 2, p.y + p.h / 2, "#E1553C", 12, 1.2);
@@ -12281,7 +12299,7 @@
       p.koT = 150;                             // solo: liegen bleiben (~2,5 s), dann am letzten Flaggenpunkt weiter
     } else {
       p.ghost = true; p.dead = true; p.ghostT = 0;   // co-op: drift as a ghost until a friend reaches the next flag
-      floatText(p.x + p.w / 2, p.y - 32, "warte auf die nächste Fahne", "#CFE8FF");
+      floatText(p.x + p.w / 2, p.y - 32, "gleich wieder da!", "#CFE8FF");
     }
   }
 
@@ -12679,7 +12697,7 @@
 
     // ghost / out: drift with the group, wait for a friend to reach the next flag
     if (p.ghost || p.out) {
-      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { }   // die Welt laeuft weiter (sonst bleiben die Gegner stehen)
+      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { } try { updateShakers(p); updateSnappers(p); updateCrums(); } catch (e) { }   // die Welt laeuft weiter (auch Wackelplatten/Pflanzen: sonst bleiben sie fuer alle haengen) (sonst bleiben die Gegner stehen)
       // a friend reached the arena / river / started the boss -> come in together
       if (NET.on && G.state === "play") {
         var frRiver = false, frBoss = false;
@@ -13007,7 +13025,7 @@
       if (mt.taken) continue;
       mt.t += 0.1;
       var _dyM = (p.y + p.h / 2) - mt.y;   // >0: Beute liegt ueber dem Spieler; Langhals' Hals reicht 80 px weiter
-      if (Math.abs((p.x + p.w / 2) - mt.x) < 26 && _dyM < 30 + (p.char === "langhals" ? 80 : 0) && _dyM > -30) {
+      if (Math.abs((p.x + p.w / 2) - mt.x) < 34 && _dyM < 36 + (p.char === "langhals" ? 80 : 0) && _dyM > -38) {
         mt.taken = true; mt._fx = 1;
         if (NET.on) { G._myMeat.push(m); NET._mwInit = false; } else { G.totalMeat++; G.levelGot++; }
         var ec = herbPlayer() ? "#7DC85C" : (jesusPlayer() ? "#E7C468" : "#E1553C");
@@ -13074,8 +13092,9 @@
 
       if (G._spectator) continue;             // screen device: foes only animate, no contact
       if (!aabb(p, f)) continue;
-      var stomp = p.vy > 0.6 && prevBottom <= f.y + 16;
-      if (!stomp && !(p.rage > 0) && !aabb(p, { x: f.x + 5, y: f.y + 5, w: f.w - 10, h: f.h - 7 })) continue;   // nur echte Beruehrung tut weh
+      var stomp = p.vy > (NET.on ? 0.3 : 0.6) && prevBottom <= f.y + (NET.on ? 26 : 16);
+      var _fin = NET.on ? 9 : 5;
+      if (!stomp && !(p.rage > 0) && !aabb(p, { x: f.x + _fin, y: f.y + _fin, w: f.w - 2 * _fin, h: f.h - _fin - 2 })) continue;   // nur echte Beruehrung tut weh
       if (stomp) {
         f.alive = false; f.squish = 14; f._fx = 1; p.vy = -10; p.onGround = false;
         if (NET.on) G._myFoe.push(i);
@@ -13391,10 +13410,10 @@
     // ---- contact ----
     if (p.bossCd > 0) p.bossCd--;
     var body = { x: s.x + 12, y: s.y + 8, w: s.w - 24, h: s.h - 10 };
-    var head = { x: s.x + 4, y: s.y - 20, w: s.w - 8, h: 44 };          // generous top target, always
+    var head = NET.on ? { x: s.x - 6, y: s.y - 30, w: s.w + 12, h: 58 } : { x: s.x + 4, y: s.y - 20, w: s.w - 8, h: 44 };          // generous top target, always
 
     if (ghost) { /* spectator — no contact, no hazards */ }
-    else if (p.bossCd <= 0 && p.vy > 0 && ((aabb(p, head) && prevBottom <= s.y + 28) || bossHeadHit(s, p, prevBottom))) {
+    else if (p.bossCd <= 0 && p.vy > 0 && ((aabb(p, head) && prevBottom <= s.y + (NET.on ? 40 : 28)) || bossHeadHit(s, p, prevBottom))) {
       p.vy = -12.5; p.onGround = false; p.bossCd = 20;
       if (vuln) damageSpino();
       else { floatText(s.x + s.w / 2, s.y - 22, "jetzt nicht!", "#FFD9CC"); audio.stomp(); }
@@ -16360,7 +16379,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       p._gPe = tg;
     }
     var gd = ghostDims(tg.ch);
-    return { x: tg.d.x, y: tg.d.y, h: gd.h, r: gd.r, n: live.length, slot: slot, k: gh.length };
+    return { x: tg.d.x, y: tg.d.y, h: gd.h, r: gd.r, n: live.length, slot: slot, k: gh.length, og: !!tg.d.og && !tg.d.bb, ko: !!tg.d.ko };
   }
   function ghostFree(p, x, y) {   // Zielhoehe so anheben, dass der Geist nicht in Erde/Fels steckt
     var pls = G.level && G.level.plats; if (!pls) return y;
@@ -17434,7 +17453,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
   function lpChildTick() {
     var H = LPC.hub;
     if ((LPC.slT = (LPC.slT || 0) + 1) % 30 === 1) { try { var _W = window.parent; if (_W && _W !== window && _W.__slGet) SL_KEYS.forEach(function (k) { var v = _W.__slGet(k); if (v != null) _prefs[k] = v; }); } catch (e) { } if (G.state === "lobby" || G.state === "map") slFixChar(); }   // aktiver Team-Spielstand kommt vom Hauptfenster
-    if (G._room && G._room !== LPC.rm && G.state === "lobby") { LPC.rm = G._room; G._room.x += (LPC.slot - 1) * 56; }   // nicht alle auf einen Haufen
+    if (G._room && G._room !== LPC.rm && G.state === "lobby") { LPC.rm = G._room; G._room.x = 400 + (LPC.slot || 1) * 95; }   // nicht alle auf einen Haufen
     if (H.ps && (G.state === "play" || G.state === "boss")) togglePause(true);
     else if (!H.ps && G.state === "paused") { G._soloPrompt = false; togglePause(); }
     // Ergebnis-Bildschirme klickt Spieler 1 – die Mitspieler gehen von selbst mit
@@ -23968,15 +23987,16 @@ if (!(LV.act && lvBgOn() && (w1On() ? w1Earth(cb) : lvEarthFill(cb)))) {
       var s = L.snappers[i], dx = Math.abs(pcx - s.x);
       if (dx > 900) continue;
       if (s.st === 0) {
-        if (live && dx < 120 && p.y + p.h > s.y - 230 && p.y + p.h < s.y + 40) { s.st = 1; s.t = 32; if (dx < 600) { try { audio.snap(0); } catch (e) { } } }
+        if (live && dx < 120 && p.y + p.h > s.y - 230 && p.y + p.h < s.y + 40) { s.st = 1; s.t = NET.on ? 48 : 32; if (dx < 600) { try { audio.snap(0); } catch (e) { } } }
       } else if (s.st === 1) {
         if (--s.t <= 0) { s.st = 2; s.t = 20; if (dx < 600) { try { audio.snap(1); } catch (e) { } } }
       } else if (s.st === 2) {
-        if (s.t <= 17 && live && p.koT <= 0 && p.x + p.w > s.x - 46 && p.x < s.x + 46 && p.y + p.h > s.y - 120 && p.y < s.y) {
+        var _snW = NET.on ? 34 : 46, _snH = NET.on ? 92 : 120;
+        if (s.t <= 17 && s.t >= (NET.on ? 6 : 0) && live && p.koT <= 0 && p.x + p.w > s.x - _snW && p.x < s.x + _snW && p.y + p.h > s.y - _snH && p.y < s.y) {
           var hb = p.hearts; hurt();
           if (p.hearts < hb && p.hearts > 0) { p.vy = -8; p.onGround = false; p.vx = (pcx < s.x ? -4.2 : 4.2); }
         }
-        if (--s.t <= 0) { s.st = 3; s.t = 85; }
+        if (--s.t <= 0) { s.st = 3; s.t = NET.on ? 130 : 85; }
       } else if (s.st === 3) { if (--s.t <= 0) s.st = 0; }
     }
   }
