@@ -963,7 +963,9 @@
   #custom h2 { margin: 0; font-family: var(--font-display); font-size: 36px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
   #custom .charpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
   #custom .charpick button { border-radius: 22px; padding: 12px 6px; font-weight: 800; }
-  #custom .swatches { display: flex; justify-content: center; gap: 12px; }
+  #custom .swatches { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; }
+  #custom .swatches button.lock { display: grid; place-items: center; filter: saturate(.7) brightness(.82); }
+  #custom .swatches button.lock svg { width: 16px; height: 16px; opacity: .9; filter: drop-shadow(0 1px 1px rgba(0,0,0,.5)); }
   #custom .swatches button { width: 40px; height: 40px; border-radius: 50%; padding: 0; }
   #custom #nameInput { height: 52px; border-radius: 26px; text-align: center; font-size: 18px; font-weight: 700; width: 100%; }
   #custom.nonav:not([hidden]) { padding-bottom: max(32px, calc(env(safe-area-inset-bottom) + 20px)); }
@@ -6767,6 +6769,10 @@
     { nm: "Pink", a: "#CF5C97", b: "#A24274" },
     { nm: "Rot", a: "#C94A3D", b: "#9A342B" }
   ];
+  // Regenbogen: feste Farben - blauer Koerper, gruene Akzente; dazu malt die Figur diagonale gruen-orange Streifen (Muster, kein Farbwechsel)
+  var RB_COL = { nm: "Regenbogen", a: "#2F7FE0", b: "#2EA35C", rb: true, bg: "repeating-linear-gradient(135deg,#2F7FE0 0 7px,#2EA35C 7px 14px,#F08A2C 14px 21px)", need: "Level 10 allein schaffen" };
+  DINO_COLORS.push(RB_COL);
+  function rbUnlocked() { try { return !!ownUnlocks("sp").jesus; } catch (e) { return false; } }
 
   // ─────────────────────────────────────────────────────────────────────────────
   //  MEHRSPIELER OHNE CLAUDE.AI  —  wenn du dieses Spiel selbst hostest (eigene
@@ -6795,7 +6801,7 @@
     room: null,                // Ably room code (self-hosted)
     _ably: null,
     name: ((loadPref("rexi_name", "") || "").replace(/^Rexi (\d+)$/, "Rexy $1") || "Rexy " + (10 + Math.floor(Math.random() * 89))),
-    colorIdx: Math.max(0, Math.min(5, parseInt(loadPref("rexi_color", "0"), 10) || 0)),
+    colorIdx: Math.max(0, Math.min(6, parseInt(loadPref("rexi_color", "0"), 10) || 0)),
     charType: loadPref("rexi_char", "rex"),
     xmas: loadPref("rexi_xmas", "0") === "1",
     role: "solo",              // "solo" (single + normal co-op) | "screen" | "ctl"  (party mode)
@@ -8810,7 +8816,7 @@
       if (!d[q[0]]) return; try { var a = JSON.parse(loadPref(q[1], "{}")) || {}, b = JSON.parse(d[q[0]]) || {}; for (var i in b) a[i] = (a[i] | 0) | (b[i] | 0); savePref(q[1], JSON.stringify(a)); } catch (e) { }
     });
     if (d.nm) { NET.name = String(d.nm).slice(0, 16); savePref("rexi_name", NET.name); }
-    if (typeof d.cl === "number") { NET.colorIdx = Math.max(0, Math.min(5, d.cl | 0)); savePref("rexi_color", String(NET.colorIdx)); }
+    if (typeof d.cl === "number") { NET.colorIdx = Math.max(0, Math.min(DINO_COLORS.length - 1, d.cl | 0)); savePref("rexi_color", String(NET.colorIdx)); }
     if (d.ch) { NET.charType = String(d.ch); savePref("rexi_char", NET.charType); }
     return true;
   }
@@ -11544,12 +11550,15 @@
     DINO_COLORS.forEach(function (c, i) {
       var b = document.createElement("button");
       b.type = "button";
-      b.style.background = "linear-gradient(160deg," + c.a + "," + c.b + ")";
+      b.style.background = c.bg || ("linear-gradient(160deg," + c.a + "," + c.b + ")");
       b.setAttribute("aria-label", c.nm);
-      if (i === NET.colorIdx) b.className = "sel";
+      var lk = !!(c.rb && !rbUnlocked() && i !== NET.colorIdx);
+      if (lk) { b.classList.add("lock"); b.setAttribute("aria-label", c.nm + " (gesperrt: " + c.need + ")"); b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h1zm2 0h6V7a3 3 0 0 0-6 0v3z" fill="#fff"/></svg>'; }
+      if (i === NET.colorIdx) b.classList.add("sel");
       b.addEventListener("click", function () {
+        if (lk) { toast("Regenbogen-Farbe: erst " + c.need + "!"); return; }
         NET.colorIdx = i; savePref("rexi_color", String(i));
-        [].forEach.call(elSwatches.children, function (el, j) { el.className = j === i ? "sel" : ""; });
+        [].forEach.call(elSwatches.children, function (el, j) { el.classList.toggle("sel", j === i); });
       });
       elSwatches.appendChild(b);
     });
@@ -25714,6 +25723,33 @@ var n={},q;for(q in sp)n[q]=sp[q];
 if(id==="jesus"){n.col=tint.a;}else{n.col=tint.a;n.acc=tint.b;if(tint.sail)n.sailCol=tint.sail;}
 TC[k]=n;return n;
 }
+var PF1=null,PF1c=null,PF2=null,PF2c=null,PSP=null;
+function patTile(){if(PSP)return PSP;var U=8,T=36,cv=document.createElement("canvas");cv.width=cv.height=T*U;var g=cv.getContext("2d"),sd=11;function rn(){sd=(sd*16807)%2147483647;return sd/2147483647;}
+g.scale(U,U);var cols=["#45D873","#45D873","#FF9A2E","#FF9A2E","#2FB8C8"];
+for(var k=0;k<46;k++){var cx=rn()*T,cy=rn()*T,big=rn()<.45,r=big?1.15+rn()*.9:.45+rn()*.4,n=big?7:5,rot=rn()*6.28,col=cols[Math.floor(rn()*cols.length)],pts=[];
+for(var j=0;j<n;j++){var a=rot+j/n*6.283,rr=r*(.7+rn()*.55);pts.push([Math.cos(a)*rr*1.2,Math.sin(a)*rr]);}
+for(var ox=-T;ox<=T;ox+=T)for(var oy=-T;oy<=T;oy+=T){g.fillStyle=col;g.beginPath();for(var q=0;q<n;q++){var p0=pts[q],p1=pts[(q+1)%n],mx=cx+ox+(p0[0]+p1[0])/2,my=cy+oy+(p0[1]+p1[1])/2;if(q===0)g.moveTo(mx,my);else g.quadraticCurveTo(cx+ox+p0[0],cy+oy+p0[1],mx,my);}
+g.quadraticCurveTo(cx+ox+pts[0][0],cy+oy+pts[0][1],cx+ox+(pts[0][0]+pts[1][0])/2,cy+oy+(pts[0][1]+pts[1][1])/2);g.closePath();g.fill();}}
+PSP={cv:cv,U:U};return PSP;}
+function patFig(c,sp,o,t,blink){
+var cv=c.canvas,W=cv.width,H=cv.height;
+if(!PF1){PF1=document.createElement("canvas");PF1c=PF1.getContext("2d");PF2=document.createElement("canvas");PF2c=PF2.getContext("2d");}
+if(PF1.width!==W||PF1.height!==H){PF1.width=PF2.width=W;PF1.height=PF2.height=H;}
+var m=c.getTransform(),xs=[],ys=[],P=[[-280,-360],[280,-360],[-280,90],[280,90]],i;
+for(i=0;i<4;i++){xs.push(m.a*P[i][0]+m.c*P[i][1]+m.e);ys.push(m.b*P[i][0]+m.d*P[i][1]+m.f);}
+var x0=Math.max(0,Math.floor(Math.min.apply(null,xs))),y0=Math.max(0,Math.floor(Math.min.apply(null,ys))),x1=Math.min(W,Math.ceil(Math.max.apply(null,xs))),y1=Math.min(H,Math.ceil(Math.max.apply(null,ys))),bw=x1-x0,bh=y1-y0;
+if(bw<=0||bh<=0)return sp.fn(c,sp,o,t,blink);
+var a=PF1c,b=PF2c;
+a.setTransform(1,0,0,1,0,0);a.globalAlpha=1;a.globalCompositeOperation="source-over";a.clearRect(x0,y0,bw,bh);
+a.setTransform(m);var hp=sp.fn(a,sp,o,t,blink);
+b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation="source-over";b.clearRect(x0,y0,bw,bh);
+b.setTransform(m);
+var PT=patTile();if(!b._rxPat){b._rxPat=b.createPattern(PT.cv,"repeat");try{b._rxPat.setTransform(new DOMMatrix().scale(1/PT.U));}catch(e){}}b.fillStyle=b._rxPat;b.fillRect(-300,-380,600,480);
+b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation="destination-in";b.drawImage(PF1,x0,y0,bw,bh,x0,y0,bw,bh);b.globalCompositeOperation="source-over";
+a.setTransform(1,0,0,1,0,0);a.globalCompositeOperation="color";a.globalAlpha=.92;a.drawImage(PF2,x0,y0,bw,bh,x0,y0,bw,bh);a.globalCompositeOperation="soft-light";a.globalAlpha=.75;a.drawImage(PF2,x0,y0,bw,bh,x0,y0,bw,bh);a.globalAlpha=1;a.globalCompositeOperation="source-over";
+c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(PF1,x0,y0,bw,bh,x0,y0,bw,bh);c.restore();
+return hp;
+}
 function fig(c,id,o,t,blink,tint){
 var sp=tinted(id,tint),n=NAT[id];CST=id==="jesus"?2:1;GT=1;
 if(sp.evil&&o.mood==="happy"&&!o.calm)o.mood="angry";
@@ -25728,7 +25764,7 @@ if(o.flip){
 var fk=Math.min(1,o.flip);if(sp.lie==="flip"){c.translate(0,sp.cy-sp.ry);c.translate(0,-sp.cy);c.scale(1,1-2*fk);c.translate(0,sp.cy);}
 else{c.translate(0,22*fk);c.translate(0,-40);c.rotate(Math.PI/2*fk);c.translate(0,40);}
 }
-XMB=0;var hp=sp.fn(c,sp,o,t,blink);
+XMB=0;var hp=(tint&&tint.a==="#2F7FE0"&&tint.b==="#2EA35C"&&c.getTransform)?patFig(c,sp,o,t,blink):sp.fn(c,sp,o,t,blink);
 if(o.stars)stars(c,hp[0],hp[1],t,(o.flip&&sp.lie==="flip")?20:-20);
 c.restore();
 }
@@ -28951,6 +28987,10 @@ return{fig:fig,pose:pose,NAT:NAT,WH:WH,SP:SP,ptero:ptero};
   }
   function updateGameOutro(g) {
     var pf = g.f; g.f += GI_SPEED; G.time += 1 / 60; menuT++;
+    if (g.vo && !g.skip) {   // Bild folgt der Stimme (wie im Intro): ruckelt der Rechner, bleiben Bild, Stimme und Musik trotzdem zusammen
+      var _ovt = g.vo.currentTime * 60 * GI_SPEED;
+      if (!g.vo.paused && _ovt > 0) { var _oer = _ovt - g.f; g.f += (Math.abs(_oer) > 6 ? _oer : _oer * 0.06); }
+    }
     if (g.skip) { g.skip++; if (g.skip > 26) { endGameOutro(); return; } }
     var sc = giScene(g.f);
     if (sc.i >= OUT_SC.length) { endGameOutro(); return; }
