@@ -6770,7 +6770,7 @@
     { nm: "Rot", a: "#C94A3D", b: "#9A342B" }
   ];
   // Regenbogen: feste Farben - blauer Koerper, gruene Akzente; dazu malt die Figur diagonale gruen-orange Streifen (Muster, kein Farbwechsel)
-  var RB_COL = { nm: "Regenbogen", a: "#2F7FE0", b: "#2EA35C", rb: true, bg: "repeating-linear-gradient(135deg,#2F7FE0 0 7px,#2EA35C 7px 14px,#F08A2C 14px 21px)", need: "Level 10 allein schaffen" };
+  var RB_COL = { nm: "Regenbogen", a: "#2F7FE0", b: "#2A6CC8", rb: true, bg: "radial-gradient(circle at 72% 28%,#FF9A2E 0,rgba(255,154,46,0) 58%),radial-gradient(circle at 30% 78%,#3DCB6E 0,rgba(61,203,110,0) 62%),linear-gradient(135deg,#2F7FE0,#2FB8C8)", need: "Level 10 allein schaffen" };
   DINO_COLORS.push(RB_COL);
   function rbUnlocked() { try { return !!ownUnlocks("sp").jesus; } catch (e) { return false; } }
 
@@ -25731,23 +25731,45 @@ for(var j=0;j<n;j++){var a=rot+j/n*6.283,rr=r*(.7+rn()*.55);pts.push([Math.cos(a
 for(var ox=-T;ox<=T;ox+=T)for(var oy=-T;oy<=T;oy+=T){g.fillStyle=col;g.beginPath();for(var q=0;q<n;q++){var p0=pts[q],p1=pts[(q+1)%n],mx=cx+ox+(p0[0]+p1[0])/2,my=cy+oy+(p0[1]+p1[1])/2;if(q===0)g.moveTo(mx,my);else g.quadraticCurveTo(cx+ox+p0[0],cy+oy+p0[1],mx,my);}
 g.quadraticCurveTo(cx+ox+pts[0][0],cy+oy+pts[0][1],cx+ox+(pts[0][0]+pts[1][0])/2,cy+oy+(pts[0][1]+pts[1][1])/2);g.closePath();g.fill();}}
 PSP={cv:cv,U:U};return PSP;}
-function patFig(c,sp,o,t,blink){
-var cv=c.canvas,W=cv.width,H=cv.height;
-if(!PF1){PF1=document.createElement("canvas");PF1c=PF1.getContext("2d");PF2=document.createElement("canvas");PF2c=PF2.getContext("2d");}
-if(PF1.width!==W||PF1.height!==H){PF1.width=PF2.width=W;PF1.height=PF2.height=H;}
-var m=c.getTransform(),xs=[],ys=[],P=[[-280,-360],[280,-360],[-280,90],[280,90]],i;
+var RBL=null;
+function rbLay(){if(RBL)return RBL;RBL={};["A","W1","W2","M","K"].forEach(function(k){var cv=document.createElement("canvas");cv.width=cv.height=2;RBL[k]=cv;RBL[k+"c"]=cv.getContext("2d");});return RBL;}
+function rbSize(cv,w,h){if(cv.width<w||cv.height<h){cv.width=Math.max(cv.width,w);cv.height=Math.max(cv.height,h);}}
+function rbClr(x,w,h,fill){x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.globalCompositeOperation="source-over";if(fill){x.fillStyle=fill;x.fillRect(0,0,w,h);}else x.clearRect(0,0,w,h);}
+function patFig(c,sp,o,t,blink,id){
+var cv=c.canvas,W=cv.width,H=cv.height,nn=NAT[id]||{w:120,h:110,cx:0};
+var m=c.getTransform(),xs=[],ys=[],L=nn.cx-nn.w*.72,R=nn.cx+nn.w*.72,T=-nn.h*1.22,B=26,P=[[L,T],[R,T],[L,B],[R,B]],i;
 for(i=0;i<4;i++){xs.push(m.a*P[i][0]+m.c*P[i][1]+m.e);ys.push(m.b*P[i][0]+m.d*P[i][1]+m.f);}
 var x0=Math.max(0,Math.floor(Math.min.apply(null,xs))),y0=Math.max(0,Math.floor(Math.min.apply(null,ys))),x1=Math.min(W,Math.ceil(Math.max.apply(null,xs))),y1=Math.min(H,Math.ceil(Math.max.apply(null,ys))),bw=x1-x0,bh=y1-y0;
 if(bw<=0||bh<=0)return sp.fn(c,sp,o,t,blink);
-var a=PF1c,b=PF2c;
-a.setTransform(1,0,0,1,0,0);a.globalAlpha=1;a.globalCompositeOperation="source-over";a.clearRect(x0,y0,bw,bh);
-a.setTransform(m);var hp=sp.fn(a,sp,o,t,blink);
-b.setTransform(1,0,0,1,0,0);b.globalAlpha=1;b.globalCompositeOperation="source-over";b.clearRect(x0,y0,bw,bh);
-b.setTransform(m);
-var PT=patTile();if(!b._rxPat){b._rxPat=b.createPattern(PT.cv,"repeat");try{b._rxPat.setTransform(new DOMMatrix().scale(1/PT.U));}catch(e){}}b.fillStyle=b._rxPat;b.fillRect(-300,-380,600,480);
-b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation="destination-in";b.drawImage(PF1,x0,y0,bw,bh,x0,y0,bw,bh);b.globalCompositeOperation="source-over";
-a.setTransform(1,0,0,1,0,0);a.globalCompositeOperation="color";a.globalAlpha=.92;a.drawImage(PF2,x0,y0,bw,bh,x0,y0,bw,bh);a.globalCompositeOperation="soft-light";a.globalAlpha=.75;a.drawImage(PF2,x0,y0,bw,bh,x0,y0,bw,bh);a.globalAlpha=1;a.globalCompositeOperation="source-over";
-c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(PF1,x0,y0,bw,bh,x0,y0,bw,bh);c.restore();
+var Y=rbLay(),hw=Math.max(1,Math.ceil(bw/2)),hh=Math.max(1,Math.ceil(bh/2)),ow=o.mood,hp,a,w1,w2,mk,kk;
+rbSize(Y.A,bw,bh);rbSize(Y.W1,bw,bh);rbSize(Y.W2,bw,bh);rbSize(Y.M,hw,hh);rbSize(Y.K,hw,hh);
+a=Y.Ac;w1=Y.W1c;w2=Y.W2c;mk=Y.Mc;kk=Y.Kc;
+// 1) Figur normal
+rbClr(a,bw,bh);a.setTransform(m.a,m.b,m.c,m.d,m.e-x0,m.f-y0);XMB=0;hp=sp.fn(a,sp,o,t,blink);
+// 2) Hautmaske: weisse Haut minus schwarze Haut, dann Rand/Augen weg (unter 110) und verstaerken
+var sw=tinted(id,{a:"#FFFFFF",b:"#FFFFFF"}),sk=tinted(id,{a:"#000000",b:"#000000"});
+rbClr(mk,hw,hh,"#000");mk.setTransform(.5*m.a,.5*m.b,.5*m.c,.5*m.d,.5*(m.e-x0),.5*(m.f-y0));o.mood=ow;XMB=0;sw.fn(mk,sw,o,t,blink);
+rbClr(kk,hw,hh);kk.setTransform(.5*m.a,.5*m.b,.5*m.c,.5*m.d,.5*(m.e-x0),.5*(m.f-y0));o.mood=ow;XMB=0;sk.fn(kk,sk,o,t,blink);o.mood=ow;
+mk.setTransform(1,0,0,1,0,0);mk.globalCompositeOperation="difference";mk.drawImage(Y.K,0,0,hw,hh,0,0,hw,hh);
+mk.globalCompositeOperation="lighten";mk.fillStyle="#6E6E6E";mk.fillRect(0,0,hw,hh);
+mk.globalCompositeOperation="difference";mk.fillRect(0,0,hw,hh);
+mk.globalCompositeOperation="lighter";mk.drawImage(Y.M,0,0,hw,hh,0,0,hw,hh);mk.drawImage(Y.M,0,0,hw,hh,0,0,hw,hh);
+mk.globalCompositeOperation="source-over";
+// umgekehrte Maske in K
+rbClr(kk,hw,hh,"#FFF");kk.globalCompositeOperation="difference";kk.drawImage(Y.M,0,0,hw,hh,0,0,hw,hh);kk.globalCompositeOperation="source-over";
+// 3) W2 = eingefaerbte Figur * Maske
+rbClr(w2,bw,bh,"#000");w2.drawImage(Y.A,0,0,bw,bh,0,0,bw,bh);
+w2.setTransform(m.a,m.b,m.c,m.d,m.e-x0,m.f-y0);
+var gx0=nn.cx-nn.w*.55,gx1=nn.cx+nn.w*.55,gr=w2.createLinearGradient(gx0,-nn.h*.3,gx1,-nn.h*.7);gr.addColorStop(.06,"#1E5FCC");gr.addColorStop(.34,"#0E98B0");gr.addColorStop(.55,"#22A84A");gr.addColorStop(.86,"#E06A10");
+w2.fillStyle=gr;w2.globalCompositeOperation="color";w2.fillRect(L-40,T-40,R-L+80,B-T+80);w2.globalCompositeOperation="soft-light";w2.globalAlpha=.55;w2.fillRect(L-40,T-40,R-L+80,B-T+80);
+w2.setTransform(1,0,0,1,0,0);w2.globalAlpha=1;w2.globalCompositeOperation="multiply";w2.drawImage(Y.M,0,0,hw,hh,0,0,hw*2,hh*2);
+// 4) W1 = Figur * (1 - Maske), dann + W2, dann Form der Figur
+rbClr(w1,bw,bh,"#000");w1.drawImage(Y.A,0,0,bw,bh,0,0,bw,bh);
+w1.globalCompositeOperation="multiply";w1.drawImage(Y.K,0,0,hw,hh,0,0,hw*2,hh*2);
+w1.globalCompositeOperation="lighter";w1.drawImage(Y.W2,0,0,bw,bh,0,0,bw,bh);
+w1.globalCompositeOperation="destination-in";w1.drawImage(Y.A,0,0,bw,bh,0,0,bw,bh);
+w1.globalCompositeOperation="source-over";
+c.save();c.setTransform(1,0,0,1,0,0);c.drawImage(Y.W1,0,0,bw,bh,x0,y0,bw,bh);c.restore();
 return hp;
 }
 function fig(c,id,o,t,blink,tint){
@@ -25764,7 +25786,7 @@ if(o.flip){
 var fk=Math.min(1,o.flip);if(sp.lie==="flip"){c.translate(0,sp.cy-sp.ry);c.translate(0,-sp.cy);c.scale(1,1-2*fk);c.translate(0,sp.cy);}
 else{c.translate(0,22*fk);c.translate(0,-40);c.rotate(Math.PI/2*fk);c.translate(0,40);}
 }
-XMB=0;var hp=(tint&&tint.a==="#2F7FE0"&&tint.b==="#2EA35C"&&c.getTransform)?patFig(c,sp,o,t,blink):sp.fn(c,sp,o,t,blink);
+XMB=0;var hp=(tint&&tint.a==="#2F7FE0"&&tint.b==="#2A6CC8"&&c.getTransform)?patFig(c,sp,o,t,blink,id):sp.fn(c,sp,o,t,blink);
 if(o.stars)stars(c,hp[0],hp[1],t,(o.flip&&sp.lie==="flip")?20:-20);
 c.restore();
 }
