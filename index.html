@@ -6770,9 +6770,9 @@
     { nm: "Rot", a: "#C94A3D", b: "#9A342B" }
   ];
   // Regenbogen: feste Farben - blauer Koerper, gruene Akzente; dazu malt die Figur diagonale gruen-orange Streifen (Muster, kein Farbwechsel)
-  var RB_COL = { nm: "Regenbogen", a: "#2F7FE0", b: "#2A6CC8", rb: true, bg: "radial-gradient(circle at 72% 28%,#FF9A2E 0,rgba(255,154,46,0) 58%),radial-gradient(circle at 30% 78%,#3DCB6E 0,rgba(61,203,110,0) 62%),linear-gradient(135deg,#2F7FE0,#2FB8C8)", need: "Level 10 allein schaffen" };
+  var RB_COL = { nm: "Regenbogen", a: "#2F7FE0", b: "#2A6CC8", rb: true, bg: "radial-gradient(circle at 72% 28%,#FF9A2E 0,rgba(255,154,46,0) 58%),radial-gradient(circle at 30% 78%,#3DCB6E 0,rgba(61,203,110,0) 62%),linear-gradient(135deg,#2F7FE0,#2FB8C8)", need: "Level 8 schaffen" };
   DINO_COLORS.push(RB_COL);
-  function rbUnlocked() { try { return !!ownUnlocks("sp").jesus; } catch (e) { return false; } }
+  function rbUnlocked() { try { var a = ownUnlocks("sp"), b = ownUnlocks("co"); return !!(a.anky || a.jesus || b.anky || b.jesus || progOf("sp") >= 9 || progOf("co") >= 9); } catch (e) { return false; } }
 
   // ─────────────────────────────────────────────────────────────────────────────
   //  MEHRSPIELER OHNE CLAUDE.AI  —  wenn du dieses Spiel selbst hostest (eigene
