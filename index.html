@@ -17496,6 +17496,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     var adv = null, un = document.getElementById("unlock");
     if (un && !un.hidden) adv = "unlockNext";
     else if (G.state === "clear" && elClear && !elClear.hidden) adv = "nextBtn";
+    else if (G.state === "win" && elWin && !elWin.hidden) adv = "winBtn";
     if (adv) { if (++LPC.clr > 45) { LPC.clr = 0; var b = document.getElementById(adv); if (b && !b.hidden) b.click(); } } else LPC.clr = 0;
   }
   function lpChildBoot() {
