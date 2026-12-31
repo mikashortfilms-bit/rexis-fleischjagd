@@ -1238,7 +1238,7 @@
       <div class="confirmrow overlay" id="saveCodeBox" hidden>
         <span id="saveCodeMsg">&hellip;</span>
         <div id="saveCodeMine" hidden>Dein Code: <b id="saveCodeVal">&mdash;</b></div>
-        <input type="text" id="saveCodeIn" placeholder="Code vom anderen Ger&auml;t" spellcheck="false" autocomplete="off" autocapitalize="characters" />
+        <input type="text" id="saveCodeIn" placeholder="Code vom anderen Ger&auml;t" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" />
         <div class="minirow">
           <button class="btn" id="saveCodeCopy">Meinen Code kopieren</button>
           <button class="btn" id="saveCodeApply">Laden</button>
@@ -8808,9 +8808,10 @@
     var slOk = false; if (d.sl && typeof SL !== "undefined" && SL) { try { slOk = progRestoreSlots(d.sl); } catch (e) { slOk = false; } }
     if (d.sp) savePref("rexi_sp", String(d.sp));
     if (d.co && !slOk) savePref("rexi_co", String(d.co));
-    if (d.su != null) savePref("rexi_sp_unlocks", String(d.su));
-    if (d.cu != null && !slOk) savePref("rexi_co_unlocks", String(d.cu));
-    if (d.u != null) savePref("rexi_unlocks", String(d.u));
+    var _uni = function (k, v) { var o = {}, a = []; (String(loadPref(k, "")) + "," + String(v)).split(",").forEach(function (x) { x = x.trim(); if (x && !o[x]) { o[x] = 1; a.push(x); } }); savePref(k, a.join(",")); };
+    if (d.su != null) _uni("rexi_sp_unlocks", d.su);
+    if (d.cu != null && !slOk) _uni("rexi_co_unlocks", d.cu);
+    if (d.u != null) _uni("rexi_unlocks", d.u);
     [["ss", "rexi_stars_sp"], ["sc", "rexi_stars_co"]].forEach(function (q) {   // Sterne: zusammenfuehren, nie verlieren
       if (slOk && q[0] === "sc") return;   // Team-Sterne stecken schon im geladenen Team-Spielstand
       if (!d[q[0]]) return; try { var a = JSON.parse(loadPref(q[1], "{}")) || {}, b = JSON.parse(d[q[0]]) || {}; for (var i in b) a[i] = (a[i] | 0) | (b[i] | 0); savePref(q[1], JSON.stringify(a)); } catch (e) { }
@@ -8879,13 +8880,61 @@
   function makeSaveCode() {
     try { return "REXI1-" + btoa(unescape(encodeURIComponent(JSON.stringify(progSnapshot())))).replace(/=+$/, ""); } catch (e) { return ""; }
   }
+  function scDec(b) {   // Base64 -> Text; verzeiht fehlendes "=" und ein abgeschnittenes Ende
+    b = b.replace(/[^A-Za-z0-9+\/]/g, "");
+    var p = b.length % 4; if (p === 1) { b = b.slice(0, -1); p = 0; }
+    if (b.length < 4) return null;
+    if (p) b += (p === 2 ? "==" : "=");
+    var raw; try { raw = atob(b); } catch (e) { return null; }
+    try { return decodeURIComponent(escape(raw)); } catch (e2) { return raw; }
+  }
+  function scFields(t) {   // abgeschnittener Code: die einzelnen Werte trotzdem herausholen
+    var d = {}, m, ok = false;
+    ["sp", "co", "su", "cu", "u", "nm", "ch", "ss", "sc"].forEach(function (k) {
+      m = new RegExp('"' + k + '":"((?:[^"\\\\]|\\\\.)*)"').exec(t);
+      if (m) { try { d[k] = JSON.parse('"' + m[1] + '"'); ok = true; } catch (e) { } }
+    });
+    m = /"cl":(\d+)/.exec(t); if (m) d.cl = +m[1];
+    if (d.ss) { try { JSON.parse(d.ss); } catch (e) { delete d.ss; } }
+    if (d.sc) { try { JSON.parse(d.sc); } catch (e) { delete d.sc; } }
+    return ok ? d : null;
+  }
+  function scCase(b) {   // Code wurde in GROSSBUCHSTABEN umgewandelt: je 4 Zeichen die Klein/Gross-Variante waehlen, die sinnvollen Text ergibt
+    var out = "";
+    for (var i = 0; i + 4 <= b.length; i += 4) {
+      var blk = b.slice(i, i + 4), pos = [], best = blk, bs = -1e9;
+      for (var j = 0; j < 4; j++) if (/[A-Z]/.test(blk[j])) pos.push(j);
+      for (var mask = 0; mask < (1 << pos.length); mask++) {
+        var c = blk.split("");
+        for (var q = 0; q < pos.length; q++) if (mask & (1 << q)) c[pos[q]] = c[pos[q]].toLowerCase();
+        var cand = c.join(""), raw; try { raw = atob(cand); } catch (e) { continue; }
+        var sc = 0;
+        for (var r = 0; r < raw.length; r++) {
+          var ch = raw.charCodeAt(r);
+          if (ch < 32 || ch > 126) sc -= 10;
+          else if (/[0-9"{}:,\[\]\\]/.test(raw[r])) sc += 3;
+          else if (/[a-z]/.test(raw[r])) sc += 2;
+          else sc += 1;
+        }
+        if (sc > bs) { bs = sc; best = cand; }
+      }
+      out += best;
+    }
+    return out + b.slice(out.length);
+  }
+  function scValid(d) { return !!(d && typeof d === "object" && (d.sp || d.co || d.su != null || d.cu != null || d.ss || d.sc || d.sl)); }
   function applySaveCode(code) {
-    code = (code || "").trim();
-    var m = code.indexOf("REXI1-");
-    if (m < 0) return false;
-    var d;
-    try { d = JSON.parse(decodeURIComponent(escape(atob(code.slice(m + 6))))); } catch (e) { return false; }
-    return progRestore(d);
+    code = String(code || "").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "");
+    var m = code.search(/rexi1-/i), body;
+    if (m >= 0) body = code.slice(m + 6);
+    else { var j = code.search(/eyJ/i); if (j < 0) return false; body = code.slice(j); }
+    body = body.replace(/-/g, "+").replace(/_/g, "/");
+    var c0 = body.replace(/\s+/g, ""), cands = [c0, body.replace(/ /g, "+").replace(/\s+/g, ""), body.split(/\s/)[0]];
+    if (!/[a-z]/.test(c0) && c0.length > 12) cands.push(scCase(c0.replace(/[^A-Za-z0-9+\/]/g, "")));
+    var texts = cands.map(scDec), i, d;
+    for (i = 0; i < texts.length; i++) { if (!texts[i]) continue; try { d = JSON.parse(texts[i]); } catch (e) { d = null; } if (scValid(d)) return progRestore(d); }
+    for (i = 0; i < texts.length; i++) { if (!texts[i]) continue; d = scFields(texts[i]); if (scValid(d)) return progRestore(d); }
+    return false;
   }
   (function wireSaveCode() {
     var box = document.getElementById("saveCodeBox");
