@@ -7563,6 +7563,7 @@
   }
 
   // bring a player back at the last checkpoint flag (or, in the boss arena, the arena mouth)
+  window.__lpChaseBack = function (x) { try { if (G._chase && isFinite(x)) { G._chase.x = Math.min(G._chase.x, x); G._chase.spd = Math.min(G._chase.spd, 1.8); restoreCrumbledFrom(G._chase.x); } } catch (e) { } };
   function netRespawn(pl) {
     var rx = (G.state === "boss") ? (G.level.arenaX + 70)
       : (typeof G._cpX === "number" ? G._cpX : 120);
@@ -12466,6 +12467,7 @@
       // the crumble: died -> respawn -> ground immediately crumbles again -> died -> ... a loop that
       // makes the level unfinishable.
       pl._standT = 0;
+      if (pl.gate || pl.rock || pl.door) continue;
       if (!pl._crumbling && !pl._gone) continue;
       if (pl.x + pl.w < fromX) continue;    // still genuinely behind the (new) lava front — stays gone
       pl._crumbling = false; pl._gone = false; pl._crumbleT = 0;
@@ -12768,7 +12770,7 @@
 
     // ghost / out: drift with the group, wait for a friend to reach the next flag
     if (p.ghost || p.out) {
-      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { } try { updateShakers(p); updateSnappers(p); updateCrums(); } catch (e) { } try { updatePush(p, 0); updatePushAnim(); updateGates(); } catch (e) { }   // die Welt laeuft weiter (auch Wackelplatten/Pflanzen: sonst bleiben sie fuer alle haengen) (sonst bleiben die Gegner stehen)
+      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { } try { updateShakers(p); updateSnappers(p); updateCrums(); } catch (e) { } try { updatePush(p, 0); updatePushAnim(); updateGates(); } catch (e) { } try { if (G._chase && G.state === "play" && !LPC && typeof LP !== "undefined" && LP && LP.on && !G._arenaWait && !G._riverWait) { G._chase.spd = Math.min(G._chase.spdMax, G._chase.spd + 0.0006); if (G._chase._hold > 0) G._chase._hold--; else G._chase.x += G._chase.spd; crumbleBehindLava(); } } catch (e) { }   // die Welt laeuft weiter (auch Wackelplatten/Pflanzen: sonst bleiben sie fuer alle haengen) (sonst bleiben die Gegner stehen)
       // a friend reached the arena / river / started the boss -> come in together
       if (NET.on && G.state === "play") {
         var frRiver = false, frBoss = false;
@@ -16534,7 +16536,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     return k;
   }
   function padTargets() {
-    var ck = padCtx(); if (ck !== PAD.ctx) { if (PAD.ctx != null) { PAD.foc = null; PAD.back = null; } PAD.ctx = ck; }
+    var ck = padCtx(); if (ck !== PAD.ctx) { if (PAD.ctx != null) { PAD.foc = null; PAD.back = null; } PAD.ctx = ck; PAD.navLock = true; }
     var sc = padScope(), all = (sc || document).querySelectorAll("button, [role=button], a[href], summary, input[type=text]"), out = [], i;
     if (sc !== PAD.scope) { if (sc && !PAD.scope) PAD.back = PAD.foc; PAD.scope = sc; PAD.foc = null; PAD.wantBack = !sc; }
     for (i = 0; i < all.length; i++) { var el = all[i]; if (el.closest("#devBox, #devHot, #touch")) continue; if (padVisible(el)) out.push(el); }
@@ -16669,6 +16671,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       if (!ts.length) PAD.foc = null;
       // Richtung mit Wiederholung beim Gedrueckthalten
       var dir = (s.b[PAD_B.LEFT] || s.ax < -0.55) ? "l" : (s.b[PAD_B.RIGHT] || s.ax > 0.55) ? "r" : (s.b[PAD_B.UP] || s.ay < -0.55) ? "u" : (s.b[PAD_B.DOWN] || s.ay > 0.55) ? "d" : "";
+      if (PAD.navLock) { if (dir) dir = ""; else PAD.navLock = false; }   // erst loslassen, dann bewegen
       if (dir && ts.length) {
         if (dir !== PAD.nav.dir) { PAD.nav.dir = dir; PAD.nav.t = now + 340; padMove(ts, dir); }
         else if (now >= PAD.nav.t) { PAD.nav.t = now + 140; padMove(ts, dir); }
@@ -17033,7 +17036,29 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     }
   }
   function lpWorldSync(MG) {
-    if (typeof MG.time === "number" && isFinite(MG.time)) G.time = MG.time;   // Lava-Spalten (Geysire) im selben Takt
+    if (typeof MG.time === "number" && isFinite(MG.time)) G.time = MG.time;
+    if (MG._chase && G._chase) {   // Lava-Jagd: eine Lava fuer alle
+      var _cw = null; try { _cw = window.parent && window.parent.__lpChaseBack; } catch (e) { }
+      if (G._chase._lpX != null && G._chase.x < G._chase._lpX - 1 && _cw) _cw(G._chase.x);   // hier an der Fahne zurueck -> Lava auch im Hauptfenster zurueck
+      G._chase.x = MG._chase.x; G._chase.spd = MG._chase.spd; G._chase._hold = MG._chase._hold; G._chase._lpX = G._chase.x;
+      var _pa = MG.level.plats, _pb = G.level.plats;
+      if (_pa && _pb && _pa.length === _pb.length) for (var _j = 0; _j < _pa.length; _j++) {
+        var _a = _pa[_j], _b = _pb[_j];
+        if (_a.gate || _a.rock || _a.mv) continue;
+        if (_b._crumbling && !_b._lpC && !_b._gone && !_a._crumbling && !_a._gone) { _a._origSolid = _a.solid; _a._crumbling = true; _a._crumbleT = _b._crumbleT; _a._crumbleT0 = _b._crumbleT0; _b._lpC = true; continue; }
+        if (_a._crumbling || _a._gone || _b._crumbling || _b._gone) { _b.solid = _a.solid; if (typeof _a._origSolid === "boolean") _b._origSolid = _a._origSolid; }
+        _b._crumbling = _a._crumbling; _b._crumbleT = _a._crumbleT; _b._crumbleT0 = _a._crumbleT0; _b._gone = _a._gone; _b._lpC = !!_a._crumbling;
+      }
+    }
+    var _tga = MG.level.gates, _tgb = G.level.gates;
+    if (_tga && _tgb && _tga.length === _tgb.length) for (var _k = 0; _k < _tga.length; _k++) {
+      var _x = _tga[_k], _y = _tgb[_k]; if (_x.type !== "switch" || _y.type !== "switch" || _x.code || _y.code) continue;
+      if (_x.open && !_y.open) { _y.open = true; if (_y.wallPlat) _y.wallPlat.solid = false; }
+      else if (_y.open && !_x.open) { _x.open = true; if (_x.wallPlat) _x.wallPlat.solid = false; _x.holdT = 27; _x.openAmt = 1; }
+      if (_x.lat || _y.lat) { _x.lat = _x.lat || []; _y.lat = _y.lat || []; for (var _m = 0; _m < (_x.plates || []).length; _m++) if (_x.lat[_m] || _y.lat[_m]) { _x.lat[_m] = true; _y.lat[_m] = true; } }
+    }
+    var _ga = MG.level.guard, _gb = G.level.guard;
+    if (_ga && _gb && (_ga._talkDone || _ga.done) && !_gb._talkDone && G.state === "play") { _gb._talked = true; _gb._talkDone = true; }   // Lava-Spalten (Geysire) im selben Takt
     var i, x, y, sa = MG.level.snappers, sb = G.level.snappers;
     if (sa && sb && sa.length === sb.length) for (i = 0; i < sa.length; i++) {
       x = sa[i]; y = sb[i];
