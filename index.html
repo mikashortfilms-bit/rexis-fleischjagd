@@ -7838,7 +7838,7 @@
       p._gOy = Math.max(-170, Math.min(70, (p._gOy || 0) + ((_gD ? 1 : 0) - (_gU ? 1 : 0)) * 5));
       if (!_gL && !_gR) p._gOx *= 0.985; if (!_gU && !_gD) p._gOy *= 0.985;
       tx += p._gOx; ty += p._gOy;
-      if (p.ghost && p.ghostT > 360 && G.state === "play") {   // nach 6 s: direkt beim Freund wieder ins Spiel (nicht erst an der naechsten Fahne)
+      if (false && p.ghost && p.ghostT > 360 && G.state === "play") {   // nach 6 s: direkt beim Freund wieder ins Spiel (nicht erst an der naechsten Fahne)
         var _gc = ghostPick(p);
         if (_gc.n > 0 && _gc.og && !_gc.ko) {
           p.ghost = false; p.dead = false; p.koT = 0; p.hearts = 3; p.ghostT = 0; p._gOx = 0; p._gOy = 0;
@@ -7857,7 +7857,7 @@
     p.x += (tx - p.x) * (0.05 + _gk);
     p.y += ((ty - lift + Math.sin(p.ghostT * 0.08) * 9) - p.y) * (0.08 + _gk);
     if (p.blink > 0) p.blink--; p.blinkAt--; if (p.blinkAt <= 0) { p.blink = 7; p.blinkAt = 150; }
-    if (!p.out && p.ghostT % 90 === 30) floatText(p.x + p.w / 2, p.y - 12, NET.on ? "gleich wieder da ..." : "warte auf die Fahne", "#CFE8FF");
+    if (!p.out && p.ghostT % 90 === 30) floatText(p.x + p.w / 2, p.y - 12, "warte auf die Fahne", "#CFE8FF");
   }
   // co-op: whole team down at once -> back to the last flag; everyone out of lives -> level from the top
   function checkTeamDown() {
@@ -12370,7 +12370,7 @@
       p.koT = 150;                             // solo: liegen bleiben (~2,5 s), dann am letzten Flaggenpunkt weiter
     } else {
       p.ghost = true; p.dead = true; p.ghostT = 0;   // co-op: drift as a ghost until a friend reaches the next flag
-      floatText(p.x + p.w / 2, p.y - 32, "gleich wieder da!", "#CFE8FF");
+      floatText(p.x + p.w / 2, p.y - 32, "warte auf die nächste Fahne", "#CFE8FF");
     }
   }
 
@@ -12768,7 +12768,7 @@
 
     // ghost / out: drift with the group, wait for a friend to reach the next flag
     if (p.ghost || p.out) {
-      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { } try { updateShakers(p); updateSnappers(p); updateCrums(); } catch (e) { }   // die Welt laeuft weiter (auch Wackelplatten/Pflanzen: sonst bleiben sie fuer alle haengen) (sonst bleiben die Gegner stehen)
+      updateGhost(p); checkTeamDown(); tickWorldDoors(); try { updateFoes(INTRO_GHOST, 0); } catch (e) { } try { updateShakers(p); updateSnappers(p); updateCrums(); } catch (e) { } try { updatePush(p, 0); updatePushAnim(); updateGates(); } catch (e) { }   // die Welt laeuft weiter (auch Wackelplatten/Pflanzen: sonst bleiben sie fuer alle haengen) (sonst bleiben die Gegner stehen)
       // a friend reached the arena / river / started the boss -> come in together
       if (NET.on && G.state === "play") {
         var frRiver = false, frBoss = false;
@@ -17091,13 +17091,13 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
   function lpGroup() {
     if (!G.level || !(G.state === "play" || G.state === "boss" || G.state === "paused")) { LP.gx = LP.gy = null; LP.lead = null; LP.gyR = null; return; }
     var pts = [], p = G.player;
-    if (p && !p.dead && !p.ghost && !p.out) pts.push({ x: p.x, y: p.y, tag: NET.myTag, s: 1, og: !!p.onGround && !p._bub, bb: !!p._bub });
+    if (p && !p.dead && !p.ghost && !p.out) pts.push({ x: p.x, y: p.y, ry: p.y, tag: NET.myTag, s: 1, og: !!p.onGround && !p._bub, bb: !!p._bub });
     LP.kids.forEach(function (k) {
       var pe = lpKidPeer(k); if (!pe || !pe.d || pe.lvl !== G.levelIndex) return;
       if (pe.d.dead || pe.d.gh || pe.d.out) return;
       if (pe.ph !== "play" && pe.ph !== "boss" && pe.ph !== "paused") return;
       var ip = lpInterp(pe);   // dort, wo die Figur gezeichnet wird (die rohen Daten kommen in Schritten -> die Kamera wuerde ruckeln)
-      pts.push({ x: ip ? ip.x : pe.d.x, y: ip ? ip.y : pe.d.y, tag: pe.tag, s: k.slot, og: !!pe.d.og && !pe.d.bb, bb: !!pe.d.bb });
+      pts.push({ x: ip ? ip.x : pe.d.x, y: ip ? ip.y : pe.d.y, ry: pe.d.y, tag: pe.tag, s: k.slot, og: !!pe.d.og && !pe.d.bb, bb: !!pe.d.bb });
     });
     if (!pts.length || (pts.length === 1 && pts[0].tag === NET.myTag)) { LP.gx = LP.gy = null; LP.lead = pts[0] || null; LP.ptsX = null; LP.ptsY = null; LP.va = null; LP.vAnc = null; LP.gyR = null; return; }
     pts.sort(function (a, b) { return a.s - b.s; });
@@ -17116,6 +17116,10 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     if (LP.split && LP.mover) pts.forEach(function (q) { if (q.tag === LP.mover) ld = q; });
     LP.lead = { x: ld.x, y: ld.y, tag: ld.tag };
     if (LP.split) { LP.gx = ld.x + 21; LP.gy = ld.y + 24; LP.gyR = null; return; }
+    LP.lgY = LP.lgY || {}; var _mv = null;   // wer ist zuletzt auf einer neuen Hoehe gelandet?
+    pts.forEach(function (q) { if (!q.og || q.bb) return; var o = LP.lgY[q.tag]; if (o != null && Math.abs(q.ry - o) > 60) _mv = q; LP.lgY[q.tag] = q.ry; });
+    if (_mv) LP.mvTag = _mv.tag;
+    LP.mvT = null; if (LP.mvTag) pts.forEach(function (q) { if (q.tag === LP.mvTag && !q.bb) LP.mvT = q; });
     var mnx = 1e9, mxx = -1e9, mny = 1e9, mxy = -1e9;
     pts.forEach(function (q) { if (q.bb) return; mnx = Math.min(mnx, q.x); mxx = Math.max(mxx, q.x); mny = Math.min(mny, q.y); mxy = Math.max(mxy, q.y); });
     var tx = (mnx + mxx) / 2 + 21;
@@ -17127,12 +17131,12 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
       var an = null, low = null;
       if (LP.vAnc) pts.forEach(function (q) { if (q.tag === LP.vAnc && !q.bb) an = q; });
       pts.forEach(function (q) { if (q.og && (!low || q.y > low.y)) low = q; });
-      if (!an) an = low;
-      else if (low && low.tag !== an.tag && low.y > (LP.vaG != null ? LP.vaG : an.y) + 40) an = low;   // jemand steht deutlich tiefer: der fuehrt jetzt
+      if (!an) an = (LP.mvT && LP.mvT.og) ? LP.mvT : low;
+      else if (LP.mvT && LP.mvT.og && LP.mvT.tag !== an.tag) an = LP.mvT;   // wer zuletzt auf einer neuen Hoehe gelandet ist (hoch oder runter), fuehrt jetzt
       if (!an) { an = pts[0]; pts.forEach(function (q) { if (q.y > an.y) an = q; }); }
       if (an.tag !== LP.vAnc) LP.vaG = null;
       LP.vAnc = an.tag;
-      if (an.og || LP.vaG == null || an.y > LP.vaG) LP.vaG = an.y;   // Springen hebt die Kamera nicht an, Fallen nimmt sie mit
+      if (an.og || LP.vaG == null || an.y > LP.vaG || an.tag !== LP._vaT) LP.vaG = an.y; LP._vaT = an.tag;   // Springen hebt die Kamera nicht an, Fallen nimmt sie mit
       var gyA = LP.vaG;
       LP.va = { x: an.x, y: gyA, tag: an.tag, og: !!an.og };
       LP.lead = { x: an.x, y: an.y, tag: an.tag };
@@ -17510,7 +17514,7 @@ if (!(rxiOn() && rxiT(function () { rxiGiant(g, herb, jesusG); }, "giant"))) {
     }
     var far = farX || p.y > c.bot + 700;
     if (!far) {
-      lpCeil(p, c.ys, c.fv);
+      // (keine unsichtbare Decke mehr im Level: hochklettern darf jeder, die anderen kommen in der Blase nach)
       var sp = lpSpan(c.xs, (c.hi - c.lo) - 34 - 40 - p.w - 24);   // wer wegläuft, bleibt am Bildrand stehen – die anderen werden nicht mitgezogen
       var _push = false;
       if (sp) { if (p.x > sp.hi) { p.x = sp.hi; if (p.vx > 0) p.vx = 0; _push = anyKey(RIGHT_C); } else if (p.x < sp.lo) { p.x = sp.lo; if (p.vx < 0) p.vx = 0; _push = anyKey(LEFT_C); } }
